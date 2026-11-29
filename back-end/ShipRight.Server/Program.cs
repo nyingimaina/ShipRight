@@ -394,7 +394,7 @@ static void RegisterDesktopServices(IServiceCollection services, string dataDir)
     services.AddPlatformSpine();
     // GitHub repository inspection: read-only metadata for the onboarding step.
     services.AddGitProviders();
-    // Notifications: in-app + Telegram through the standalone telegram-notify CLI. Email notifications are skipped.
+    // Notifications: in-app + Telegram through the standalone eleza CLI. Email notifications are skipped.
     services.AddSingleton<TelegramCliNotifier>();
     services.AddSingleton<MariaDbProvider>();
     services.AddSingleton<SqlServerProvider>();

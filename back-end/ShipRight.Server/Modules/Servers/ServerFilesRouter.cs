@@ -36,7 +36,7 @@ public static class ServerFilesRouter
             Run(serverId, store, kh, ssh, networks, async (svc, s) =>
             {
                 req.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = RemoteFileService.MaxUploadBytes + 1;
-                await svc.UploadAsync(s, path, name, req.Body, ct: ct);
+                await svc.UploadSpooledAsync(s, path, name, req.Body, ct: ct);
                 Log.Information("File upload: server={ServerId} dir={Dir} name={Name}", s.Id, path, name);
                 return Results.Ok(new { uploaded = name });
             }));

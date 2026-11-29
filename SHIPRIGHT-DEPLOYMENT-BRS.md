@@ -233,7 +233,7 @@ This table resolves every open question from the design discussion. If a future 
 | 67 | Repository inspection | Read-only GitHub metadata (default branch, branches, compose files, Dockerfiles) **without cloning**; token optional for private repos | Fast onboarding with no source copy |
 | 68 | Deployment setup shape | A short wizard — **Source → Server → Review** — not one long form; related fields share a step | Lower cognitive load; each step has one job |
 | 69 | No product preset | The user-facing deployment wizard deploys the user's **own repository**; self-deployment stays an internal API capability, never a visible preset | Random users must not deploy this product without permission |
-| 70 | Notification transport | **`telegram-notify`** (standalone library + CLI, `https://github.com/nyingimaina/telegram-notify`); email notifications are out of scope | One channel, testable from any host, no SMTP dependency |
+| 70 | Notification transport | **`eleza`** (standalone library + CLI, `https://github.com/nyingimaina/eleza`); email notifications are out of scope | One channel, testable from any host, no SMTP dependency |
 
 ---
 
@@ -1602,7 +1602,10 @@ Priority order:
 - Diff-based: new, worsened, fixed, unchanged.
 - One action per finding.
 - Channels v1: **in-app and Telegram**. Email notifications are skipped; account email (sign-in, password reset) is a separate concern and stays.
-- Telegram is sent through the standalone **`telegram-notify`** library/CLI (`https://github.com/nyingimaina/telegram-notify`). The host passes the token and chat id by environment; the CLI never prints them.
+- Telegram is sent through the standalone **`eleza`** library/CLI (`https://github.com/nyingimaina/eleza`). The host passes the token and chat id by environment; the CLI never prints them.
+- A decision that needs a person can be asked with buttons plus free text (`eleza ask`): one button per option, one answer, a bounded wait. The answer is a proposal; ShipRight still records the approval.
+- A read-only status menu (`eleza serve`) may show health, projects and releases; its buttons only fetch GET endpoints and never change state.
+- One process reads a bot's updates at a time; send-only notifications never read, so they can run beside a menu.
 - A failed notification never blocks a deploy or a scan; it is logged and retried by the sender.
 - Webhook/desktop later.
 - Deduplicate across projects and servers.

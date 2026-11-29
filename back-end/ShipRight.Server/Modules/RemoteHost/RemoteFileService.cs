@@ -148,6 +148,45 @@ public sealed class RemoteFileService
         await _client.WriteAsync(s, (dir == "/" ? "" : dir) + "/" + fileName, new LimitedStream(content, maxBytes), ct);
     }
 
+    /// <summary>
+    /// Uploads a stream that must be read asynchronously (an HTTP request body). The SFTP client reads the
+    /// source synchronously and Kestrel forbids that on a request body, so the body is spooled to a private
+    /// temp file first. The size cap is enforced while copying, before anything is sent to the server.
+    /// </summary>
+    public async Task UploadSpooledAsync(ServerConfig s, string directory, string fileName, Stream content,
+        long maxBytes = MaxUploadBytes, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(fileName) || fileName is "." or ".." || fileName.Contains('/') || fileName.Contains('\\') || fileName.Contains('\0'))
+            throw new RemoteFileException("Invalid file name.");
+
+        var tmp = Path.Combine(Path.GetTempPath(), $"sr_upload_{Guid.NewGuid():N}.tmp");
+        try
+        {
+            var copied = 0L;
+            await using (var file = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                             81920, useAsync: true))
+            {
+                var buffer = new byte[81920];
+                int read;
+                while ((read = await content.ReadAsync(buffer, ct)) > 0)
+                {
+                    copied += read;
+                    if (copied > maxBytes)
+                        throw new RemoteFileException($"File is too large to upload (limit {maxBytes / (1024 * 1024)} MB).", 413);
+                    await file.WriteAsync(buffer.AsMemory(0, read), ct);
+                }
+            }
+
+            await using var source = new FileStream(tmp, FileMode.Open, FileAccess.Read, FileShare.Read,
+                81920, useAsync: false);
+            await UploadAsync(s, directory, fileName, source, maxBytes, ct);
+        }
+        finally
+        {
+            try { File.Delete(tmp); } catch (IOException) { /* best effort: the OS will clean its temp folder */ }
+        }
+    }
+
     public async Task DeleteAsync(ServerConfig s, string path, CancellationToken ct = default)
     {
         var p = NormalizePath(path);

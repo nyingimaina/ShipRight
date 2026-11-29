@@ -277,6 +277,55 @@ public class RemoteFileServiceTests
         StringAssert.Contains(ex.Message, "too large");
     }
 
+    /// <summary>A request body supports async reads only; a synchronous read is what Kestrel refuses.</summary>
+    private sealed class AsyncOnlyStream(byte[] data) : Stream
+    {
+        private readonly MemoryStream _inner = new(data);
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => _inner.Position; set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count)
+            => throw new InvalidOperationException("Synchronous operations are disallowed.");
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+            => _inner.ReadAsync(buffer, ct);
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct)
+            => _inner.ReadAsync(buffer, offset, count, ct);
+
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [TestMethod]
+    public async Task UploadSpooled_ReadsAsyncOnlyBodies()
+    {
+        var (svc, c, _) = Make();
+        c.Stats["/srv"] = D("", "srv");
+
+        await svc.UploadSpooledAsync(Server(), "/srv", "a.bin", new AsyncOnlyStream([7, 8, 9]));
+
+        CollectionAssert.AreEqual(new byte[] { 7, 8, 9 }, c.Written["/srv/a.bin"]);
+    }
+
+    [TestMethod]
+    public async Task UploadSpooled_OverTheSizeCap_IsRejected()
+    {
+        var (svc, c, _) = Make();
+        c.Stats["/srv"] = D("", "srv");
+
+        var ex = await Throws(() => svc.UploadSpooledAsync(Server(), "/srv", "a.bin",
+            new AsyncOnlyStream(new byte[20]), maxBytes: 10));
+
+        StringAssert.Contains(ex.Message, "too large");
+        Assert.AreEqual(0, c.Written.Count);
+    }
+
     // ── Delete ───────────────────────────────────────────────────────────────
 
     [TestMethod]

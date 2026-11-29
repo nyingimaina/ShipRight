@@ -10,7 +10,7 @@ public sealed record TelegramNotificationSettings(string CliPath, bool TokenConf
 public sealed record TelegramCliResult(bool Ok, int? Parts, string? ErrorKind, string? ErrorMessage);
 
 /// <summary>
-/// Sends notifications through the standalone <c>telegram-notify</c> CLI. The token and chat id are inherited from the
+/// Sends notifications through the standalone <c>eleza</c> CLI. The token and chat id are inherited from the
 /// environment, never put on a command line, and never logged. A notification failure is reported, not thrown: it
 /// must not block a deploy or a scan.
 /// </summary>
@@ -22,7 +22,7 @@ public sealed class TelegramCliNotifier
     {
         _cliPath = Environment.GetEnvironmentVariable("SHIPRIGHT__TELEGRAM__CLI") is { Length: > 0 } path
             ? path
-            : "telegram-notify";
+            : "eleza";
     }
 
     public TelegramNotificationSettings Settings => new(
@@ -49,7 +49,7 @@ public sealed class TelegramCliNotifier
         {
             using var process = Process.Start(start);
             if (process is null)
-                return new(false, null, "Config", "The telegram-notify CLI could not be started.");
+                return new(false, null, "Config", "The eleza CLI could not be started.");
 
             await process.StandardInput.WriteAsync(text);
             process.StandardInput.Close();
@@ -86,7 +86,7 @@ public sealed class TelegramCliNotifier
         catch (Exception ex) when (ex is global::System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             return new(false, null, "Config",
-                $"The telegram-notify CLI could not be started. Check SHIPRIGHT__TELEGRAM__CLI ({ex.Message}).");
+                $"The eleza CLI could not be started. Check SHIPRIGHT__TELEGRAM__CLI ({ex.Message}).");
         }
     }
 
