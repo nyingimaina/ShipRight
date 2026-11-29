@@ -436,6 +436,21 @@ public class CloudApiIdentityTests
         Assert.AreNotEqual(HttpStatusCode.NotFound, own.Status, own.Body);
     }
 
+    [TestMethod]
+    public async Task FirstUser_ClaimsAFreshDeployment_ThenTheDoorCloses()
+    {
+        // R14, the MariaDB path: the count is read from the User table, not from an in-memory stand-in.
+        var database = MariaDbTestDatabase.CreateOrSkip();
+        using var factory = new CloudApiFactory(database, registration: "first-user");
+
+        var first = await factory.NewClient().Register(NewEmail("claim"));
+        var second = await factory.NewClient().Register(NewEmail("late"));
+
+        Assert.AreEqual(HttpStatusCode.OK, first.Status, first.Body);
+        Assert.AreEqual(HttpStatusCode.Forbidden, second.Status, second.Body);
+        Assert.AreEqual(1L, database.Scalar<long>("SELECT COUNT(*) FROM `User`"));
+    }
+
     // ── R6 R7 R8 R9 team ─────────────────────────────────────────────────────
 
     [TestMethod]

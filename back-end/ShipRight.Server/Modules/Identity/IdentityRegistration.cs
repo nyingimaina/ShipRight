@@ -24,6 +24,7 @@ public static class IdentityRegistration
         services.AddSingleton<ICompanyContext, CompanyContext>();
         services.AddSingleton<CompanyScope>();
         services.AddSingleton(google);
+        services.AddSingleton(RegistrationSettings.FromEnvironment());
 
         services.AddSingleton<IdentityRepository>();
         services.AddSingleton<TeamRepository>();

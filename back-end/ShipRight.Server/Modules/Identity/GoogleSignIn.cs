@@ -82,8 +82,8 @@ public static class GoogleSignIn
 
     private static async Task<IResult> CompleteAsync(
         HttpContext http, GoogleSettings settings, UserManager<AppUser> users, SignInManager<AppUser> signIn,
-        RegistrationService registration, IDatabaseHelper<Guid> db, ILogger<RegistrationService> logger,
-        ICompanyMembershipStore memberships)
+        RegistrationService registration, RegistrationSettings registrationSettings, IDatabaseHelper<Guid> db,
+        ILogger<RegistrationService> logger, ICompanyMembershipStore memberships)
     {
         if (!settings.Enabled) return Results.Redirect(FailedRedirect);
 
@@ -100,7 +100,7 @@ public static class GoogleSignIn
         AppUser? user;
         try
         {
-            user = await ResolveUserWithMembershipAsync(users, registration, google.Email, google.Name, google.Subject);
+            user = await ResolveUserWithMembershipAsync(users, registration, registrationSettings, google.Email, google.Name, google.Subject);
             db.CommitTransaction();
         }
         catch (Exception ex)
@@ -122,7 +122,8 @@ public static class GoogleSignIn
     // Same lookup as ResolveUserAsync, but a brand-new Google account also gets the membership that puts its company
     // in the switcher. Existing accounts already have one (or fall back to their primary company).
     internal static async Task<AppUser?> ResolveUserWithMembershipAsync(
-        UserManager<AppUser> users, RegistrationService registration, string email, string? displayName, string subject)
+        UserManager<AppUser> users, RegistrationService registration, RegistrationSettings settings,
+        string email, string? displayName, string subject)
     {
         var linked = await users.FindByLoginAsync(GoogleSettings.Scheme, subject);
         if (linked is not null) return linked;
@@ -133,6 +134,9 @@ public static class GoogleSignIn
             await users.AddLoginAsync(existing, new UserLoginInfo(GoogleSettings.Scheme, subject, GoogleSettings.Scheme));
             return existing;
         }
+
+        // A first Google sign-in creates an account, so it obeys the same registration window as the sign-up form.
+        if (!await settings.AllowsNewAccountAsync(registration)) return null;
 
         var created = await registration.RegisterExternalWithMembershipAsync(
             email, displayName ?? email, GoogleSettings.Scheme, subject);
@@ -153,7 +157,8 @@ public static class GoogleSignIn
     }
 
     internal static async Task<AppUser?> ResolveUserAsync(
-        UserManager<AppUser> users, RegistrationService registration, string email, string? displayName, string subject)
+        UserManager<AppUser> users, RegistrationService registration, RegistrationSettings settings,
+        string email, string? displayName, string subject)
     {
         var linked = await users.FindByLoginAsync(GoogleSettings.Scheme, subject);
         if (linked is not null) return linked;
@@ -164,6 +169,8 @@ public static class GoogleSignIn
             await users.AddLoginAsync(existing, new UserLoginInfo(GoogleSettings.Scheme, subject, GoogleSettings.Scheme));
             return existing;
         }
+
+        if (!await settings.AllowsNewAccountAsync(registration)) return null;
 
         // Two quick sign-ins race on the unique email index; the loser finds the winner's account.
         var created = await registration.RegisterExternalAsync(email, displayName ?? email, GoogleSettings.Scheme, subject);

@@ -41,7 +41,7 @@ public sealed class InMemoryCloudFactory : WebApplicationFactory<Program>
     public const string TestExternalIdentityHeader = "X-Test-External-Identity";
 
     // Google is off by default so the common cloud tests stay provider-free; pass true to exercise the Google callback.
-    public InMemoryCloudFactory(bool google = false)
+    public InMemoryCloudFactory(bool google = false, string registration = "open")
     {
         Users = new InMemoryIdentityRepository(Db);
         Memberships = new InMemoryCompanyMembershipStore(Users);
@@ -52,7 +52,10 @@ public sealed class InMemoryCloudFactory : WebApplicationFactory<Program>
         Set("SHIPRIGHT__GOOGLE_CLIENT_ID", google ? "test-google-client-id" : null);
         Set("SHIPRIGHT__GOOGLE_CLIENT_SECRET", google ? "test-google-client-secret" : null);
         Set("SHIPRIGHT_DATA_DIR", _dataDir);
+        Registration = registration;
     }
+
+    private string Registration { get; }
 
     private void Set(string name, string? value)
     {
@@ -69,6 +72,7 @@ public sealed class InMemoryCloudFactory : WebApplicationFactory<Program>
             services.Replace(ServiceDescriptor.Singleton<MigrationRunner>(
                 new NoMigrations(Options.Create(new DatabaseConnectionSettings()))));
             services.Replace(ServiceDescriptor.Singleton<IPasswordResetEmailSender>(Email));
+            services.Replace(ServiceDescriptor.Singleton(new RegistrationSettings(Registration)));
             services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
             services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
             services.AddSingleton<IStartupFilter>(new TestIpStartupFilter());
@@ -323,6 +327,11 @@ public sealed class InMemoryIdentityRepository(IDatabaseHelper<Guid> db) : Ident
     public int UserCount(Guid companyId)
     {
         lock (_gate) return _users.Values.Count(u => u.CompanyId == companyId);
+    }
+
+    public override Task<int> CountUsersAsync()
+    {
+        lock (_gate) return Task.FromResult(_users.Count);
     }
 
     public override Task<AppUser?> FindByIdAsync(Guid id) => Task.FromResult(Peek(id));

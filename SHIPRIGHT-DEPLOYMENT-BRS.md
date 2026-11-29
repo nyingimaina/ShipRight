@@ -2024,6 +2024,7 @@ Still owed before D1 is fully closed: persist flags and proposals, wire the AI a
 - **Three-step wizard**: Source → Server → Review. Related fields share a step, only the address is required, and the review runs the plan before anything is written.
 - **No product preset**: the wizard deploys the user's own repository; self-deployment stays an internal API capability, never a visible option.
 - **Deploys in both modes**: the deploy, dry-run, rollback, releases and bootstrap routes are mapped in desktop and cloud mode. In cloud they sit behind the sign-in policy, the role rules (Operator to deploy, Admin for configuration) and the caller's company scope, so a deploy can never reach another company's project or server.
+- **Registration window**: `SHIPRIGHT__REGISTRATION` is `open`, `first-user` or `closed`. `first-user` lets the operator claim a fresh deployment and closes public sign-up as soon as one account exists; an unrecognised value falls back to it. Inviting a teammate from the Team screen is never blocked, and a first Google sign-in obeys the same window.
 - The bootstrap screen can fill the branch, compose file and services from a repository address.
 - Still to do: attach the inspected repository to a project, the full deployment screen, the guided wizard and the option catalog.
 

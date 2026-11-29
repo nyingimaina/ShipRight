@@ -15,6 +15,9 @@ public class RegistrationService(
         return await repository.TryCreateCompanyWithUserAsync(company, user) ? user : null;
     }
 
+    /// <summary>True once anybody has an account. Used by the first-user registration window.</summary>
+    public async Task<bool> AnyAccountsAsync() => await repository.CountUsersAsync() > 0;
+
     // First Google sign-in: a new company named from the Google display name. No password is stored.
     public async Task<AppUser?> RegisterExternalAsync(string email, string displayName, string provider, string providerKey)
     {

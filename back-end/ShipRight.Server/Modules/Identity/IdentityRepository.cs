@@ -124,6 +124,9 @@ public class IdentityRepository(IDatabaseHelper<Guid> db)
     public virtual async Task<string> GetCompanyNameAsync(Guid companyId) =>
         await db.ExecuteScalarAsync<string>(SelectCompanyName, new { Id = companyId }) ?? string.Empty;
 
+    public virtual async Task<int> CountUsersAsync() =>
+        await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM `User`", new());
+
     public virtual Task AddLoginAsync(Guid userId, string provider, string providerKey) =>
         db.ExecuteAsync(InsertLogin, new { Provider = provider, ProviderKey = providerKey, UserId = userId, Now = DateTime.UtcNow });
 

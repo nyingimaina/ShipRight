@@ -67,11 +67,16 @@ public static class AuthEndpoints
     }
 
     private static async Task<IResult> RegisterAsync(
-        RegisterRequest request, RegistrationService registration, SignInManager<AppUser> signIn,
-        IdentityRepository identity, ICompanyMembershipStore memberships, HttpContext http)
+        RegisterRequest request, RegistrationService registration, RegistrationSettings settings,
+        SignInManager<AppUser> signIn, IdentityRepository identity, ICompanyMembershipStore memberships, HttpContext http)
     {
         var errors = IdentityValidation.Register(request);
         if (errors.Count > 0) return Results.ValidationProblem(errors);
+
+        // Who may sign up is a deployment decision (RegistrationSettings); a refused call says why, plainly.
+        if (!await settings.AllowsNewAccountAsync(registration))
+            return Results.Json(new { message = RegistrationSettings.ClosedMessage, isError = true },
+                statusCode: StatusCodes.Status403Forbidden);
 
         var user = await registration.RegisterWithMembershipAsync(
             request.Email!, request.Name!, request.CompanyName, request.Password);

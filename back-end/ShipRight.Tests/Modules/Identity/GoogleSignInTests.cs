@@ -31,7 +31,8 @@ public class GoogleSignInTests
         using var scope = _factory.Services.CreateScope();
         return await GoogleSignIn.ResolveUserAsync(
             scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>(),
-            scope.ServiceProvider.GetRequiredService<RegistrationService>(), email, name, subject);
+            scope.ServiceProvider.GetRequiredService<RegistrationService>(),
+            scope.ServiceProvider.GetRequiredService<RegistrationSettings>(), email, name, subject);
     }
 
     private static ClaimsPrincipal Principal(string? subject, string? email, string? verified, string? name = "Pat Person")

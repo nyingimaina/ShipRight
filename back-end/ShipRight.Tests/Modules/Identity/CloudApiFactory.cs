@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ShipRight.Modules.Auth.Services;
+using ShipRight.Modules.Identity;
 
 namespace ShipRight.Tests.Modules.Identity;
 
@@ -22,11 +23,14 @@ public sealed class CloudApiFactory : WebApplicationFactory<Program>
     private readonly string _dataDir = Path.Combine(Path.GetTempPath(), "shipright-test-" + Guid.NewGuid().ToString("N")[..8]);
     private readonly Dictionary<string, string?> _saved = new();
 
+    private string Registration { get; }
+
     public RecordingEmailSender Email { get; } = new();
 
-    public CloudApiFactory(MariaDbTestDatabase database)
+    public CloudApiFactory(MariaDbTestDatabase database, string registration = "open")
     {
         _database = database;
+        Registration = registration;
         Set("SHIPRIGHT__MODE", "cloud");
         Set("SHIPRIGHT__DB_CONNECTION", database.ConnectionString);
         Set("SHIPRIGHT__CORS_ORIGINS", "https://app.example.test");
@@ -46,6 +50,7 @@ public sealed class CloudApiFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.Replace(ServiceDescriptor.Singleton<IPasswordResetEmailSender>(Email));
+            services.Replace(ServiceDescriptor.Singleton(new RegistrationSettings(Registration)));
             services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
             // A signed-in person's account is rechecked on every request, so role and switch-off changes show at once.
             services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
