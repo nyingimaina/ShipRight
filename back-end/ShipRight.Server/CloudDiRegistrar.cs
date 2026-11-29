@@ -8,6 +8,7 @@ using Jattac.Libs.Tempo.Scheduling;
 using Serilog;
 using ShipRight.Database;
 using ShipRight.Modules.Auth.Services;
+using ShipRight.Modules.Ai;
 using ShipRight.Modules.BootstrapDeployment;
 using ShipRight.Modules.Builds;
 using ShipRight.Modules.ComposeRepo;
@@ -147,6 +148,7 @@ public static class CloudDiRegistrar
         services.AddPlatformSpine();
         services.AddGitProviders();
         services.AddSingleton<TelegramCliNotifier>();
+        services.AddBuildExplainer();
         services.AddSingleton<IAwsCredentialsReader>(sp => new AwsCredentialsReader(
             sp.GetService<IProcessRunner>()));
         services.AddSingleton<AwsProfileValidator>();

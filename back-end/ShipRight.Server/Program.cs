@@ -14,6 +14,7 @@ using Serilog.Formatting.Json;
 using ShipRight.Database;
 using ShipRight.Database.Models;
 using ShipRight.Modules.Auth.Services;
+using ShipRight.Modules.Ai;
 using ShipRight.Modules.BootstrapDeployment;
 using ShipRight.Modules.Builds;
 using ShipRight.Modules.Git;
@@ -398,6 +399,8 @@ static void RegisterDesktopServices(IServiceCollection services, string dataDir)
     services.AddGitProviders();
     // Notifications: in-app + Telegram through the standalone eleza CLI. Email notifications are skipped.
     services.AddSingleton<TelegramCliNotifier>();
+    // The read-only "explain this failure" helper. Off unless SHIPRIGHT__AI__EXPLAIN turns it on.
+    services.AddBuildExplainer();
     services.AddSingleton<MariaDbProvider>();
     services.AddSingleton<SqlServerProvider>();
     services.AddSingleton<IDbProviderResolver>(sp => new DbProviderResolver(

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Serilog;
+using ShipRight.Modules.Ai;
 using ShipRight.Modules.Projects;
 using ShipRight.Shared.Events;
 
@@ -62,6 +63,9 @@ public static class BuildRouter
             if (record is null) return Results.NotFound();
             return Results.Text(record.LogOutput, "text/plain");
         });
+
+        // Read-only: the model sees a redacted log tail and returns words. Nothing it says is executed.
+        app.MapPost("/api/builds/{id}/explain", HandleExplainAsync);
 
         app.MapPost("/api/builds/{id}/respond", async (string id, RespondRequest request,
             IBuildStore store, BuildOrchestrator orchestrator) =>
@@ -186,6 +190,43 @@ public static class BuildRouter
                 r.IsRollback, r.RolledBackFromBuildId
             }));
         });
+    }
+
+    /// <summary>
+    /// Explains a failed build. The log is redacted and cut to its tail before it leaves the process, and the answer
+    /// is returned as text: it is never run, never stored as a plan, and never changes a deployment.
+    /// </summary>
+    internal static async Task<IResult> HandleExplainAsync(
+        string id, IBuildStore store, ExplainSettings settings, IBuildExplainer explainer, CancellationToken ct)
+    {
+        if (!settings.IsEnabled)
+            return Results.Json(new { isError = true, message = ExplainSettings.OffMessage },
+                statusCode: StatusCodes.Status409Conflict);
+
+        var record = await store.GetByIdAsync(id);
+        if (record is null)
+            return Results.NotFound(new { isError = true, message = $"Build '{id}' not found." });
+
+        if (record.Status is not (BuildStatus.BuildFailed or BuildStatus.DeployFailed))
+            return Results.BadRequest(new
+            {
+                isError = true,
+                message = "Only a failed build can be explained. Open the build that failed.",
+            });
+
+        var log = LogRedactor.Redact(record.GetLogOutput());
+        var prompt = FailurePrompt.Build(record.ProjectName, record.Status.ToString(), record.FailedStep, log);
+
+        try
+        {
+            var explanation = await explainer.ExplainAsync(prompt, ct);
+            return Results.Ok(new { explanation = explanation.Text, tool = explanation.Tool });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Json(new { isError = true, message = ex.Message },
+                statusCode: StatusCodes.Status502BadGateway);
+        }
     }
 }
 

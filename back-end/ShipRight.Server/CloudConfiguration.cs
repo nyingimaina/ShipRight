@@ -14,6 +14,8 @@ public static class CloudConfiguration
         "SHIPRIGHT__DB_CONNECTION",
         "SHIPRIGHT__CORS_ORIGINS",
         "SHIPRIGHT__REGISTRATION",
+        "SHIPRIGHT__AI__EXPLAIN",
+        "SHIPRIGHT__AI__HAKIRI",
         "SHIPRIGHT__PUBLIC_URL",
         "SHIPRIGHT__SMTP_HOST",
         "SHIPRIGHT__SMTP_PORT",

@@ -43,6 +43,7 @@ public class CloudApiPipelineTests
     [DataRow("GET", "/api/builds")]
     [DataRow("POST", "/api/builds/start")]
     [DataRow("POST", "/api/builds/abc/deploy")]
+    [DataRow("POST", "/api/builds/abc/explain")]
     [DataRow("GET", "/api/servers")]
     [DataRow("POST", "/api/servers")]
     [DataRow("GET", "/api/resources/scripts")]
@@ -305,7 +306,8 @@ public class CloudApiPipelineTests
         var start = await viewer.Post("/api/builds/start", new { projectId = "x" });
         Assert.AreEqual(HttpStatusCode.Forbidden, start.Status);
         Assert.AreEqual("You do not have permission to do that.", start.Text("message"));
-        foreach (var (method, url) in new[] { ("POST", "/api/builds/abc/deploy"), ("POST", "/api/builds/abc/cancel"), ("POST", "/api/projects"),
+        foreach (var (method, url) in new[] { ("POST", "/api/builds/abc/deploy"), ("POST", "/api/builds/abc/cancel"),
+                     ("POST", "/api/builds/abc/explain"), ("POST", "/api/projects"),
                      ("PUT", "/api/projects/abc"), ("DELETE", "/api/projects/abc"), ("POST", "/api/servers"), ("POST", "/api/team") })
             Assert.AreEqual(HttpStatusCode.Forbidden, (await viewer.Send(new HttpMethod(method), url, new { })).Status, $"{method} {url}");
     }
