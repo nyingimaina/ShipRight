@@ -1991,6 +1991,9 @@ deploy path until the new path has been proven end to end.
   box**, provided for that purpose, with its own domain, database and volumes.
 - The staging box answers at **`https://test.shipright.jaribio.biz`**. Caddy terminates TLS with a Let's Encrypt
   certificate, redirects HTTP to HTTPS, and proxies to the app on `127.0.0.1:5300`.
+- Rehearsed on 2026-11-29: `hello` deployed as `r3-739daa4` (27 s), then rolled back to `r2-d7eb251` (18 s); the old
+  page came back, the container ran the old tag, and every release image was retained. A ShipRight **self-deploy**
+  rehearsal is still owed.
 - The production server is never the canary for the new deploy path.
 - Even on the staging box, keep an out-of-band recovery (SSH + `docker compose` + the old installer) available and
   rehearsed before the first self-deploy.
