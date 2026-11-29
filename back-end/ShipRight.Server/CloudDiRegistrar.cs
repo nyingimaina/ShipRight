@@ -8,6 +8,7 @@ using Jattac.Libs.Tempo.Scheduling;
 using Serilog;
 using ShipRight.Database;
 using ShipRight.Modules.Auth.Services;
+using ShipRight.Modules.BootstrapDeployment;
 using ShipRight.Modules.Builds;
 using ShipRight.Modules.ComposeRepo;
 using ShipRight.Modules.Database;
@@ -131,9 +132,17 @@ public static class CloudDiRegistrar
         services.AddSingleton<IHostSwapStatsProvider, HostSwapStatsProvider>();
         services.AddSingleton<HostSwapService>();
         services.AddSingleton<SshKeyStore>(_ => new SshKeyStore(DataDirectory.Resolve()));
-        // JIT deploy routes stay desktop-only, but project bundles carry jit.json, so import/export needs the
-        // config store to resolve here too. Registering it does not expose any JIT endpoint in cloud mode.
+        // JIT deploy routes are mapped in both modes (a signed-in Operator deploys in cloud), so their services
+        // must resolve here too: the deploy service, dry run, attempt log, branch guard and the clock it waits on.
         services.AddSingleton<IJitConfigStore>(_ => new JsonJitConfigStore(DataDirectory.Resolve()));
+        services.AddSingleton<IJitClock, SystemJitClock>();
+        services.AddSingleton<JitDeployLock>(_ => JitDeployLock.Shared);
+        services.AddSingleton<JitLocalBranchGuard>();
+        services.AddSingleton<JitDeployAttemptStore>(_ => new JitDeployAttemptStore(DataDirectory.Resolve()));
+        services.AddSingleton<JitDeployService>();
+        services.AddSingleton<JitDryRunService>();
+        services.AddSingleton<IBootstrapKeyProvisioner, SshKeyBootstrapProvisioner>();
+        services.AddSingleton<BootstrapApplier>();
         // The spine is shared by both modes; it adds no endpoints and no behaviour on its own.
         services.AddPlatformSpine();
         services.AddGitProviders();

@@ -237,9 +237,13 @@ try
     app.MapProjectBuildSourceRoutes();
     app.MapProjectLocalCleanupRoutes();
     app.MapProjectSpaceRoutes();
+    // Build-on-server deploys run in both modes: the local user in desktop, a signed-in Operator in cloud. The
+    // rules and the company scope are applied before the deploy service is reached, and every query it makes is
+    // filtered by the caller's company.
+    app.MapJitDeployRoutes();
+    app.MapBootstrapDeploymentRoutes();
     if (!cloudMode)
     {
-        app.MapJitDeployRoutes();   // build-on-server deploys: their own paths, off unless a project turns them on
         app.MapJitEnvDuplicateRoutes();
         app.MapJitEnvDivergenceRoutes();
         app.MapJitHintRoutes();
@@ -247,8 +251,6 @@ try
         app.MapJitCredentialRoutes();
         app.MapJitComposeFileRoutes();
         app.MapJitDockerfileRoutes();
-        // Write a complete deployment configuration from scratch, then hand it to the build-on-server paths above.
-        app.MapBootstrapDeploymentRoutes();
     }
     app.MapProjectBundleRoutes();
     app.MapProjectSummaryRoutes();

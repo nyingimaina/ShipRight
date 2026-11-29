@@ -412,6 +412,30 @@ public class CloudApiIdentityTests
         Assert.AreEqual("Operator", Db.Scalar<string>("SELECT Role FROM `User` WHERE Id = @u", ("u", mateId.ToString())));
     }
 
+    [TestMethod]
+    public async Task AnotherCompanysProject_CannotBeDryRunDeployedOrRolledBack()
+    {
+        // R4: the deploy routes are company-scoped like every other project action.
+        var (a, _, companyA) = await RegisteredAdmin("deploy-a");
+        var (b, _, _) = await RegisteredAdmin("deploy-b");
+        var projectId = SeedProject(companyA, "deploy secret");
+
+        var dryRun = await b.Post($"/api/jit/{projectId}/dry-run", new { });
+        var deploy = await b.Post($"/api/jit/{projectId}/deploy", new { });
+        var rollback = await b.Post($"/api/jit/{projectId}/rollback", new { tag = "r1-0000000" });
+        var releases = await b.Get($"/api/jit/{projectId}/releases");
+
+        foreach (var result in new[] { dryRun, deploy, rollback, releases })
+        {
+            Assert.AreEqual(HttpStatusCode.NotFound, result.Status, result.Body);
+            Assert.IsFalse(result.Body.Contains("deploy secret"));
+        }
+
+        // The owner gets past the not-found gate: a different answer entirely.
+        var own = await a.Post($"/api/jit/{projectId}/dry-run", new { });
+        Assert.AreNotEqual(HttpStatusCode.NotFound, own.Status, own.Body);
+    }
+
     // ── R6 R7 R8 R9 team ─────────────────────────────────────────────────────
 
     [TestMethod]

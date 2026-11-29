@@ -2023,6 +2023,7 @@ Still owed before D1 is fully closed: persist flags and proposals, wire the AI a
 - **Server check**: the result offers a read-only dry run that reports what the server still needs.
 - **Three-step wizard**: Source → Server → Review. Related fields share a step, only the address is required, and the review runs the plan before anything is written.
 - **No product preset**: the wizard deploys the user's own repository; self-deployment stays an internal API capability, never a visible option.
+- **Deploys in both modes**: the deploy, dry-run, rollback, releases and bootstrap routes are mapped in desktop and cloud mode. In cloud they sit behind the sign-in policy, the role rules (Operator to deploy, Admin for configuration) and the caller's company scope, so a deploy can never reach another company's project or server.
 - The bootstrap screen can fill the branch, compose file and services from a repository address.
 - Still to do: attach the inspected repository to a project, the full deployment screen, the guided wizard and the option catalog.
 
