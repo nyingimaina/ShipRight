@@ -1989,6 +1989,8 @@ deploy path until the new path has been proven end to end.
 
 - All self-deploy experiments — building and deploying ShipRight with ShipRight — run against a **separate staging
   box**, provided for that purpose, with its own domain, database and volumes.
+- The staging box answers at **`https://test.shipright.jaribio.biz`**. Caddy terminates TLS with a Let's Encrypt
+  certificate, redirects HTTP to HTTPS, and proxies to the app on `127.0.0.1:5300`.
 - The production server is never the canary for the new deploy path.
 - Even on the staging box, keep an out-of-band recovery (SSH + `docker compose` + the old installer) available and
   rehearsed before the first self-deploy.
