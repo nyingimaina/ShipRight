@@ -12,6 +12,7 @@ import LocalCleanupCard from '@/modules/ProjectDetail/LocalCleanupCard';
 import ProjectSpaceCard from '@/modules/ProjectDetail/ProjectSpaceCard';
 import ProjectDeployTab from '@/modules/ProjectDetail/ProjectDeployTab';
 import { withDeployTab } from '@/modules/ProjectDetail/deployTab';
+import { projectTabs, type ProjectTab as Tab } from '@/modules/ProjectDetail/projectTabs';
 import { formatDateTime } from '@/shared/time';
 import { useAuthStore } from '@/shared/auth';
 import MoveToCompanyDialog from '@/modules/Companies/MoveToCompanyDialog';
@@ -19,7 +20,7 @@ import ProjectBackupsPanel from '@/modules/Backups/ProjectBackupsPanel';
 import { ProjectSummary } from '@/modules/Dashboard/ProjectCard';
 import LogViewer, { LogEntry } from '@/modules/BuildWizard/LogViewer';
 import ZestButton from 'jattac.libs.web.zest-button';
-import AppTabs, { ZestTabItem } from '@/shared/components/AppTabs';
+import AppTabs from '@/shared/components/AppTabs';
 import { api, sseUrl } from '@/shared/ApiService';
 import { useElapsedTimer, fmtElapsed } from '@/shared/hooks/useElapsedTimer';
 
@@ -28,21 +29,6 @@ import DbOperationsPanel from '@/modules/Database/DbOperationsPanel';
 import { IDatabaseConfig, IProject } from '@/shared/types/IProject';
 import { IDeployment, IServiceVersion } from '@/shared/types/IBuildRecord';
 import styles from './ProjectDetailPanel.module.css';
-
-type Tab = 'overview' | 'build' | 'deploy' | 'database' | 'logs' | 'terminal';
-
-function projectTabs(project: IProject): ZestTabItem<Tab>[] {
-  const hasServer   = !!project.server.host;
-  const hasServices = project.services.length > 0;
-  const tabs: ZestTabItem<Tab>[] = [
-    { label: 'Overview', value: 'overview' },
-  ];
-  if (hasServices)      tabs.push({ label: 'Build & Deploy', value: 'build' });
-  if (project.database) tabs.push({ label: 'Database',        value: 'database' });
-  if (hasServer)        tabs.push({ label: 'Logs',            value: 'logs' });
-  if (hasServer)        tabs.push({ label: 'Terminal',        value: 'terminal' });
-  return tabs;
-}
 
 function toLogEntries(lines: string[]): LogEntry[] {
   return lines.map((line, i) => ({
@@ -402,9 +388,14 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
             </div>
             <ComposeRepoCard projectId={project.id} />
             <BuildSourceCard projectId={project.id} buildSource={project.buildSource} />
-            <JitDeployCard projectId={project.id} />
             <LocalCleanupCard projectId={project.id} services={project.services} />
             <ProjectSpaceCard projectId={project.id} />
+          </section>
+        )}
+
+        {activeTab === 'fast-deploy' && (
+          <section className={styles.section}>
+            <JitDeployCard projectId={project.id} />
           </section>
         )}
 

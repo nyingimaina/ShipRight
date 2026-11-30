@@ -4,4 +4,5 @@ services:
     image: ${WEB_TAG:-shipright/hello:latest}
     restart: unless-stopped
     ports:
-      - "8088:80"
+      # 8088 is often the ShipRight app itself when the sample is deployed on the same machine.
+      - "${HELLO_PORT:-8089}:80"
