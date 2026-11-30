@@ -10,6 +10,7 @@ public sealed record ComposeAuditVariable(string Name, bool LikelySecret, bool H
 public sealed record ComposeAuditService(
     string Name,
     string? Image,
+    string? DeclaredImage,
     ComposeBuild? Build,
     IReadOnlyList<ComposeAuditPort> Ports,
     IReadOnlyList<string> Environment,
@@ -62,7 +63,7 @@ public static class ComposeAudit
                 warnings.Add($"Service '{service.Name}' uses the host network; it is not isolated from the server.");
             if (service.Mounts.Any(mount => mount.Contains("/var/run/docker.sock", StringComparison.Ordinal)))
                 warnings.Add($"Service '{service.Name}' mounts the Docker socket; whoever can reach it can control the server.");
-            if (service.Image is { Length: > 0 } image && Floats(image))
+            if (service.DeclaredImage is { Length: > 0 } image && Floats(image))
                 warnings.Add($"Service '{service.Name}' uses '{image}', which floats; pin a version so a deploy is repeatable.");
             foreach (var port in service.Ports.Where(port => port.HostIp is null && port.Published is not null))
                 warnings.Add($"Service '{service.Name}' publishes port {port.Published} on every interface, not just this machine.");
@@ -154,7 +155,7 @@ public static class ComposeAudit
         var mounts = new List<string>();
         var privileged = false;
 
-        if (body.Count == 0) return new ComposeAuditService(name, null, null, ports, environment, mounts, false, null);
+        if (body.Count == 0) return new ComposeAuditService(name, null, null, null, ports, environment, mounts, false, null);
         var fieldIndent = body[0].Indent;
 
         for (var i = 0; i < body.Count; i++)
@@ -191,7 +192,37 @@ public static class ComposeAudit
         }
 
         image ??= build is not null ? $"{Slug(repoName)}/{Slug(name)}" : null;
-        return new ComposeAuditService(name, image, build, ports, environment, mounts, privileged, networkMode);
+        var declared = image;
+        var resolved = ResolveImage(declared, repoName, name);
+        return new ComposeAuditService(name, resolved, declared, build, ports, environment, mounts, privileged, networkMode);
+    }
+
+    /// <summary>
+    /// Turns a declared image into the base name ShipRight tags per release. A compose variable such as
+    /// <c>${WEB_TAG:-shipright/hello:latest}</c> resolves to the fallback, exactly as the inspector does; a bare
+    /// <c>${WEB_TAG}</c> falls back to <c>repo/service</c>, because the value is not known here.
+    /// </summary>
+    private static string? ResolveImage(string? declared, string repoName, string service)
+    {
+        if (string.IsNullOrWhiteSpace(declared)) return null;
+        var trimmed = declared.Trim();
+
+        if (trimmed.StartsWith("${", StringComparison.Ordinal))
+        {
+            var fallback = ImageFromVariable(trimmed);
+            return fallback is not null
+                ? DockerSetupAnalyzer.ImageName(fallback) ?? fallback
+                : $"{Slug(repoName)}/{Slug(service)}";
+        }
+
+        return DockerSetupAnalyzer.ImageName(trimmed) ?? trimmed;
+    }
+
+    /// <summary>Reads the fallback inside <c>${TAG:-repo/name:latest}</c>.</summary>
+    private static string? ImageFromVariable(string image)
+    {
+        var match = Regex.Match(image, @"^\$\{[A-Za-z_][A-Za-z0-9_]*:-(?<default>[^}]*)\}$");
+        return match.Success ? match.Groups["default"].Value.Trim() : null;
     }
 
     private static IEnumerable<Line> Block(List<Line> body, int fieldIndex)

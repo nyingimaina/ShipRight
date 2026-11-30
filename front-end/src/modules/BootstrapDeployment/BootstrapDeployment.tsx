@@ -28,6 +28,17 @@ const emptyService = (): ServiceRow => ({ name: 'app', image: '', dockerfile: 'D
 const slug = (value: string) =>
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'app';
 
+const IMAGE_PATTERN = /^[a-z0-9](?:[a-z0-9._/:@-]*[a-z0-9])?$/;
+
+/** Docker's own rule, checked here so a bad image never reaches the review step. */
+const imageProblem = (value: string): string | null => {
+  const image = value.trim();
+  if (!image) return null;
+  if (image.includes('${')) return 'Use the image name, not a ${variable}.';
+  if (!IMAGE_PATTERN.test(image)) return 'Use lower-case letters, digits and . _ / : @ -';
+  return null;
+};
+
 const parseEnv = (text: string): Record<string, string> => {
   const env: Record<string, string> = {};
   for (const raw of text.split('\n')) {
@@ -109,12 +120,19 @@ export default function BootstrapDeployment() {
     clear();
   };
 
+  const usedServices = services.filter((row) => row.name.trim() || row.image.trim() || row.dockerfile.trim());
+  const servicesReady = usedServices.length > 0 && usedServices.every((row) =>
+    row.name.trim().length > 0 &&
+    row.image.trim().length > 0 &&
+    row.dockerfile.trim().length > 0 &&
+    imageProblem(row.image) === null);
+
   const sourceReady =
     projectName.trim().length > 0 &&
     repoUrl.trim().length > 0 &&
     composeFile.trim().length > 0 &&
     audit?.overrideOnly !== true &&
-    services.some((row) => row.name.trim() && row.image.trim() && row.dockerfile.trim());
+    servicesReady;
 
   const canLeave = step === 1
     ? sourceReady
@@ -574,13 +592,17 @@ export default function BootstrapDeployment() {
                     onChange={(e) => updateService(index, 'name', e.target.value)}
                     placeholder="api"
                   />
-                  <input
-                    className={styles.input}
-                    aria-label={`Service ${index + 1} image`}
-                    value={row.image}
-                    onChange={(e) => updateService(index, 'image', e.target.value)}
-                    placeholder="owner/app-api"
-                  />
+                  <div className={styles.imageCell}>
+                    <input
+                      className={styles.input}
+                      aria-label={`Service ${index + 1} image`}
+                      value={row.image}
+                      aria-invalid={imageProblem(row.image) !== null}
+                      onChange={(e) => updateService(index, 'image', e.target.value)}
+                      placeholder="owner/app-api"
+                    />
+                    {imageProblem(row.image) && <span className={styles.error}>{imageProblem(row.image)}</span>}
+                  </div>
                   <input
                     className={styles.input}
                     aria-label={`Service ${index + 1} Dockerfile`}

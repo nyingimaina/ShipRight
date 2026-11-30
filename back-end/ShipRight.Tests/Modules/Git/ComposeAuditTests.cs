@@ -33,7 +33,8 @@ public class ComposeAuditTests
 
         Assert.AreEqual(2, analysis.Services.Count);
         var web = analysis.Services.Single(service => service.Name == "web");
-        Assert.AreEqual("shipright/hello:r1", web.Image);
+        Assert.AreEqual("shipright/hello", web.Image);
+        Assert.AreEqual("shipright/hello:r1", web.DeclaredImage);
         Assert.AreEqual("samples/hello", web.Build!.Context);
         Assert.AreEqual(80, int.Parse(web.Ports.Single().Container));
         Assert.AreEqual("8088", web.Ports.Single().Published);
@@ -128,5 +129,38 @@ public class ComposeAuditTests
 
         Assert.AreEqual(0, analysis.Services.Count);
         Assert.IsTrue(analysis.Warnings.Any(warning => warning.Contains("No usable services")));
+    }
+
+    [TestMethod]
+    public void AComposeVariableImage_ResolvesToItsFallback()
+    {
+        const string text = """
+            services:
+              web:
+                image: ${WEB_TAG:-shipright/hello:latest}
+                build:
+                  context: samples/hello
+            """;
+
+        var service = ComposeAudit.Analyse("samples/hello/docker-compose.yml", text, "ShipRight").Services.Single();
+
+        Assert.AreEqual("shipright/hello", service.Image);
+        Assert.AreEqual("${WEB_TAG:-shipright/hello:latest}", service.DeclaredImage);
+    }
+
+    [TestMethod]
+    public void ABareVariableImage_FallsBackToTheRepositoryName()
+    {
+        const string text = """
+            services:
+              worker:
+                image: ${WORKER_IMAGE}
+                build:
+                  context: .
+            """;
+
+        var service = ComposeAudit.Analyse("deploy/docker-compose.yml", text, "ShipRight").Services.Single();
+
+        Assert.AreEqual("shipright/worker", service.Image);
     }
 }

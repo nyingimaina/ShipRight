@@ -238,6 +238,22 @@ describe('BootstrapDeployment', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
   });
 
+  it('refuses an image name Docker would reject, inline', () => {
+    render(<BootstrapDeployment />);
+    fillSource();
+
+    fireEvent.change(screen.getByLabelText('Service 1 image'), {
+      target: { value: '${WEB_TAG:-shipright/hello:latest}' },
+    });
+
+    expect(screen.getByText(/not a \$\{variable\}/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Service 1 image'), { target: { value: 'acme/Shop' } });
+    expect(screen.getByText(/lower-case letters/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  });
+
   it('fills the folder from the user and leaves it editable', () => {
     render(<BootstrapDeployment />);
 

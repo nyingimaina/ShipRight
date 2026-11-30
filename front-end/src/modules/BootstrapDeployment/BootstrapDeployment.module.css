@@ -271,3 +271,7 @@
   font-size: 13px;
   color: var(--text-primary);
 }
+
+.imageCell { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; }
+
+.error { font-size: 12px; color: var(--danger, #e5484d); }
