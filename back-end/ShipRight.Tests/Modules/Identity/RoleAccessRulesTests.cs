@@ -52,6 +52,8 @@ public class RoleAccessRulesTests
     [DataRow("POST", "/api/servers/abc/ssh/exec", AppRoles.Operator)]
     // Admin: settings and servers
     [DataRow("POST", "/api/projects", AppRoles.Admin)]
+    [DataRow("POST", "/api/bootstrap/plan", AppRoles.Admin)]
+    [DataRow("POST", "/api/bootstrap/apply", AppRoles.Admin)]
     [DataRow("PUT", "/api/projects/abc", AppRoles.Admin)]
     [DataRow("DELETE", "/api/projects/abc", AppRoles.Admin)]
     [DataRow("POST", "/api/servers", AppRoles.Admin)]

@@ -45,16 +45,13 @@ const STEPS: { id: Step; label: string }[] = [
   { id: 3, label: 'Review' },
 ];
 
-interface Props {
-  /** Cloud installs do not map the bootstrap routes: they change a person's own machine and a server. */
-  cloud: boolean;
-}
+
 
 /**
  * Writes a deployment in three short steps: source, server, review. The address is the only required target fact;
  * everything else can be added later. It previews before writing and never deploys.
  */
-export default function BootstrapDeployment({ cloud }: Props) {
+export default function BootstrapDeployment() {
   const router = useRouter();
 
   const [step, setStep] = useState<Step>(1);
@@ -228,17 +225,6 @@ export default function BootstrapDeployment({ cloud }: Props) {
     }
   };
 
-  if (cloud) {
-    return (
-      <section className={styles.card}>
-        <h1 className={styles.title}>Bootstrap runs in the desktop app</h1>
-        <p className={styles.lead}>
-          Writing a deployment from scratch changes this computer and a server over SSH. Open the ShipRight
-          desktop app to do it.
-        </p>
-      </section>
-    );
-  }
 
   if (result) {
     return (

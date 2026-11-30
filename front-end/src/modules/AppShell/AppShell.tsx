@@ -142,8 +142,6 @@ export default function AppShell({ children }: Props) {
     if (!isAdmin && (id === "team" || id === "tailnets")) return false;
     // The Utilities page manages the Windows build machine (WSL, diskpart); it has no meaning in cloud mode.
     if (mode === "cloud" && id === "utilities") return false;
-    // Bootstrap writes a server and a project over SSH from this machine; it only exists in desktop mode.
-    if (mode === "cloud" && id === "bootstrap") return false;
     // Settings holds a person's sign-in preferences; desktop mode has no signed-in person.
     if (mode === "desktop" && id === "settings") return false;
     return true;

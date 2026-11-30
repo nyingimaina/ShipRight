@@ -226,7 +226,7 @@ This table resolves every open question from the design discussion. If a future 
 | 60 | AI package names | `Hakiri.*` | The layer is a product of its own, not a ShipRight submodule |
 | 61 | Zero-config AI setup | `Hakiri.Toolkit` detects known tools, returns install/sign-in steps, and never installs silently | A novice can start with one call; a host still asks before changing the machine |
 | 62 | Self-deploy target | The **production server stays on the legacy/manual path** until the new path is proven; all self-deploy testing happens on a **separate staging box** | A broken self-deploy must never take down the tool that fixes it |
-| 63 | Bootstrap from scratch | The desktop app writes a complete **server + project + deploy configuration** from a reviewed plan; it previews before writing and never deploys | Proves the from-scratch path without hand-edited config and without production risk |
+| 63 | Bootstrap from scratch | The app (desktop or cloud, Admin in cloud) writes a complete **server + project + deploy configuration** from a reviewed plan; it previews before writing and never deploys | Proves the from-scratch path without hand-edited config and without production risk |
 | 64 | Minimum to start a deployment | A **public address alone** is enough; the user, SSH key, folder and domain are optional and added later | Progressive disclosure; a server can be recorded before it is fully prepared |
 | 65 | Compatibility spine is additive and dark | Every new contract is introduced beside the old path; flags default off and no existing route or behaviour changes | Old and new coexist until a wave proves itself |
 | 66 | Shadow advice never acts | The shadow advisor records proposals only, is flag-gated, and works with AI switched off | Proves value with zero write risk |
@@ -564,11 +564,12 @@ The old deployment pages **MUST** remain reachable through a **Legacy** switch:
 - **Do not** let “Legacy” become permanent. Instrument it and set a date.
 - **Do not** make method selection a technology quiz. Use outcome labels.
 
-### 7.6 Bootstrap from the desktop
+### 7.6 Bootstrap from scratch
 
-The desktop app can create a complete deployment configuration from nothing: no existing project, no hand-written
+The app can create a complete deployment configuration from nothing: no existing project, no hand-written
 compose file and no hand-written `.env` on the server. The same flow works for **any deployment**, not only the
-ShipRight preset.
+ShipRight preset, and in **both modes**: desktop, and cloud (where it requires Admin, like creating a server or a
+project by hand).
 
 - **A public address is the minimum.** The user, SSH key, folder and domain are optional. Missing pieces are shown as
   **deploy blockers** and can be added later; they never stop the configuration from being written.
@@ -585,7 +586,7 @@ ShipRight preset.
 - **Self-deployment is internal.** It remains available through the API for our own staging, but it is **not** a
   preset in the user-facing wizard: a person deploys their own repository.
 - A **custom app** supplies its own name, repository, compose file, services and optional environment.
-- It is mounted only in desktop mode, beside build-on-server. It never deploys; deploy stays a separate, confirmed
+- It is mounted in both modes, beside build-on-server. It never deploys; deploy stays a separate, confirmed
   action.
 
 ---

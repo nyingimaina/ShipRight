@@ -85,15 +85,16 @@ const fillAddress = () => {
 describe('BootstrapDeployment', () => {
   beforeEach(() => jest.resetAllMocks());
 
-  it('explains that bootstrap only runs in the desktop app', () => {
-    render(<BootstrapDeployment cloud />);
+  it('opens the wizard in either mode', () => {
+    render(<BootstrapDeployment />);
 
-    expect(screen.getByText(/bootstrap runs in the desktop app/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^repository/i)).toBeInTheDocument();
+    expect(screen.queryByText(/bootstrap runs in the desktop app/i)).toBeNull();
   });
 
   it('previews at the review step and shows what needs attention', async () => {
     mockApi.post.mockResolvedValue(plan({ ok: false, problems: ['Add a repository.'] }) as never);
-    render(<BootstrapDeployment cloud={false} />);
+    render(<BootstrapDeployment />);
 
     toServer();
     fillAddress();
@@ -112,7 +113,7 @@ describe('BootstrapDeployment', () => {
 
   it('will not write anything before a clean preview', async () => {
     mockApi.post.mockResolvedValue(plan({ ok: false, problems: ['Add a repository.'] }) as never);
-    render(<BootstrapDeployment cloud={false} />);
+    render(<BootstrapDeployment />);
 
     expect(screen.queryByRole('button', { name: 'Create deployment' })).toBeNull();
 
@@ -129,7 +130,7 @@ describe('BootstrapDeployment', () => {
       deployReady: false,
       deployBlockers: ['Add the user ShipRight signs in as.'],
     }) as never);
-    render(<BootstrapDeployment cloud={false} />);
+    render(<BootstrapDeployment />);
 
     toServer();
     fireEvent.change(screen.getByLabelText(/public address/i), { target: { value: '203.0.113.10' } });
@@ -149,7 +150,7 @@ describe('BootstrapDeployment', () => {
     mockApi.post
       .mockResolvedValueOnce(inspection as never)
       .mockResolvedValueOnce(plan() as never);
-    render(<BootstrapDeployment cloud={false} />);
+    render(<BootstrapDeployment />);
 
     fireEvent.change(screen.getByLabelText(/^repository/i), { target: { value: 'https://github.com/acme/shop' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check repository' }));
@@ -175,7 +176,7 @@ describe('BootstrapDeployment', () => {
   });
 
   it('fills the folder from the user and leaves it editable', () => {
-    render(<BootstrapDeployment cloud={false} />);
+    render(<BootstrapDeployment />);
 
     toServer();
     fireEvent.change(screen.getByLabelText(/^user/i), { target: { value: 'deploy' } });
@@ -188,7 +189,7 @@ describe('BootstrapDeployment', () => {
       .mockResolvedValueOnce(plan() as never)
       .mockResolvedValueOnce(applyResponse as never)
       .mockResolvedValueOnce(dryRun as never);
-    render(<BootstrapDeployment cloud={false} />);
+    render(<BootstrapDeployment />);
 
     toServer();
     fillAddress();
@@ -216,7 +217,7 @@ describe('BootstrapDeployment', () => {
     mockApi.post
       .mockResolvedValueOnce(plan() as never)
       .mockRejectedValueOnce({ message: 'ShipRight could not write that deployment.' });
-    render(<BootstrapDeployment cloud={false} />);
+    render(<BootstrapDeployment />);
 
     toServer();
     fillAddress();
