@@ -45,13 +45,7 @@ public sealed class InMemoryFeatureFlagStore : IFeatureFlagStore
         lock (_gate)
         {
             if (!_flags.TryGetValue(key, out var list)) return Task.FromResult(false);
-
-            var match = list
-                .Where(flag => Matches(flag, context))
-                .OrderByDescending(flag => (int)flag.Scope)
-                .FirstOrDefault();
-
-            return Task.FromResult(match?.Enabled ?? false);
+            return Task.FromResult(FeatureFlagSelection.Best(list, key, context)?.Enabled ?? false);
         }
     }
 
@@ -81,7 +75,26 @@ public sealed class InMemoryFeatureFlagStore : IFeatureFlagStore
         return Task.CompletedTask;
     }
 
-    private static bool Matches(FeatureFlag flag, FlagContext context) => flag.Scope switch
+    private static bool Matches(FeatureFlag flag, FlagContext context) => FeatureFlagSelection.Matches(flag, context);
+
+    private static bool Same(string? value, string? scopeId) =>
+        !string.IsNullOrEmpty(value) && string.Equals(value, scopeId, StringComparison.Ordinal);
+}
+
+/// <summary>
+/// The one precedence rule both stores share: the most specific flag that matches the caller wins, and a key that
+/// matches nothing is off. Keeping it here means a persisted store and the in-memory one cannot drift.
+/// </summary>
+internal static class FeatureFlagSelection
+{
+    public static FeatureFlag? Best(IEnumerable<FeatureFlag> flags, string key, FlagContext context) =>
+        flags
+            .Where(flag => string.Equals(flag.Key, key, StringComparison.OrdinalIgnoreCase))
+            .Where(flag => Matches(flag, context))
+            .OrderByDescending(flag => (int)flag.Scope)
+            .FirstOrDefault();
+
+    public static bool Matches(FeatureFlag flag, FlagContext context) => flag.Scope switch
     {
         FlagScope.Global => true,
         FlagScope.Tenant => Same(context.TenantId, flag.ScopeId),

@@ -84,7 +84,11 @@ public sealed class MariaDbTestDatabase : IDisposable
         using var command = new MySqlCommand(sql, connection);
         foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
         var result = command.ExecuteScalar();
-        return result is null or DBNull ? default : (T)Convert.ChangeType(result, typeof(T));
+        if (result is null or DBNull) return default;
+        // CHAR(36) columns come back as Guid; asking for a string should still work.
+        return typeof(T) == typeof(string)
+            ? (T)(object)result.ToString()!
+            : (T)Convert.ChangeType(result, typeof(T));
     }
 
     private MySqlConnection Open()
@@ -141,5 +145,16 @@ public sealed class MariaDbTestDatabase : IDisposable
             Modified DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             Deleted BOOLEAN NOT NULL DEFAULT FALSE, KEY idx_project_company (CompanyId),
             CONSTRAINT fk_project_company FOREIGN KEY (CompanyId) REFERENCES Company(Id)) ENGINE=InnoDB;
+        -- The other company-owned tables a real legacy database had; 0001 re-homes orphaned rows in each.
+        CREATE TABLE Server (Id CHAR(36) NOT NULL PRIMARY KEY, CompanyId CHAR(36) NOT NULL, Deleted BOOLEAN NOT NULL DEFAULT FALSE) ENGINE=InnoDB;
+        CREATE TABLE Build (Id CHAR(36) NOT NULL PRIMARY KEY, CompanyId CHAR(36) NOT NULL, Deleted BOOLEAN NOT NULL DEFAULT FALSE) ENGINE=InnoDB;
+        CREATE TABLE DockerRegistryResource (Id CHAR(36) NOT NULL PRIMARY KEY, CompanyId CHAR(36) NOT NULL, Deleted BOOLEAN NOT NULL DEFAULT FALSE) ENGINE=InnoDB;
+        CREATE TABLE ScriptResource (Id CHAR(36) NOT NULL PRIMARY KEY, CompanyId CHAR(36) NOT NULL, Deleted BOOLEAN NOT NULL DEFAULT FALSE) ENGINE=InnoDB;
+        CREATE TABLE CredentialResource (Id CHAR(36) NOT NULL PRIMARY KEY, CompanyId CHAR(36) NOT NULL, Deleted BOOLEAN NOT NULL DEFAULT FALSE) ENGINE=InnoDB;
+        CREATE TABLE PipelineResource (Id CHAR(36) NOT NULL PRIMARY KEY, CompanyId CHAR(36) NOT NULL, Deleted BOOLEAN NOT NULL DEFAULT FALSE) ENGINE=InnoDB;
+        CREATE TABLE AwsProfileResource (Id CHAR(36) NOT NULL PRIMARY KEY, CompanyId CHAR(36) NOT NULL, Deleted BOOLEAN NOT NULL DEFAULT FALSE) ENGINE=InnoDB;
+        CREATE TABLE BackupHistory (Id CHAR(36) NOT NULL PRIMARY KEY, CompanyId CHAR(36) NOT NULL, Deleted BOOLEAN NOT NULL DEFAULT FALSE) ENGINE=InnoDB;
+        CREATE TABLE WatchBranchHistory (Id CHAR(36) NOT NULL PRIMARY KEY, CompanyId CHAR(36) NOT NULL, Deleted BOOLEAN NOT NULL DEFAULT FALSE) ENGINE=InnoDB;
+        CREATE TABLE SshKey (Id CHAR(36) NOT NULL PRIMARY KEY, CompanyId CHAR(36) NOT NULL, Deleted BOOLEAN NOT NULL DEFAULT FALSE) ENGINE=InnoDB;
         """;
 }

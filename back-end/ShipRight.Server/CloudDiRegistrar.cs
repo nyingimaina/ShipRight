@@ -144,8 +144,8 @@ public static class CloudDiRegistrar
         services.AddSingleton<JitDryRunService>();
         services.AddSingleton<IBootstrapKeyProvisioner, SshKeyBootstrapProvisioner>();
         services.AddSingleton<BootstrapApplier>();
-        // The spine is shared by both modes; it adds no endpoints and no behaviour on its own.
-        services.AddPlatformSpine();
+        // The spine is shared by both modes; in cloud its flags and proposals persist.
+        services.AddPlatformSpine(persistent: true);
         services.AddGitProviders();
         services.AddSingleton<TelegramCliNotifier>();
         services.AddBuildExplainer();

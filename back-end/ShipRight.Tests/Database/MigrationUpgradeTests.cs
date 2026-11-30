@@ -77,7 +77,8 @@ public class MigrationUpgradeTests
         await runner.RunAsync();
 
         Assert.AreEqual(after, db.Scalar<string>("SELECT GROUP_CONCAT(Id ORDER BY Id) FROM `User`"));
-        Assert.AreEqual(2L, db.Scalar<long>("SELECT COUNT(*) FROM SchemaMigration"));
+        Assert.AreEqual((long)MigrationRunner.LoadUpScripts(typeof(Program).Assembly).Count,
+            db.Scalar<long>("SELECT COUNT(*) FROM SchemaMigration"));
         Assert.AreEqual(2L, db.Scalar<long>("SELECT COUNT(*) FROM `User` WHERE Role = 'Admin'"));
     }
 
@@ -133,7 +134,9 @@ public class MigrationUpgradeTests
         // R12
         using var db = MariaDbTestDatabase.CreateOrSkip();
 
-        Assert.AreEqual(2L, db.Scalar<long>("SELECT COUNT(*) FROM SchemaMigration"));
+        // Every embedded migration is already marked as applied by schema.sql, so the runner has nothing to do.
+        var migrations = MigrationRunner.LoadUpScripts(typeof(Program).Assembly).Count;
+        Assert.AreEqual((long)migrations, db.Scalar<long>("SELECT COUNT(*) FROM SchemaMigration"));
         Assert.AreEqual(1L, db.Scalar<long>("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'User' AND column_name = 'Role'"));
     }
 

@@ -425,11 +425,13 @@ public class CloudApiIdentityTests
         var rollback = await b.Post($"/api/jit/{projectId}/rollback", new { tag = "r1-0000000" });
         var releases = await b.Get($"/api/jit/{projectId}/releases");
 
-        foreach (var result in new[] { dryRun, deploy, rollback, releases })
-        {
+        foreach (var result in new[] { dryRun, deploy, rollback })
             Assert.AreEqual(HttpStatusCode.NotFound, result.Status, result.Body);
-            Assert.IsFalse(result.Body.Contains("deploy secret"));
-        }
+
+        // Releases answer with a view rather than a 404, and the view must say the project is unknown.
+        Assert.AreEqual(HttpStatusCode.OK, releases.Status, releases.Body);
+        StringAssert.Contains(releases.Text("error")!, "not found");
+        Assert.IsFalse(releases.Body.Contains("deploy secret"));
 
         // The owner gets past the not-found gate: a different answer entirely.
         var own = await a.Post($"/api/jit/{projectId}/dry-run", new { });
@@ -497,16 +499,22 @@ public class CloudApiIdentityTests
     }
 
     [TestMethod]
-    public async Task Teammate_WithATakenEmail_IsRefusedBesideTheEmailField_EvenInAnotherCompany()
+    public async Task Teammate_WithAnExistingAccount_IsAddedToTheCompany_NotDuplicated()
     {
-        // R6
-        var (admin, _, _) = await RegisteredAdmin();
+        // R6, R4: one account can belong to several companies; the invitation adds a membership, it never creates
+        // a second account or reveals a password.
+        var (admin, _, companyId) = await RegisteredAdmin();
         var (_, otherEmail, _) = await RegisteredAdmin("other");
 
         var result = await admin.Post("/api/team", new { email = otherEmail.ToUpperInvariant(), name = "Dup", temporaryPassword = "temp-pass-123", role = "Viewer" });
 
-        Assert.AreEqual(HttpStatusCode.BadRequest, result.Status);
-        Assert.IsTrue(result.HasFieldError("email"));
+        Assert.AreEqual(HttpStatusCode.Created, result.Status, result.Body);
+        Assert.IsFalse(result.Body.Contains("temp-pass-123"));
+        Assert.AreEqual(1L, Db.Scalar<long>("SELECT COUNT(*) FROM `User` WHERE NormalizedEmail = @e",
+            ("e", otherEmail.ToUpperInvariant())), "no second account");
+        Assert.AreEqual(1L, Db.Scalar<long>("SELECT COUNT(*) FROM CompanyMembership WHERE CompanyId = @c AND UserId = (SELECT Id FROM `User` WHERE NormalizedEmail = @e)",
+            ("c", companyId.ToString()), ("e", otherEmail.ToUpperInvariant())));
+        StringAssert.Contains((await admin.Get("/api/team?pageSize=50")).Body, otherEmail);
     }
 
     [DataTestMethod]
@@ -573,13 +581,17 @@ public class CloudApiIdentityTests
     {
         // R7: the guard is inside one UPDATE, so both cannot win.
         var (admin, _, companyId) = await RegisteredAdmin();
-        var (mate, _, mateId) = await TeammateIn(admin, "Operator");
+        var (mate, mateEmail, mateId) = await TeammateIn(admin, "Operator");
         var me = (await admin.Get("/api/auth/me")).Text("user", "id");
         await admin.Put($"/api/team/{mateId}/role", new { role = "Admin" });
 
+        // A role change rotates the security stamp, so the mate must sign in again before acting as an Admin.
+        var promoted = Factory.NewClient();
+        Assert.AreEqual(HttpStatusCode.OK, (await promoted.Login(mateEmail, Password)).Status);
+
         var results = await Task.WhenAll(
             admin.Put($"/api/team/{me}/role", new { role = "Viewer" }),
-            mate.Put($"/api/team/{mateId}/role", new { role = "Viewer" }));
+            promoted.Put($"/api/team/{mateId}/role", new { role = "Viewer" }));
 
         Assert.IsTrue(results.Any(r => r.Status == HttpStatusCode.Conflict), string.Join(" | ", results.Select(r => r.Body)));
         Assert.IsTrue(Db.Scalar<long>("SELECT COUNT(*) FROM `User` WHERE CompanyId = @c AND Role = 'Admin' AND IsActive = 1", ("c", companyId.ToString())) >= 1);
@@ -701,9 +713,15 @@ public class CloudApiIdentityTests
         // performance NFR
         var (admin, email, companyId) = await RegisteredAdmin();
         for (var i = 0; i < 49; i++)
+        {
+            var userId = Guid.NewGuid();
             Db.Execute("INSERT INTO `User` (Id, CompanyId, Email, NormalizedEmail, PasswordHash, Name, Role, SecurityStamp) VALUES (@u, @c, @e, @n, NULL, @name, 'Viewer', 'stamp')",
-                true, ("u", Guid.NewGuid().ToString()), ("c", companyId.ToString()), ("e", $"p{i}-{Guid.NewGuid():N}@example.test"),
+                true, ("u", userId.ToString()), ("c", companyId.ToString()), ("e", $"p{i}-{Guid.NewGuid():N}@example.test"),
                 ("n", $"P{i}-{Guid.NewGuid():N}@EXAMPLE.TEST"), ("name", $"Person {i:00}"));
+            // The team screen lists memberships, so a seeded person needs one too.
+            Db.Execute("INSERT INTO CompanyMembership (Id, UserId, CompanyId, Role) VALUES (@id, @u, @c, 'Viewer')",
+                true, ("id", Guid.NewGuid().ToString()), ("u", userId.ToString()), ("c", companyId.ToString()));
+        }
 
         var watch = Stopwatch.StartNew();
         var list = await admin.Get("/api/team?pageSize=50");
