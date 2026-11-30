@@ -18,6 +18,8 @@ const PROVIDER_PRESETS: Record<string, string> = {
   ollama: 'http://localhost:11434/v1',
 };
 
+const foundOrEmpty = (options: string[], value: string) => (options.includes(value) ? value : '');
+
 export default function AiSettings() {
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [keys, setKeys] = useState<AiKey[]>([]);
@@ -37,6 +39,7 @@ export default function AiSettings() {
   const [modelOptions, setModelOptions] = useState<string[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [modelNote, setModelNote] = useState<string | null>(null);
+  const [typingModel, setTypingModel] = useState(false);
   const [changingExplain, setChangingExplain] = useState(false);
   const [creatingKey, setCreatingKey] = useState(false);
 
@@ -91,7 +94,7 @@ export default function AiSettings() {
 
     setSaving(true);
     try {
-      await api.post('/api/ai/keys', {
+      const saved = await api.post<AiKey>('/api/ai/keys', {
         scope,
         scopeId: owner,
         provider: provider.trim(),
@@ -103,6 +106,7 @@ export default function AiSettings() {
       setSecret('');
       toast.success('Key saved.');
       await load();
+      if (saved?.id) void testSavedKey(saved);
     } catch (e: any) {
       toast.error(e?.message ?? 'ShipRight could not save that key.');
     } finally {
@@ -142,36 +146,43 @@ export default function AiSettings() {
     setModel('');
     setModelOptions([]);
     setModelNote(null);
+    setTypingModel(false);
+    // OpenCode Go publishes its catalogue, so show the choices at once instead of making the person press a button.
+    if (value === 'opencode-go') void loadModels(PROVIDER_PRESETS[value], '', value);
   };
 
-  const loadModels = async () => {
-    if (!baseUrl.trim()) {
+  async function loadModels(address = baseUrl, key = secret, providerId = provider) {
+    if (!address.trim()) {
       setModelNote('Enter the provider address first.');
       return;
     }
     setLoadingModels(true);
     setModelNote(null);
     try {
-      const result = await api.post<{ ok: boolean; models?: string[]; message?: string }>(
+      const result = await api.post<{ ok: boolean; models?: string[]; message?: string; warning?: string | null }>(
         '/api/ai/models/discover',
-        { baseUrl: baseUrl.trim(), secret: secret.trim() || null },
+        { baseUrl: address.trim(), secret: key.trim() || null, provider: providerId.trim() || null },
       );
-      const found = result.models ?? [];
-      if (!result.ok) {
-        setModelNote(result.message ?? 'The provider did not return a model list. You can still type one.');
+      const found = result?.models ?? [];
+      if (!result?.ok) {
+        setModelNote(result?.message ?? 'The provider did not return a model list. You can still type one.');
         return;
       }
       setModelOptions(found);
-      setModelNote(found.length
-        ? `${found.length} model${found.length === 1 ? '' : 's'} found. Pick one below.`
-        : 'The provider returned no models. You can still type one.');
-      if (!model.trim() && found.length > 0) setModel(found[0]);
+      setTypingModel(false);
+      setModelNote([
+        found.length
+          ? `${found.length} model${found.length === 1 ? '' : 's'} found. Pick one below.`
+          : 'The provider returned no models. You can still type one.',
+        result.warning,
+      ].filter(Boolean).join(' '));
+      if (found.length > 0 && !found.includes(model)) setModel(found[0]);
     } catch (e: any) {
       setModelNote(e?.message ?? 'The provider could not be reached. You can still type a model.');
     } finally {
       setLoadingModels(false);
     }
-  };
+  }
 
   const setExplain = async (on: boolean) => {
     setChangingExplain(true);
@@ -302,7 +313,8 @@ export default function AiSettings() {
                 <div className={styles.rowMain}>
                   <span className={styles.label}>{key.label}</span>
                   <span className={styles.muted}>
-                    {key.scope} · {key.provider}{key.model ? ` · ${key.model}` : ''} · {key.keyPrefix}
+                    {key.scope} · {key.provider}{key.model ? ` · ${key.model}` : ''}
+                    {key.baseUrl ? ` · ${key.baseUrl}` : ''} · {key.keyPrefix}
                     {key.disabled ? ' · switched off' : ''}
                   </span>
                 </div>
@@ -351,6 +363,12 @@ export default function AiSettings() {
               <option value="opencode-go">OpenCode Go</option>
               <option value="ollama">Ollama</option>
             </select>
+            {provider === 'opencode-go' && (
+              <span className={styles.muted}>
+                Use an API key from the OpenCode console, not your desktop sign-in.{' '}
+                <a href="https://opencode.ai/v2/docs/console/go/" target="_blank" rel="noreferrer">Where to get it</a>
+              </span>
+            )}
           </label>
 
           <label className={styles.field}>
@@ -365,26 +383,43 @@ export default function AiSettings() {
 
           <div className={styles.field}>
             <label className={styles.label} htmlFor="ai-model-input">Model</label>
-            <div className={styles.inline}>
-              <input
-                id="ai-model-input"
-                className={styles.input}
-                list="ai-model-options"
-                value={model}
-                onChange={(event) => setModel(event.target.value)}
-                placeholder="Load the list, then pick one"
-              />
-              <ZestButton
-                onClick={loadModels}
-                disabled={loadingModels}
-                zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}
-              >
-                {loadingModels ? 'Loading…' : 'Load models'}
-              </ZestButton>
-            </div>
-            <datalist id="ai-model-options">
-              {modelOptions.map((option) => <option key={option} value={option} />)}
-            </datalist>
+            {modelOptions.length > 0 && !typingModel ? (
+              <div className={styles.inline}>
+                <select
+                  id="ai-model-input"
+                  className={styles.input}
+                  value={foundOrEmpty(modelOptions, model)}
+                  onChange={(event) => setModel(event.target.value)}
+                >
+                  <option value="">Choose a model…</option>
+                  {modelOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
+                <ZestButton
+                  onClick={() => { setTypingModel(true); setModel(''); }}
+                  zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}
+                >
+                  Other…
+                </ZestButton>
+              </div>
+            ) : (
+              <div className={styles.inline}>
+                <input
+                  id="ai-model-input"
+                  className={styles.input}
+                  value={model}
+                  onChange={(event) => setModel(event.target.value)}
+                  onFocus={() => setTypingModel(true)}
+                  placeholder="Load the list, then pick one"
+                />
+                <ZestButton
+                  onClick={loadModels}
+                  disabled={loadingModels}
+                  zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}
+                >
+                  {loadingModels ? 'Loading…' : 'Load models'}
+                </ZestButton>
+              </div>
+            )}
             {modelNote && <span className={styles.muted}>{modelNote}</span>}
           </div>
 
@@ -395,6 +430,7 @@ export default function AiSettings() {
               type="password"
               value={secret}
               onChange={(event) => setSecret(event.target.value)}
+              onBlur={(event) => { if (event.target.value.trim()) void loadModels(baseUrl, event.target.value, provider); }}
               autoComplete="off"
             />
           </label>

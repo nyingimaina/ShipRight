@@ -138,15 +138,53 @@ describe('AI settings', () => {
     render(<AiSettings />);
 
     fireEvent.change(await screen.findByLabelText('Provider'), { target: { value: 'opencode-go' } });
+    await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/api/ai/models/discover', {
+      baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+      secret: null,
+      provider: 'opencode-go',
+    }));
+
     fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'sk-live-1234' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Load models' }));
+    fireEvent.blur(screen.getByLabelText('Key'));
 
     await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/api/ai/models/discover', {
       baseUrl: 'https://opencode.ai/inference/go/openai/v1',
       secret: 'sk-live-1234',
+      provider: 'opencode-go',
     }));
     expect(await screen.findByText(/2 models found/)).toBeInTheDocument();
     expect(screen.getByLabelText('Model')).toHaveValue('deepseek-v4.1-flash');
+  });
+
+  it('fetches the list as soon as the key field is left, without another click', async () => {
+    wire();
+    mockApi.post.mockResolvedValue({ ok: true, models: ['deepseek-v4.1-flash'] } as never);
+    render(<AiSettings />);
+
+    fireEvent.change(await screen.findByLabelText('Provider'), { target: { value: 'opencode-go' } });
+    fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'sk-live-1234' } });
+    fireEvent.blur(screen.getByLabelText('Key'));
+
+    await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/api/ai/models/discover', expect.objectContaining({
+      baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+      secret: 'sk-live-1234',
+      provider: 'opencode-go',
+    })));
+  });
+
+  it('still shows the list when the provider rejects the key for listing, and says so', async () => {
+    wire();
+    mockApi.post.mockResolvedValue({
+      ok: true,
+      models: ['deepseek-v4.1-flash', 'gpt-6-luna'],
+      warning: 'The provider rejected this key for the model list, so its public list was used.',
+    } as never);
+    render(<AiSettings />);
+
+    fireEvent.change(await screen.findByLabelText('Provider'), { target: { value: 'opencode-go' } });
+
+    expect(await screen.findByText(/rejected this key/i)).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'gpt-6-luna' })).toBeInTheDocument();
   });
 
   it('turns explanations on and off from the screen, not an environment variable', async () => {

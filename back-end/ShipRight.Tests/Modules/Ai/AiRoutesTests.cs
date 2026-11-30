@@ -1,5 +1,7 @@
 using System.Net;
+using Hakiri.Ai;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using ShipRight.Modules.Ai;
 using ShipRight.Tests.Modules.Identity;
 
 namespace ShipRight.Tests.Modules.Ai;
@@ -81,5 +83,17 @@ public class AiRoutesTests
 
         Assert.AreEqual(HttpStatusCode.OK, result.Status, result.Body);
         Assert.AreEqual("True", result.Text("explain"));
+    }
+
+    [TestMethod]
+    public void ARejectedKey_NamesTheAddressAndWhatToDo()
+    {
+        var message = AiRoutes.DescribeModelError(
+            new AiException(AiErrorCode.Unauthorized, "The provider refused the model list (401)."),
+            "https://opencode.ai/inference/go/openai/v1");
+
+        StringAssert.Contains(message, "rejected this key");
+        StringAssert.Contains(message, "opencode.ai");
+        StringAssert.Contains(message, "API key");
     }
 }

@@ -16,7 +16,7 @@ public sealed record AiKeyRotateRequest(string? Secret);
 
 public sealed record AiSettingsRequest(bool? Explain);
 
-public sealed record AiModelDiscoveryRequest(string? BaseUrl, string? Secret);
+public sealed record AiModelDiscoveryRequest(string? BaseUrl, string? Secret, string? Provider = null);
 
 /// <summary>
 /// The AI settings API: what the AI layer can do, which keys are stored (metadata only), and a test call. Every
@@ -123,13 +123,26 @@ public static class AiRoutes
             {
                 var url = AiEndpointGuard.Validate(body.BaseUrl);
                 await AiEndpointGuard.ValidateResolvedAsync(url.Host, ct);
-                var runtime = new OpenAiCompatibleRuntime(new OpenAiCompatibleOptions
+                var address = url.ToString().TrimEnd('/');
+                var key = string.IsNullOrWhiteSpace(body.Secret) ? null : body.Secret!.Trim();
+
+                try
                 {
-                    BaseUrl = url.ToString().TrimEnd('/'),
-                    ApiKey = string.IsNullOrWhiteSpace(body.Secret) ? null : body.Secret!.Trim(),
-                });
-                var found = await runtime.ListModelsAsync(ct);
-                return Results.Ok(new { ok = true, models = found });
+                    var found = await ReadModelsAsync(address, key, body.Provider, ct);
+                    return Results.Ok(new { ok = true, models = found, warning = (string?)null });
+                }
+                catch (AiException ex) when (key is not null && ex.Code is AiErrorCode.Unauthorized or AiErrorCode.Forbidden)
+                {
+                    // Some providers (OpenCode Go is one) publish the catalogue without a key and reject a bad one
+                    // for it. The list is still useful, and the key is checked when it is saved or tested.
+                    var found = await ReadModelsAsync(address, null, body.Provider, ct);
+                    return Results.Ok(new
+                    {
+                        ok = true,
+                        models = found,
+                        warning = "The provider rejected this key for the model list, so its public list was used. Test the key before saving.",
+                    });
+                }
             }
             catch (InvalidOperationException ex)
             {
@@ -137,7 +150,7 @@ public static class AiRoutes
             }
             catch (Exception ex)
             {
-                return Results.Ok(new { ok = false, message = ex.Message });
+                return Results.Ok(new { ok = false, message = DescribeModelError(ex, body.BaseUrl) });
             }
         });
 
@@ -250,18 +263,46 @@ public static class AiRoutes
                     BaseUrl = metadata.BaseUrl!,
                     ApiKey = secret,
                     Model = metadata.Model,
+                    Headers = HeadersFor(metadata.Provider, id),
                 });
                 var models = await runtime.ListModelsAsync(ct);
-                return Results.Ok(new { ok = true, models = models.Count, sample = models.FirstOrDefault() });
+                return Results.Ok(new { ok = true, models = models.Count, sample = models.FirstOrDefault(), address = metadata.BaseUrl });
             }
             catch (Exception ex)
             {
-                return Results.Ok(new { ok = false, message = ex.Message });
+                return Results.Ok(new { ok = false, message = DescribeModelError(ex, metadata.BaseUrl), address = metadata.BaseUrl });
             }
         });
     }
 
     public sealed record AiTestRequest(string? Prompt);
+
+    private static Task<IReadOnlyList<string>> ReadModelsAsync(string address, string? key, string? provider, CancellationToken ct) =>
+        new OpenAiCompatibleRuntime(new OpenAiCompatibleOptions
+        {
+            BaseUrl = address,
+            ApiKey = key,
+            Headers = HeadersFor(provider, "models"),
+        }).ListModelsAsync(ct);
+
+    /// <summary>OpenCode Go asks clients to identify a stable session; other providers need nothing extra.</summary>
+    private static IReadOnlyDictionary<string, string> HeadersFor(string? provider, string session) =>
+        string.Equals(provider, "opencode-go", StringComparison.OrdinalIgnoreCase)
+            ? new Dictionary<string, string>
+            {
+                ["x-opencode-session"] = session,
+                ["User-Agent"] = "ShipRight/1.0",
+            }
+            : new Dictionary<string, string>();
+
+    /// <summary>A 401/403 is almost always the wrong kind of key for the address, so say both.</summary>
+    internal static string DescribeModelError(Exception ex, string? address)
+    {
+        var where = string.IsNullOrWhiteSpace(address) ? "the provider" : address.Trim();
+        return ex is AiException { Code: AiErrorCode.Unauthorized or AiErrorCode.Forbidden }
+            ? $"The provider rejected this key at {where}. Use an API key created for that address, then test it again."
+            : ex.Message;
+    }
 
     private static async Task<OpenAiCompatibleRuntime> RuntimeFor(ResolvedAiKey resolved, CancellationToken ct)
     {
@@ -272,6 +313,7 @@ public static class AiRoutes
             BaseUrl = url.ToString().TrimEnd('/'),
             ApiKey = resolved.Secret,
             Model = resolved.Key.Model,
+            Headers = HeadersFor(resolved.Key.Provider, resolved.Key.Id),
         });
     }
 
