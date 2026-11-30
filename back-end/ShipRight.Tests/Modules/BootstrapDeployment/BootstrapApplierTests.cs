@@ -94,6 +94,19 @@ public class BootstrapApplierTests
     }
 
     [TestMethod]
+    public async Task Apply_GivesNewRowsGuidIds_SoTheCloudStoreCanWriteThem()
+    {
+        var (applier, _, _, _, _) = Create();
+        var plan = BootstrapPlanner.Plan(Request());
+
+        var result = await applier.ApplyAsync(plan);
+
+        Assert.IsTrue(result.Ok, string.Join(" | ", result.Problems));
+        Assert.IsTrue(Guid.TryParse(result.ProjectId, out _), $"project id was '{result.ProjectId}'");
+        Assert.IsTrue(Guid.TryParse(result.ServerId, out _), $"server id was '{result.ServerId}'");
+    }
+
+    [TestMethod]
     public async Task Apply_ReusesAnExistingServerWithTheSameAddress()
     {
         var (applier, _, servers, _, _) = Create();

@@ -80,7 +80,11 @@ public sealed class BootstrapApplier(
         var existing = byHost ?? byId;
 
         if (existing is null)
-            return string.IsNullOrWhiteSpace(planned.Id) ? planned with { Id = Guid.NewGuid().ToString() } : planned;
+        {
+            // Cloud stores key rows by GUID; the planner may hand us a readable slug for a new record.
+            var id = Guid.TryParse(planned.Id, out _) ? planned.Id : Guid.NewGuid().ToString();
+            return planned with { Id = id };
+        }
 
         // Keep what the existing record already learned (an authorized managed key, a manually chosen path) unless
         // this plan explicitly points somewhere else.
@@ -99,7 +103,7 @@ public sealed class BootstrapApplier(
         existing ??= await projects.GetByNameAsync(planned.Name);
 
         var project = existing is null
-            ? planned with { Id = string.IsNullOrWhiteSpace(planned.Id) ? Guid.NewGuid().ToString() : planned.Id }
+            ? planned with { Id = Guid.TryParse(planned.Id, out _) ? planned.Id : Guid.NewGuid().ToString() }
             : planned with { Id = existing.Id, CreatedAt = existing.CreatedAt };
 
         return project with
