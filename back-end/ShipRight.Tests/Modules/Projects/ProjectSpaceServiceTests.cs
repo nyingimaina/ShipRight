@@ -172,6 +172,35 @@ public class ProjectSpaceServiceTests
         Assert.IsNull(await Sut(new Scripted()).ReportAsync("nope", default));
     }
 
+    /// <summary>Stands in for a host with no Docker at all: starting the process throws, as it does in cloud.</summary>
+    private sealed class NoDocker : IProcessRunner
+    {
+        public Task<ProcessResult> RunAsync(string executable, string[] args, string? workingDir,
+            Func<string, Task>? onOutput = null, Func<string, Task>? onError = null, CancellationToken ct = default,
+            IReadOnlyDictionary<string, string>? envOverride = null, TimeSpan? timeout = null, string? stdin = null) =>
+            throw new System.ComponentModel.Win32Exception(
+                "An error occurred trying to start process 'docker' with working directory '/app'. No such file or directory");
+    }
+
+    [TestMethod]
+    public async Task ReportOrExplain_WhenTheHostHasNoDocker_SaysSoInsteadOfThrowing()
+    {
+        var svc = new ProjectSpaceService(new NoDocker(), new Projects(Shop()), new Builds());
+
+        var report = (await svc.ReportOrExplainAsync("p1", default))!;
+
+        Assert.IsNotNull(report.Error);
+        StringAssert.Contains(report.Error, "Docker");
+        Assert.AreEqual(0, report.Images.Count);
+        Assert.AreEqual(0, report.ReclaimableBytes);
+    }
+
+    [TestMethod]
+    public async Task ReportOrExplain_ForAnUnknownProject_IsStillNull()
+    {
+        Assert.IsNull(await Sut(new Scripted()).ReportOrExplainAsync("nope", default));
+    }
+
     [TestMethod]
     public async Task Report_NeverBuildsAShellPathFromAnUnsafeProjectId()
     {

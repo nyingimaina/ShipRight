@@ -16,7 +16,7 @@ jest.mock('jattac.libs.web.zest-sidekick-menu', () => ({
       data-motion={props.zest?.motionOptions?.intensity}
     >
       {items.map((item: any) => (
-        <span key={item.id}>
+        <span key={item.id} data-top={item.id}>
           {item.label}
           {item.children?.map((child: any) => <span key={child.id}>{child.label}</span>)}
         </span>
@@ -118,5 +118,12 @@ describe('AppShell version', () => {
     render(<AppShell><p>page</p></AppShell>);
 
     expect(await screen.findByText('Bootstrap')).toBeInTheDocument();
+  });
+
+  it('puts AI at the top level in cloud mode, so an admin can find it without opening a group', async () => {
+    health({ mode: 'Cloud', serverVersion: '4.13.3' });
+    render(<AppShell><p>page</p></AppShell>);
+
+    await waitFor(() => expect(document.querySelector('[data-top="ai"]')).not.toBeNull());
   });
 });

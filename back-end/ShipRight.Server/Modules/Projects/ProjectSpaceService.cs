@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Serilog;
 using ShipRight.Modules.Builds;
 using ShipRight.Modules.Resources;
 using ShipRight.Modules.Setup;
@@ -119,6 +120,29 @@ public class ProjectSpaceService
 
         return new ProjectSpaceReport(projectId, images, snapshots, imagesBytes, snapshotBytes, cache,
             imagesBytes + snapshotBytes + cache, reclaimable, services, deletesAfterPush, null);
+    }
+
+    /// <summary>
+    /// The same report, but a machine without Docker (a cloud install runs the app somewhere other than the build
+    /// host) gets a report that says so instead of a 500. Measuring is read-only, so nothing is lost by explaining it.
+    /// </summary>
+    public async Task<ProjectSpaceReport?> ReportOrExplainAsync(string projectId, CancellationToken ct)
+    {
+        try
+        {
+            return await ReportAsync(projectId, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not measure the space used by project {ProjectId}", projectId);
+            return new ProjectSpaceReport(projectId, [], [], 0, 0, 0, 0, 0, [], false,
+                "Docker is not available where this ShipRight runs, so the space used by images cannot be measured here. " +
+                "The builds and their images live on the project's server; open that server to see its disk.");
+        }
     }
 
     public async Task<SpaceCleanResult> CleanAsync(string projectId, CancellationToken ct)

@@ -249,13 +249,17 @@ try
     // filtered by the caller's company.
     app.MapJitDeployRoutes();
     app.MapJitHintRoutes();
+    // The credential list and the repository access check only read through the project's own stored server, so a
+    // signed-in cloud user needs them too: the first deploy cannot be set up without them. They stay scoped to the
+    // caller's company like the rest of the Jit routes.
+    app.MapJitDeployKeyRoutes();
+    app.MapJitCredentialRoutes();
     app.MapBootstrapDeploymentRoutes();
     if (!cloudMode)
     {
         app.MapJitEnvDuplicateRoutes();
         app.MapJitEnvDivergenceRoutes();
-        app.MapJitDeployKeyRoutes();
-        app.MapJitCredentialRoutes();
+        // These read a path on the machine running ShipRight; in cloud that machine is not the build host.
         app.MapJitComposeFileRoutes();
         app.MapJitDockerfileRoutes();
     }

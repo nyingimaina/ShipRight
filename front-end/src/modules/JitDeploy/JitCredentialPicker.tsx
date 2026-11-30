@@ -28,7 +28,7 @@ export default function JitCredentialPicker({ base, repoUrl, value, onChange }: 
     if (!https) return;
     let cancelled = false;
     api.get<CredentialOption[]>(`${base}/credentials`)
-      .then(r => { if (!cancelled) setOptions(r); })
+      .then(r => { if (!cancelled) setOptions(Array.isArray(r) ? r : null); })
       .catch(() => { if (!cancelled) setOptions(null); });
     return () => { cancelled = true; };
   }, [base, https]);

@@ -92,4 +92,12 @@ describe('JitCredentialPicker', () => {
     await waitFor(() => expect(mockApi.get).toHaveBeenCalled());
     expect(screen.queryByLabelText('Saved credential')).not.toBeInTheDocument();
   });
+
+  it('stays quiet when the answer is not a list, instead of taking the page down', async () => {
+    list = { isError: true, message: 'HTTP 200' };
+    setup();
+    await waitFor(() => expect(mockApi.get).toHaveBeenCalled());
+    expect(screen.queryByLabelText('Saved credential')).not.toBeInTheDocument();
+    expect(screen.queryByText(/no saved credentials yet/i)).not.toBeInTheDocument();
+  });
 });

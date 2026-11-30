@@ -10,7 +10,7 @@ public static class ProjectSpaceRoutes
     public static void MapProjectSpaceRoutes(this WebApplication app)
     {
         app.MapGet("/api/projects/{id}/space", async (string id, ProjectSpaceService space, CancellationToken ct) =>
-            await space.ReportAsync(id, ct) is { } report ? Results.Ok(report) : Results.NotFound(ProjectRouter.Error($"Project '{id}' not found.")));
+            await space.ReportOrExplainAsync(id, ct) is { } report ? Results.Ok(report) : Results.NotFound(ProjectRouter.Error($"Project '{id}' not found.")));
 
         app.MapPost("/api/projects/{id}/space/clean", async (string id, ProjectSpaceService space, CancellationToken ct) =>
         {

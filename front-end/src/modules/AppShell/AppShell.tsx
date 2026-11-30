@@ -86,6 +86,15 @@ export default function AppShell({ children }: Props) {
       onClick: go("/resources"),
     },
     {
+      // Its own entry, not a child of Ship: keys and explanations are setup, and people looked for it there.
+      id: "ai",
+      label: "AI",
+      icon: <RiRobot2Line size={18} />,
+      searchTerms: "ai hakiri keys models provider explain",
+      description: "Keys, models and failure explanations",
+      onClick: go("/ai"),
+    },
+    {
       id: "ship",
       label: "Ship",
       icon: <RiListCheck size={18} />,
@@ -96,7 +105,6 @@ export default function AppShell({ children }: Props) {
         { id: "backups", label: "Backups", icon: <RiCalendarCheckLine size={17} />, searchTerms: "backups schedules databases", onClick: go("/backups") },
         { id: "watch-branch", label: "Watch Branch", icon: <RiGitBranchLine size={17} />, searchTerms: "watch branch auto build ci", onClick: go("/watch-branch") },
         { id: "bootstrap", label: "Bootstrap", icon: <RiPlayCircleLine size={17} />, searchTerms: "bootstrap self deploy staging first deployment from scratch", onClick: go("/bootstrap") },
-    { id: "ai", label: "AI", icon: <RiRobot2Line size={17} />, searchTerms: "ai hakiri keys models provider explain", onClick: go("/ai") },
         { id: "history", label: "History", icon: <RiTimeLine size={17} />, searchTerms: "history builds deploys", onClick: go("/history") },
       ],
     },

@@ -40,6 +40,9 @@ public class CloudDeployRoutesTests
     [DataRow("GET", "/api/jit/abc/config")]
     [DataRow("GET", "/api/jit/abc/hints")]
     [DataRow("GET", "/api/jit/abc/releases")]
+    [DataRow("GET", "/api/jit/abc/credentials")]
+    [DataRow("POST", "/api/jit/abc/git-access")]
+    [DataRow("POST", "/api/jit/abc/deploy-key")]
     [DataRow("POST", "/api/bootstrap/plan")]
     [DataRow("POST", "/api/bootstrap/apply")]
     public async Task DeployRoutes_ExistInCloudMode_AndNeedSignIn(string method, string url)
