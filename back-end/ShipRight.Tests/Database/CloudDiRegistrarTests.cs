@@ -16,7 +16,8 @@ public class CloudDiRegistrarTests
     {
         var services = new ServiceCollection();
         var config = new ConfigurationManager();
-        ShipRight.Server.CloudDiRegistrar.Register(services, config);
+        ShipRight.Server.CloudDiRegistrar.Register(services, config,
+            Path.Combine(Path.GetTempPath(), "shipright-di-" + Guid.NewGuid().ToString("N")[..8]));
         return services.BuildServiceProvider();
     }
 

@@ -146,7 +146,8 @@ public class RoleAccessRulesTests
     {
         // Built the way the cloud server builds itself, so every route's parameters resolve as they do in production.
         var builder = WebApplication.CreateBuilder();
-        ShipRight.Server.CloudDiRegistrar.Register(builder.Services, builder.Configuration);
+        ShipRight.Server.CloudDiRegistrar.Register(builder.Services, builder.Configuration,
+            Path.Combine(Path.GetTempPath(), "shipright-routes-" + Guid.NewGuid().ToString("N")[..8]));
         var app = builder.Build();
         app.MapIdentityAuthRoutes();
         app.MapTeamRoutes();

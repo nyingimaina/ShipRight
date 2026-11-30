@@ -6,20 +6,146 @@ using ShipRight.Shared.Tenancy;
 
 namespace ShipRight.Modules.Ai;
 
-/// <summary>The encryption key, read once. A deployment without one can still run; it just cannot store keys.</summary>
+/// <summary>
+/// The root encryption key. It comes from the environment when a deployment sets it; otherwise ShipRight creates one
+/// in its own data directory on first use, so a novice never has to run a command. Each company still gets its own
+/// data key derived from this root, so one company's ciphertext cannot be read by another.
+/// </summary>
 public sealed class SecretProtectorProvider
 {
-    private readonly string? _value;
+    private readonly object _gate = new();
+    private readonly string? _managedPath;
+    private readonly bool _environmentSet;
+    private SecretProtector? _protector;
+    private string? _problem;
 
-    public SecretProtectorProvider() : this(Environment.GetEnvironmentVariable(SecretProtector.SettingName))
+    public SecretProtectorProvider() : this(Environment.GetEnvironmentVariable(SecretProtector.SettingName), null)
     {
     }
 
-    public SecretProtectorProvider(string? value) => _value = value;
+    public SecretProtectorProvider(string? value) : this(value, null)
+    {
+    }
 
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(_value);
+    public SecretProtectorProvider(string? value, string? managedKeyPath)
+    {
+        _managedPath = managedKeyPath;
+        _environmentSet = !string.IsNullOrWhiteSpace(value);
+        if (_environmentSet)
+        {
+            TryUse(value!, "environment");
+            return;
+        }
 
-    public SecretProtector Get() => new(SecretProtector.ParseKey(_value));
+        LoadOrCreateManaged();
+    }
+
+    /// <summary>True when a usable key is loaded (from the environment or the server's own file).</summary>
+    public bool IsConfigured => _protector is not null;
+
+    /// <summary>"environment" or "server"; null when no key could be loaded.</summary>
+    public string? Source { get; private set; }
+
+    /// <summary>A plain reason the key could not be used, so the screen can say what to do next.</summary>
+    public string? Problem => _problem;
+
+    public SecretProtector Get() => _protector
+        ?? throw new InvalidOperationException(_problem ?? "No encryption key is available on this server.");
+
+    /// <summary>
+    /// Makes sure a server-managed key exists. Returns true only when it had to create one; an environment key or an
+    /// existing file is left exactly as it is, so stored keys keep working.
+    /// </summary>
+    public bool EnsureManagedKey()
+    {
+        lock (_gate)
+        {
+            if (_protector is not null) return false;
+            if (_environmentSet) return false;   // a broken environment value is fixed there, never overridden
+
+            // A managed file that cannot be read is set aside, never overwritten: an expert can still find the bytes,
+            // and the button restores a working server for everyone else.
+            if (_managedPath is not null && _problem is not null && File.Exists(_managedPath))
+            {
+                try
+                {
+                    File.Move(_managedPath, $"{_managedPath}.damaged-{DateTime.UtcNow:yyyyMMddHHmmss}");
+                    _problem = null;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _problem = $"ShipRight could not replace the damaged key file at {_managedPath}: {ex.Message}";
+                    return false;
+                }
+            }
+
+            if (LoadOrCreateManaged()) return Source == "server";
+            return false;
+        }
+    }
+
+    private bool LoadOrCreateManaged()
+    {
+        if (_managedPath is null) return false;
+
+        lock (_gate)
+        {
+            try
+            {
+                if (File.Exists(_managedPath))
+                {
+                    TryUse(File.ReadAllText(_managedPath), "server");
+                    return _protector is not null;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(_managedPath)!);
+                var value = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+                try
+                {
+                    using (var stream = new FileStream(_managedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    using (var writer = new StreamWriter(stream))
+                        writer.Write(value);
+                    RestrictToOwner(_managedPath);
+                }
+                catch (IOException) when (File.Exists(_managedPath))
+                {
+                    // Another instance created it a moment earlier: use that one, never overwrite it.
+                    value = File.ReadAllText(_managedPath);
+                }
+
+                TryUse(value, "server");
+                return _protector is not null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _problem = $"ShipRight could not create its encryption key at {_managedPath}: {ex.Message}";
+                return false;
+            }
+        }
+    }
+
+    private void TryUse(string value, string source)
+    {
+        try
+        {
+            _protector = new SecretProtector(SecretProtector.ParseKey(value));
+            Source = source;
+            _problem = null;
+        }
+        catch (InvalidOperationException ex)
+        {
+            _protector = null;
+            Source = null;
+            _problem = ex.Message;
+        }
+    }
+
+    private static void RestrictToOwner(string path)
+    {
+        if (OperatingSystem.IsWindows()) return;   // the data directory already sits under the service account
+        try { File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite); }
+        catch (Exception) { /* best effort: the file is still under the service account */ }
+    }
 }
 
 /// <summary>Metadata only. The secret itself is never part of this record and never leaves the server.</summary>
@@ -272,11 +398,14 @@ public sealed class AiKeyResolver(IAiProviderKeyStore store)
 
 public static class AiKeyRegistration
 {
-    public static IServiceCollection AddAiKeys(this IServiceCollection services)
+    public static IServiceCollection AddAiKeys(this IServiceCollection services, string dataDir)
     {
-        services.AddSingleton<SecretProtectorProvider>();
+        services.AddSingleton(_ => new SecretProtectorProvider(
+            Environment.GetEnvironmentVariable(SecretProtector.SettingName),
+            Path.Combine(dataDir, "secrets.key")));
         services.AddSingleton<IAiProviderKeyStore, MariaDbAiProviderKeyStore>();
         services.AddSingleton<AiKeyResolver>();
+        services.AddSingleton<IAiSettings, MariaDbAiSettings>();
         return services;
     }
 }

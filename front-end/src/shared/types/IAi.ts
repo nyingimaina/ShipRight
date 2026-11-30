@@ -21,6 +21,8 @@ export interface AiTool {
 export interface AiStatus {
   enabled: boolean;
   encryptionConfigured: boolean;
+  encryptionSource?: 'environment' | 'server' | null;
+  encryptionProblem?: string | null;
   ready: boolean;
   summary: string | null;
   storedKeys: number;

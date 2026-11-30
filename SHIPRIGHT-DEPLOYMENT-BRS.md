@@ -635,6 +635,15 @@ Rules:
 - ShipRight, Tinkerdeck and DevTeam **MUST** consume it as a package, not by copying source.
 - A monorepo folder (`libs/Hakiri`) is acceptable initially, but the projects **MUST** be buildable and packable on their own. The current home is `D:\work\nyingi\code\systems\hakiri`.
 
+### 8.2a Setup is self-service in the UI
+
+A novice never needs a shell to turn the AI layer on:
+
+- **Root encryption key**: when `SHIPRIGHT__SECRETS__KEY` is absent, ShipRight generates a 32-byte key on first use and keeps it in the server's data directory (`secrets.key`, owner-readable only). The environment value, when set, wins and is never copied to disk. The AI screen shows which source is in use and offers a **Create encryption key** button if the file is missing.
+- **Per-company keys**: every company has its own 32-byte data key derived from the root and its company id. A ciphertext from one company cannot be read by another; the root only derives the company keys.
+- **Explanations**: the on/off switch lives in the AI screen and is stored per company in `AiSetting`. `SHIPRIGHT__AI__EXPLAIN` remains a one-time default for a company that has never chosen, so an existing deployment keeps its behaviour.
+- **Providers**: choosing a provider (including **OpenCode Go**) fills its address. **Load models** reads the provider's own `/models` with the key being typed, so nobody has to remember model names; the field stays editable for a provider that does not list them.
+
 ### 8.3 Core contract
 
 ```csharp

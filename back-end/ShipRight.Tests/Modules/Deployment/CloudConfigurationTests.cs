@@ -65,7 +65,8 @@ public class CloudConfigurationTests
         var services = new ServiceCollection();
         var configuration = new ConfigurationManager();
 
-        ShipRight.Server.CloudDiRegistrar.Register(services, configuration);
+        ShipRight.Server.CloudDiRegistrar.Register(services, configuration,
+            Path.Combine(Path.GetTempPath(), "shipright-config-" + Guid.NewGuid().ToString("N")[..8]));
 
         using var provider = services.BuildServiceProvider();
         Assert.IsNotNull(provider.GetRequiredService<IOptions<RateLimiterOptions>>().Value.GlobalLimiter);

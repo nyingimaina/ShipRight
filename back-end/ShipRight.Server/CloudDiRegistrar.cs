@@ -43,7 +43,7 @@ namespace ShipRight.Server;
 
 public static class CloudDiRegistrar
 {
-    public static void Register(IServiceCollection services, ConfigurationManager config)
+    public static void Register(IServiceCollection services, ConfigurationManager config, string dataDir)
     {
         CloudDatabaseRegistrar.Register(
             services,
@@ -149,7 +149,7 @@ public static class CloudDiRegistrar
         services.AddGitProviders();
         services.AddSingleton<TelegramCliNotifier>();
         services.AddBuildExplainer(useStoredKeys: true);
-        services.AddAiKeys();
+        services.AddAiKeys(dataDir);
         services.AddSingleton<IAwsCredentialsReader>(sp => new AwsCredentialsReader(
             sp.GetService<IProcessRunner>()));
         services.AddSingleton<AwsProfileValidator>();

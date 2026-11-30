@@ -192,7 +192,25 @@ public class AiProviderKeyStoreTests
         var error = await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>
             store.SaveAsync(CompanyKey(company), Guid.NewGuid().ToString()));
 
-        StringAssert.Contains(error.Message, "SHIPRIGHT__SECRETS__KEY");
+        StringAssert.Contains(error.Message, "encryption key");
+    }
+
+    [TestMethod]
+    public async Task ExplainSettings_AreStoredPerCompany()
+    {
+        var a = NewCompany("ai-explain-a");
+        var b = NewCompany("ai-explain-b");
+        var forA = new MariaDbAiSettings(_db, new FixedContext(a), new ExplainSettings(null));
+        var forB = new MariaDbAiSettings(_db, new FixedContext(b), new ExplainSettings(null));
+
+        Assert.IsFalse(await forA.ExplainEnabledAsync(), "off until someone turns it on");
+        await forA.SetExplainAsync(true);
+
+        Assert.IsTrue(await forA.ExplainEnabledAsync());
+        Assert.IsFalse(await forB.ExplainEnabledAsync(), "one company's switch never changes another's");
+
+        await forA.SetExplainAsync(false);
+        Assert.IsFalse(await forA.ExplainEnabledAsync());
     }
 
     [TestMethod]

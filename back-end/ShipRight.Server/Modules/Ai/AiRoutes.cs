@@ -14,6 +14,10 @@ public sealed record AiKeyCreateRequest(
 
 public sealed record AiKeyRotateRequest(string? Secret);
 
+public sealed record AiSettingsRequest(bool? Explain);
+
+public sealed record AiModelDiscoveryRequest(string? BaseUrl, string? Secret);
+
 /// <summary>
 /// The AI settings API: what the AI layer can do, which keys are stored (metadata only), and a test call. Every
 /// route is Admin in cloud; the secret is accepted once and never returned.
@@ -24,12 +28,16 @@ public static class AiRoutes
     {
         var group = app.MapGroup("/api/ai");
 
-        group.MapGet("/status", async ([FromServices] ExplainSettings settings, [FromServices] SecretProtectorProvider secrets,
+        group.MapGet("/status", async ([FromServices] IAiSettings settings, [FromServices] SecretProtectorProvider secrets,
             IAiProviderKeyStore keys, CancellationToken ct) =>
         {
             IReadOnlyList<AiKeyMetadata> stored;
             try { stored = await keys.ListAsync(ct); }
             catch (Exception) { stored = []; }
+
+            bool enabled;
+            try { enabled = await settings.ExplainEnabledAsync(ct); }
+            catch (Exception) { enabled = false; }
 
             var tools = new List<object>();
             string? summary = null;
@@ -59,8 +67,10 @@ public static class AiRoutes
 
             return Results.Ok(new
             {
-                enabled = settings.IsEnabled,
+                enabled,
                 encryptionConfigured = secrets.IsConfigured,
+                encryptionSource = secrets.Source,
+                encryptionProblem = secrets.Problem,
                 ready,
                 summary,
                 storedKeys = stored.Count,
@@ -106,8 +116,55 @@ public static class AiRoutes
             }
         });
 
+        // Reads the model list from the provider with the key that is being typed. Nothing is saved.
+        group.MapPost("/models/discover", async (AiModelDiscoveryRequest body, CancellationToken ct) =>
+        {
+            try
+            {
+                var url = AiEndpointGuard.Validate(body.BaseUrl);
+                await AiEndpointGuard.ValidateResolvedAsync(url.Host, ct);
+                var runtime = new OpenAiCompatibleRuntime(new OpenAiCompatibleOptions
+                {
+                    BaseUrl = url.ToString().TrimEnd('/'),
+                    ApiKey = string.IsNullOrWhiteSpace(body.Secret) ? null : body.Secret!.Trim(),
+                });
+                var found = await runtime.ListModelsAsync(ct);
+                return Results.Ok(new { ok = true, models = found });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { isError = true, message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return Results.Ok(new { ok = false, message = ex.Message });
+            }
+        });
+
+        // The switches the AI screen owns: no deployment edit, no shell.
+        group.MapPut("/settings", async (AiSettingsRequest body, IAiSettings settings, CancellationToken ct) =>
+        {
+            if (body.Explain is null)
+                return Results.BadRequest(new { isError = true, message = "Say whether explanations should be on." });
+            await settings.SetExplainAsync(body.Explain.Value, ct);
+            return Results.Ok(new { explain = body.Explain.Value });
+        });
+
+        // A button, for the first key and for a server whose file was removed. It never replaces an existing key.
+        group.MapPost("/encryption/ensure", ([FromServices] SecretProtectorProvider secrets) =>
+        {
+            var generated = secrets.EnsureManagedKey();
+            return Results.Ok(new
+            {
+                configured = secrets.IsConfigured,
+                source = secrets.Source,
+                problem = secrets.Problem,
+                generated,
+            });
+        });
+
         group.MapPost("/test", async (AiTestRequest? body, HttpContext http,
-            [FromServices] AiKeyResolver resolver, [FromServices] ExplainSettings settings, CancellationToken ct) =>
+            [FromServices] AiKeyResolver resolver, [FromServices] IAiSettings settings, CancellationToken ct) =>
         {
             var prompt = string.IsNullOrWhiteSpace(body?.Prompt) ? "Reply with the single word: ok." : body!.Prompt!;
             try
@@ -124,7 +181,7 @@ public static class AiRoutes
                     return Results.Ok(new { ok = true, text = result.Text, via = $"{resolved.Key.Provider}:{resolved.Key.Model ?? "default"}", scope = resolved.Key.Scope.ToString() });
                 }
 
-                if (!settings.IsEnabled)
+                if (!await settings.ExplainEnabledAsync(ct))
                     return Results.Ok(new { ok = false, message = "No AI key is stored and AI explanations are off." });
 
                 var setup = await HakiriBootstrap.SetupAsync(new HakiriSetupOptions(), ct);
@@ -146,8 +203,9 @@ public static class AiRoutes
         group.MapPost("/keys", async (AiKeyCreateRequest body, IAiProviderKeyStore keys,
             [FromServices] SecretProtectorProvider secrets, ClaimsPrincipal user, CancellationToken ct) =>
         {
+            if (!secrets.IsConfigured) secrets.EnsureManagedKey();
             if (!secrets.IsConfigured)
-                return Results.Json(new { isError = true, message = "Set SHIPRIGHT__SECRETS__KEY before storing a key." },
+                return Results.Json(new { isError = true, message = secrets.Problem ?? "ShipRight could not prepare its encryption key. Open the AI screen and try again." },
                     statusCode: StatusCodes.Status409Conflict);
 
             var (error, write) = BuildWrite(body);
@@ -160,8 +218,9 @@ public static class AiRoutes
         group.MapPost("/keys/{id}/rotate", async (string id, AiKeyRotateRequest body,
             IAiProviderKeyStore keys, [FromServices] SecretProtectorProvider secrets, CancellationToken ct) =>
         {
+            if (!secrets.IsConfigured) secrets.EnsureManagedKey();
             if (!secrets.IsConfigured)
-                return Results.Json(new { isError = true, message = "Set SHIPRIGHT__SECRETS__KEY before storing a key." },
+                return Results.Json(new { isError = true, message = secrets.Problem ?? "ShipRight could not prepare its encryption key. Open the AI screen and try again." },
                     statusCode: StatusCodes.Status409Conflict);
             if (string.IsNullOrWhiteSpace(body.Secret)) return Results.BadRequest(new { isError = true, message = "Paste the new key." });
 

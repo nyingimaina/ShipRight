@@ -66,7 +66,8 @@ public static class BuildRouter
         });
 
         // Read-only: the model sees a redacted log tail and returns words. Nothing it says is executed.
-        app.MapPost("/api/builds/{id}/explain", HandleExplainAsync);
+        app.MapPost("/api/builds/{id}/explain", (string id, IBuildStore store, [FromServices] IAiSettings settings,
+            IBuildExplainer explainer, CancellationToken ct) => HandleExplainAsync(id, store, settings, explainer, ct));
 
         app.MapPost("/api/builds/{id}/respond", async (string id, RespondRequest request,
             IBuildStore store, BuildOrchestrator orchestrator) =>
@@ -199,9 +200,14 @@ public static class BuildRouter
     /// </summary>
     internal static async Task<IResult> HandleExplainAsync(
         string id, IBuildStore store, [FromServices] ExplainSettings settings, IBuildExplainer explainer, CancellationToken ct)
+        => await HandleExplainAsync(id, store, new EnvironmentAiSettings(settings), explainer, ct);
+
+    /// <summary>The same guard, reading the company's runtime switch (the AI screen owns it in cloud).</summary>
+    internal static async Task<IResult> HandleExplainAsync(
+        string id, IBuildStore store, [FromServices] IAiSettings settings, IBuildExplainer explainer, CancellationToken ct)
     {
-        if (!settings.IsEnabled)
-            return Results.Json(new { isError = true, message = ExplainSettings.OffMessage },
+        if (!await settings.ExplainEnabledAsync(ct))
+            return Results.Json(new { isError = true, message = AiSettingsText.OffMessage },
                 statusCode: StatusCodes.Status409Conflict);
 
         var record = await store.GetByIdAsync(id);

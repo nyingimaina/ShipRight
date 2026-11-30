@@ -79,7 +79,7 @@ CREATE TABLE SchemaMigration (
     AppliedAt DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
-INSERT INTO SchemaMigration (Id) VALUES ('0001_identity'), ('0002_drop_legacy_auth'), ('0003_key_files'), ('0004_company_memberships'), ('0005_user_time_zone'), ('0006_platform_state'), ('0007_ai_provider_keys');
+INSERT INTO SchemaMigration (Id) VALUES ('0001_identity'), ('0002_drop_legacy_auth'), ('0003_key_files'), ('0004_company_memberships'), ('0005_user_time_zone'), ('0006_platform_state'), ('0007_ai_provider_keys'), ('0008_ai_settings');
 
 -- ============================================================================
 -- Domain Tables (JSON-based for flexibility, matching existing SQLite pattern)
@@ -323,4 +323,11 @@ CREATE TABLE AiProviderKey (
     UNIQUE KEY uq_ai_provider_key (CompanyId, Scope, ScopeId, Provider, Label),
     KEY idx_ai_provider_key_scope (CompanyId, Scope, ScopeId),
     CONSTRAINT fk_ai_provider_key_company FOREIGN KEY (CompanyId) REFERENCES Company(Id)
+) ENGINE=InnoDB;
+CREATE TABLE AiSetting (
+    CompanyId      CHAR(36)    NOT NULL PRIMARY KEY,
+    ExplainEnabled BOOLEAN     NOT NULL DEFAULT FALSE,
+    UpdatedBy      CHAR(36)    NULL,
+    UpdatedAt      DATETIME(6) NOT NULL,
+    CONSTRAINT fk_ai_setting_company FOREIGN KEY (CompanyId) REFERENCES Company(Id)
 ) ENGINE=InnoDB;

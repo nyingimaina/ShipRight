@@ -17,7 +17,7 @@ public sealed record ExplainSettings(string? Enabled)
 {
     public const string EnabledSetting = "SHIPRIGHT__AI__EXPLAIN";
 
-    public const string OffMessage = "AI explanations are off. Set SHIPRIGHT__AI__EXPLAIN=on in this deployment.";
+    public const string OffMessage = AiSettingsText.OffMessage;
 
     public bool IsEnabled => (Enabled ?? string.Empty).Trim().ToLowerInvariant() is "on" or "true" or "1" or "yes";
 

@@ -11,6 +11,13 @@ interface Me {
 
 type Scope = 'company' | 'project' | 'user';
 
+// A preset is only a starting point: the address stays editable, and a model list is read from whatever is there.
+const PROVIDER_PRESETS: Record<string, string> = {
+  'openai-compatible': 'https://api.openai.com/v1',
+  'opencode-go': 'https://opencode.ai/inference/go/openai/v1',
+  ollama: 'http://localhost:11434/v1',
+};
+
 export default function AiSettings() {
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [keys, setKeys] = useState<AiKey[]>([]);
@@ -27,6 +34,11 @@ export default function AiSettings() {
   const [model, setModel] = useState('gpt-4o-mini');
   const [secret, setSecret] = useState('');
   const [saving, setSaving] = useState(false);
+  const [modelOptions, setModelOptions] = useState<string[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [modelNote, setModelNote] = useState<string | null>(null);
+  const [changingExplain, setChangingExplain] = useState(false);
+  const [creatingKey, setCreatingKey] = useState(false);
 
   const [prompt, setPrompt] = useState('Reply with the single word: ok.');
   const [answer, setAnswer] = useState<string | null>(null);
@@ -108,6 +120,95 @@ export default function AiSettings() {
     }
   };
 
+  const testSavedKey = async (key: AiKey) => {
+    try {
+      const result = await api.post<{ ok: boolean; models?: number; sample?: string; message?: string }>(
+        `/api/ai/keys/${key.id}/test`, {});
+      if (result.ok) {
+        toast.success(result.models
+          ? `${result.models} model${result.models === 1 ? '' : 's'} available${result.sample ? ` (for example ${result.sample})` : ''}.`
+          : 'The provider answered.');
+      } else {
+        toast.error(result.message ?? 'The provider did not answer with a model list.');
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? 'The provider could not be reached.');
+    }
+  };
+
+  const chooseProvider = (value: string) => {
+    setProvider(value);
+    if (PROVIDER_PRESETS[value]) setBaseUrl(PROVIDER_PRESETS[value]);
+    setModel('');
+    setModelOptions([]);
+    setModelNote(null);
+  };
+
+  const loadModels = async () => {
+    if (!baseUrl.trim()) {
+      setModelNote('Enter the provider address first.');
+      return;
+    }
+    setLoadingModels(true);
+    setModelNote(null);
+    try {
+      const result = await api.post<{ ok: boolean; models?: string[]; message?: string }>(
+        '/api/ai/models/discover',
+        { baseUrl: baseUrl.trim(), secret: secret.trim() || null },
+      );
+      const found = result.models ?? [];
+      if (!result.ok) {
+        setModelNote(result.message ?? 'The provider did not return a model list. You can still type one.');
+        return;
+      }
+      setModelOptions(found);
+      setModelNote(found.length
+        ? `${found.length} model${found.length === 1 ? '' : 's'} found. Pick one below.`
+        : 'The provider returned no models. You can still type one.');
+      if (!model.trim() && found.length > 0) setModel(found[0]);
+    } catch (e: any) {
+      setModelNote(e?.message ?? 'The provider could not be reached. You can still type a model.');
+    } finally {
+      setLoadingModels(false);
+    }
+  };
+
+  const setExplain = async (on: boolean) => {
+    setChangingExplain(true);
+    try {
+      await api.put('/api/ai/settings', { explain: on });
+      setStatus((current) => (current ? { ...current, enabled: on } : current));
+      toast.success(on ? 'Explanations are on.' : 'Explanations are off.');
+    } catch (e: any) {
+      toast.error(e?.message ?? 'ShipRight could not change that setting.');
+    } finally {
+      setChangingExplain(false);
+    }
+  };
+
+  const ensureEncryptionKey = async () => {
+    setCreatingKey(true);
+    try {
+      const result = await api.post<{ configured: boolean; problem?: string | null }>('/api/ai/encryption/ensure', {});
+      if (result.configured) toast.success('The encryption key is ready.');
+      else toast.error(result.problem ?? 'ShipRight could not create its encryption key.');
+      await load();
+    } catch (e: any) {
+      toast.error(e?.message ?? 'ShipRight could not create its encryption key.');
+    } finally {
+      setCreatingKey(false);
+    }
+  };
+
+  const encryptionNote = useMemo(() => {
+    if (!status) return '';
+    if (status.encryptionProblem) return status.encryptionProblem;
+    if (!status.encryptionConfigured) return 'ShipRight can create the root key on this server, with one button.';
+    if (status.encryptionSource === 'environment') return 'The root key comes from this deployment.';
+    if (status.encryptionSource === 'server') return 'The root key is managed on this server and never leaves it. Each company gets its own data key from it.';
+    return 'Each company gets its own data key from this root, so one company cannot read another’s key.';
+  }, [status]);
+
   const test = async () => {
     setTesting(true);
     setAnswer(null);
@@ -151,6 +252,29 @@ export default function AiSettings() {
           </span>
         </div>
         <p className={styles.muted}>{status?.summary ?? 'No AI tool was detected.'}</p>
+
+        <label className={styles.toggle}>
+          <input
+            type="checkbox"
+            checked={status?.enabled ?? false}
+            disabled={changingExplain}
+            onChange={(event) => setExplain(event.target.checked)}
+          />
+          <span>Explain failed deployments</span>
+        </label>
+        <span className={styles.muted}>
+          Sends a redacted tail of the log to the model. Nothing it says is run.
+        </span>
+
+        <div className={styles.inline}>
+          <span className={styles.muted}>{encryptionNote}</span>
+          {!status?.encryptionConfigured && (
+            <ZestButton onClick={ensureEncryptionKey} disabled={creatingKey} zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
+              {creatingKey ? 'Creating…' : 'Create encryption key'}
+            </ZestButton>
+          )}
+        </div>
+
         <div className={styles.inline}>
           <label className={styles.field}>
             <span className={styles.label}>Prompt</span>
@@ -182,13 +306,22 @@ export default function AiSettings() {
                     {key.disabled ? ' · switched off' : ''}
                   </span>
                 </div>
-                <ZestButton
-                  onClick={() => disable(key.id)}
-                  disabled={key.disabled}
-                  zest={{ buttonStyle: 'outline', semanticType: 'cancel', visualOptions: { size: 'sm' } }}
-                >
-                  Switch off
-                </ZestButton>
+                <div className={styles.rowActions}>
+                  <ZestButton
+                    onClick={() => testSavedKey(key)}
+                    disabled={key.disabled}
+                    zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}
+                  >
+                    Test
+                  </ZestButton>
+                  <ZestButton
+                    onClick={() => disable(key.id)}
+                    disabled={key.disabled}
+                    zest={{ buttonStyle: 'outline', semanticType: 'cancel', visualOptions: { size: 'sm' } }}
+                  >
+                    Switch off
+                  </ZestButton>
+                </div>
               </li>
             ))}
           </ul>
@@ -213,8 +346,9 @@ export default function AiSettings() {
 
           <label className={styles.field}>
             <span className={styles.label}>Provider</span>
-            <select className={styles.input} value={provider} onChange={(event) => setProvider(event.target.value)}>
+            <select className={styles.input} value={provider} onChange={(event) => chooseProvider(event.target.value)}>
               <option value="openai-compatible">OpenAI-compatible</option>
+              <option value="opencode-go">OpenCode Go</option>
               <option value="ollama">Ollama</option>
             </select>
           </label>
@@ -229,10 +363,30 @@ export default function AiSettings() {
             <input className={styles.input} value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} />
           </label>
 
-          <label className={styles.field}>
-            <span className={styles.label}>Model</span>
-            <input className={styles.input} value={model} onChange={(event) => setModel(event.target.value)} />
-          </label>
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="ai-model-input">Model</label>
+            <div className={styles.inline}>
+              <input
+                id="ai-model-input"
+                className={styles.input}
+                list="ai-model-options"
+                value={model}
+                onChange={(event) => setModel(event.target.value)}
+                placeholder="Load the list, then pick one"
+              />
+              <ZestButton
+                onClick={loadModels}
+                disabled={loadingModels}
+                zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}
+              >
+                {loadingModels ? 'Loading…' : 'Load models'}
+              </ZestButton>
+            </div>
+            <datalist id="ai-model-options">
+              {modelOptions.map((option) => <option key={option} value={option} />)}
+            </datalist>
+            {modelNote && <span className={styles.muted}>{modelNote}</span>}
+          </div>
 
           <label className={styles.field}>
             <span className={styles.label}>Key</span>

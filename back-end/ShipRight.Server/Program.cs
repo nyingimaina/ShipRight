@@ -145,7 +145,7 @@ try
 
     if (cloudMode)
     {
-        CloudDiRegistrar.Register(builder.Services, builder.Configuration);
+        CloudDiRegistrar.Register(builder.Services, builder.Configuration, dataDir);
     }
     else
     {

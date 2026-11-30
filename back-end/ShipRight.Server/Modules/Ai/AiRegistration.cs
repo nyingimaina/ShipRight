@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ShipRight.Shared.Tenancy;
 
 namespace ShipRight.Modules.Ai;
@@ -12,6 +13,7 @@ public static class AiRegistration
     public static IServiceCollection AddBuildExplainer(this IServiceCollection services, bool useStoredKeys = false)
     {
         services.AddSingleton(ExplainSettings.FromEnvironment());
+        services.TryAddSingleton<IAiSettings, EnvironmentAiSettings>();
 
         if (!useStoredKeys)
         {
