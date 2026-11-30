@@ -313,6 +313,21 @@ public class CloudApiPipelineTests
     }
 
     [TestMethod]
+    public async Task ABrokenOrDisabledAiLayer_DoesNotAffectTheApp()
+    {
+        // The explain helper is off by default and lives entirely behind one endpoint: it can never take the app,
+        // health, or a deploy down with it.
+        var operatorClient = await SignedIn(_factory.Seed(NewEmail("ai"), AppRoles.Operator));
+
+        var refused = await operatorClient.Post("/api/builds/abc/explain", new { });
+        Assert.AreEqual(HttpStatusCode.Conflict, refused.Status, refused.Body);
+
+        Assert.AreEqual(HttpStatusCode.OK, (await _factory.NewClient().Get("/api/health")).Status);
+        Assert.AreEqual(HttpStatusCode.OK, (await operatorClient.Get("/api/projects")).Status);
+        Assert.AreEqual(HttpStatusCode.OK, (await operatorClient.Get("/api/builds")).Status);
+    }
+
+    [TestMethod]
     public async Task Operator_CanBuildAndDeploy_ButNotChangeSettingsOrServers()
     {
         // R5

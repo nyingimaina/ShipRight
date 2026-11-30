@@ -2016,7 +2016,9 @@ The additive foundation every later wave sits on:
 - The bootstrap plan carries rule results, so the spine is exercised by a real screen.
 - A read-only `GET /api/platform/status`.
 
-Still owed before D1 is fully closed: persist flags and proposals, wire the AI advisor, and add the rules screen.
+Still owed before D1 is fully closed: wire the AI advisor, and add the rules screen. Flags and shadow proposals are
+now persisted in MariaDB (migration `0006_platform_state`) and company-scoped; the in-memory stores remain for the
+desktop app.
 
 ### D2 — Onboarding slice (in progress)
 
@@ -2029,7 +2031,7 @@ Still owed before D1 is fully closed: persist flags and proposals, wire the AI a
 - **No product preset**: the wizard deploys the user's own repository; self-deployment stays an internal API capability, never a visible option.
 - **Deploys in both modes**: the deploy, dry-run, rollback, releases and bootstrap routes are mapped in desktop and cloud mode. In cloud they sit behind the sign-in policy, the role rules (Operator to deploy, Admin for configuration) and the caller's company scope, so a deploy can never reach another company's project or server.
 - **Registration window**: `SHIPRIGHT__REGISTRATION` is `open`, `first-user` or `closed`. `first-user` lets the operator claim a fresh deployment and closes public sign-up as soon as one account exists; an unrecognised value falls back to it. Inviting a teammate from the Team screen is never blocked, and a first Google sign-in obeys the same window.
-- **AI explains, never decides**: `POST /api/builds/{id}/explain` sends a failed build's **redacted, truncated** log tail to the [Hakiri](https://github.com/nyingimaina/hakiri) library and returns three sentences of text. It is off unless `SHIPRIGHT__AI__EXPLAIN=on`, needs Operator (a model call costs money), and nothing it returns is executed, stored as a plan or allowed to change a deployment.
+- **AI explains, never decides**: `POST /api/builds/{id}/explain` sends a failed build's **redacted, truncated** log tail to the [Hakiri](https://github.com/nyingimaina/hakiri) library and returns three sentences of text. It is off unless `SHIPRIGHT__AI__EXPLAIN=on`, needs Operator (a model call costs money), and nothing it returns is executed, stored as a plan or allowed to change a deployment. A missing, hung or broken AI layer is a `502` on that one call: it can never start-tick, deploy or health-check fail.
 - The bootstrap screen can fill the branch, compose file and services from a repository address.
 - Still to do: attach the inspected repository to a project, the full deployment screen, the guided wizard and the option catalog.
 

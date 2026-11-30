@@ -8,7 +8,7 @@ public static class AiRegistration
     public static IServiceCollection AddBuildExplainer(this IServiceCollection services)
     {
         services.AddSingleton(ExplainSettings.FromEnvironment());
-        services.AddSingleton<IBuildExplainer, HakiriLibraryExplainer>();
+        services.AddSingleton<IBuildExplainer>(_ => new SafeBuildExplainer(() => new HakiriLibraryExplainer()));
         return services;
     }
 }

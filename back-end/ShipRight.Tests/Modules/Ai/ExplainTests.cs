@@ -1,6 +1,5 @@
 using System.Text.Json;
-using Hakiri.Ai;
-using Hakiri.Ai.Scripted;
+using Hakiri.Ai;using Hakiri.Ai.Scripted;
 using Hakiri.Toolkit;
 using Microsoft.AspNetCore.Http;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -260,5 +259,75 @@ public class ExplainTests
             () => explainer.ExplainAsync("prompt", default));
 
         StringAssert.Contains(error.Message, "Sign in to it again");
+    }
+
+    // ── The AI layer can never break the app ─────────────────────────────────
+
+    private sealed class SlowExplainer(TimeSpan delay) : IBuildExplainer
+    {
+        public async Task<BuildExplanation> ExplainAsync(string prompt, CancellationToken ct)
+        {
+            await Task.Delay(delay, ct);
+            return new BuildExplanation("too late", null);
+        }
+    }
+
+    private sealed class BrokenExplainer : IBuildExplainer
+    {
+        public Task<BuildExplanation> ExplainAsync(string prompt, CancellationToken ct) =>
+            throw new BadImageFormatException("the assembly is corrupt");
+    }
+
+    [TestMethod]
+    public async Task AMissingOrBrokenAssembly_IsAPlainMessage_NotACrash()
+    {
+        var explainer = new SafeBuildExplainer(() => throw new FileNotFoundException("Hakiri.dll"));
+
+        var error = await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => explainer.ExplainAsync("prompt", default));
+
+        StringAssert.Contains(error.Message, "unavailable in this build");
+        StringAssert.Contains(error.Message, "deploys are unaffected");
+    }
+
+    [TestMethod]
+    public async Task AnUnexpectedFailure_IsAPlainMessage()
+    {
+        var explainer = new SafeBuildExplainer(() => new BrokenExplainer());
+
+        var error = await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => explainer.ExplainAsync("prompt", default));
+
+        StringAssert.Contains(error.Message, "keeps working");
+    }
+
+    [TestMethod]
+    public async Task AHungHelper_IsCutOff()
+    {
+        var explainer = new SafeBuildExplainer(() => new SlowExplainer(TimeSpan.FromSeconds(5)), TimeSpan.FromMilliseconds(50));
+
+        var error = await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => explainer.ExplainAsync("prompt", default));
+
+        StringAssert.Contains(error.Message, "did not answer in time");
+    }
+
+    [TestMethod]
+    public async Task AWorkingHelper_IsPassedThroughUnchanged()
+    {
+        var explainer = new SafeBuildExplainer(() => new CapturingExplainer());
+
+        var result = await explainer.ExplainAsync("prompt", default);
+
+        Assert.AreEqual("It failed because the image did not build.", result.Text);
+    }
+
+    [TestMethod]
+    public async Task AGenericFailureFromTheExplainer_IsAGatewayError()
+    {
+        var result = await BuildRouter.HandleExplainAsync("b1", new FakeStore(Failed("boom")),
+            new ExplainSettings("on"), new BrokenExplainer(), default);
+
+        Assert.AreEqual(StatusCodes.Status502BadGateway, Inspect(result).Status);
     }
 }

@@ -222,8 +222,13 @@ public static class BuildRouter
             var explanation = await explainer.ExplainAsync(prompt, ct);
             return Results.Ok(new { explanation = explanation.Text, tool = explanation.Tool });
         }
-        catch (InvalidOperationException ex)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
+            throw;   // the caller went away; nothing to answer
+        }
+        catch (Exception ex)
+        {
+            // A broken or missing AI layer is never a 500 and never touches anything else in the app.
             return Results.Json(new { isError = true, message = ex.Message },
                 statusCode: StatusCodes.Status502BadGateway);
         }
