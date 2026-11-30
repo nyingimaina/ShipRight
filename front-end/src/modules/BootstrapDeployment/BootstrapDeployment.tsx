@@ -428,15 +428,25 @@ export default function BootstrapDeployment() {
                 />
               </label>
 
-              <label className={styles.field}>
+              <label className={`${styles.field} ${styles.wide}`}>
                 <span className={styles.label}>Repository</span>
-                <input
-                  className={styles.input}
-                  value={repoUrl}
-                  onChange={(e) => { setRepoUrl(e.target.value); setGitInfo(null); clear(); }}
-                  placeholder="git@github.com:owner/repo.git"
-                  autoComplete="off"
-                />
+                <div className={styles.inputRow}>
+                  <input
+                    className={styles.input}
+                    value={repoUrl}
+                    onChange={(e) => { setRepoUrl(e.target.value); setGitInfo(null); clear(); }}
+                    placeholder="git@github.com:owner/repo.git"
+                    autoComplete="off"
+                  />
+                  <ZestButton
+                    onClick={inspectRepo}
+                    disabled={gitBusy || !repoUrl.trim()}
+                    zest={{ buttonStyle: 'outline', semanticType: 'submit', visualOptions: { size: 'sm' } }}
+                  >
+                    {gitBusy ? 'Checking…' : 'Check repository'}
+                  </ZestButton>
+                </div>
+                <span className={styles.hint}>Reads the branch, compose file and services from GitHub.</span>
               </label>
 
               <label className={styles.field}>
@@ -540,17 +550,6 @@ export default function BootstrapDeployment() {
                 </span>
               </div>
             )}
-
-            <div className={styles.inlineActions}>
-              <ZestButton
-                onClick={inspectRepo}
-                disabled={gitBusy || !repoUrl.trim()}
-                zest={{ buttonStyle: 'outline', semanticType: 'submit', visualOptions: { size: 'sm' } }}
-              >
-                {gitBusy ? 'Checking…' : 'Check repository'}
-              </ZestButton>
-              <span className={styles.hint}>Reads the branch, compose file and services from GitHub.</span>
-            </div>
 
             {gitError && (
               <div className={styles.problem} role="alert">
