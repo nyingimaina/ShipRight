@@ -17,6 +17,7 @@ import {
   RiLinksLine,
   RiLogoutCircleLine,
   RiSettings3Line,
+  RiRobot2Line,
 } from "react-icons/ri";
 import ThemeToggle from "@/shared/theme/ThemeToggle";
 import { useTheme } from "@/shared/theme/ThemeContext";
@@ -95,6 +96,7 @@ export default function AppShell({ children }: Props) {
         { id: "backups", label: "Backups", icon: <RiCalendarCheckLine size={17} />, searchTerms: "backups schedules databases", onClick: go("/backups") },
         { id: "watch-branch", label: "Watch Branch", icon: <RiGitBranchLine size={17} />, searchTerms: "watch branch auto build ci", onClick: go("/watch-branch") },
         { id: "bootstrap", label: "Bootstrap", icon: <RiPlayCircleLine size={17} />, searchTerms: "bootstrap self deploy staging first deployment from scratch", onClick: go("/bootstrap") },
+    { id: "ai", label: "AI", icon: <RiRobot2Line size={17} />, searchTerms: "ai hakiri keys models provider explain", onClick: go("/ai") },
         { id: "history", label: "History", icon: <RiTimeLine size={17} />, searchTerms: "history builds deploys", onClick: go("/history") },
       ],
     },
@@ -139,9 +141,11 @@ export default function AppShell({ children }: Props) {
   ];
 
   const allowed = (id: string) => {
-    if (!isAdmin && (id === "team" || id === "tailnets")) return false;
+    if (!isAdmin && (id === "team" || id === "tailnets" || id === "ai")) return false;
     // The Utilities page manages the Windows build machine (WSL, diskpart); it has no meaning in cloud mode.
     if (mode === "cloud" && id === "utilities") return false;
+    // AI settings need the cloud database (keys are per company); desktop has only the environment.
+    if (mode === "desktop" && id === "ai") return false;
     // Settings holds a person's sign-in preferences; desktop mode has no signed-in person.
     if (mode === "desktop" && id === "settings") return false;
     return true;

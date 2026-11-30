@@ -330,4 +330,37 @@ public class ExplainTests
 
         Assert.AreEqual(StatusCodes.Status502BadGateway, Inspect(result).Status);
     }
+
+    // ── A stored key beats detection ─────────────────────────────────────────
+
+    private static AiKeyMetadata Stored() => new(
+        "k1", "c1", ShipRight.Modules.Platform.FlagScope.Company, "c1", "openai-compatible", "company key",
+        "https://api.openai.com/v1", "gpt-4o-mini", "…cdef", DateTime.UtcNow, null, null, false);
+
+    [TestMethod]
+    public async Task AStoredKey_IsUsedBeforeDetection()
+    {
+        var explainer = new HakiriLibraryExplainer(
+            (_, _) => throw new InvalidOperationException("detection must not run"),
+            _ => Task.FromResult<ResolvedAiKey?>(new ResolvedAiKey(Stored(), "sk-test")),
+            _ => new ScriptedRuntime([AiResult.Ok("It failed because the stored key works.")]));
+
+        var result = await explainer.ExplainAsync("prompt", default);
+
+        Assert.AreEqual("It failed because the stored key works.", result.Text);
+        Assert.AreEqual("gpt-4o-mini", result.Tool);
+    }
+
+    [TestMethod]
+    public async Task WithoutAStoredKey_DetectionIsUsed()
+    {
+        var explainer = new HakiriLibraryExplainer(
+            (_, _) => Task.FromResult(Ready(new ScriptedRuntime([AiResult.Ok("detected answer")]))),
+            _ => Task.FromResult<ResolvedAiKey?>(null),
+            null);
+
+        var result = await explainer.ExplainAsync("prompt", default);
+
+        Assert.AreEqual("detected answer", result.Text);
+    }
 }
