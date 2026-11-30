@@ -1,4 +1,7 @@
 using System.Text.Json;
+using Hakiri.Ai;
+using Hakiri.Ai.Scripted;
+using Hakiri.Toolkit;
 using Microsoft.AspNetCore.Http;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ShipRight.Modules.Ai;
@@ -25,14 +28,7 @@ public class ExplainTests
     [DataRow("yes", true)]
     public void Explain_IsOffUnlessExplicitlyOn(string? value, bool expected)
     {
-        Assert.AreEqual(expected, new ExplainSettings(value, null).IsEnabled);
-    }
-
-    [TestMethod]
-    public void TheCli_DefaultsToHakiriOnPath()
-    {
-        Assert.AreEqual("hakiri", new ExplainSettings("on", null).CliPath);
-        Assert.AreEqual("D:\\tools\\hakiri.exe", new ExplainSettings("on", " D:\\tools\\hakiri.exe ").CliPath);
+        Assert.AreEqual(expected, new ExplainSettings(value).IsEnabled);
     }
 
     // ── Redaction ────────────────────────────────────────────────────────────
@@ -147,7 +143,7 @@ public class ExplainTests
     {
         var explainer = new CapturingExplainer();
         var result = await BuildRouter.HandleExplainAsync("b1", new FakeStore(Failed("boom")),
-            new ExplainSettings(null, null), explainer, default);
+            new ExplainSettings(null), explainer, default);
 
         var (status, body) = Inspect(result);
         Assert.AreEqual(StatusCodes.Status409Conflict, status);
@@ -159,7 +155,7 @@ public class ExplainTests
     public async Task AnUnknownBuild_IsNotFound()
     {
         var result = await BuildRouter.HandleExplainAsync("missing", new FakeStore(null),
-            new ExplainSettings("on", null), new CapturingExplainer(), default);
+            new ExplainSettings("on"), new CapturingExplainer(), default);
 
         Assert.AreEqual(StatusCodes.Status404NotFound, Inspect(result).Status);
     }
@@ -171,7 +167,7 @@ public class ExplainTests
         record.Status = BuildStatus.Deployed;
 
         var result = await BuildRouter.HandleExplainAsync("b1", new FakeStore(record),
-            new ExplainSettings("on", null), new CapturingExplainer(), default);
+            new ExplainSettings("on"), new CapturingExplainer(), default);
 
         Assert.AreEqual(StatusCodes.Status400BadRequest, Inspect(result).Status);
     }
@@ -183,7 +179,7 @@ public class ExplainTests
         var explainer = new CapturingExplainer();
 
         var result = await BuildRouter.HandleExplainAsync("b1", new FakeStore(Failed($"clone failed with {secret}")),
-            new ExplainSettings("on", null), explainer, default);
+            new ExplainSettings("on"), explainer, default);
 
         var (status, body) = Inspect(result);
         Assert.AreEqual(StatusCodes.Status200OK, status);
@@ -200,10 +196,69 @@ public class ExplainTests
         var explainer = new CapturingExplainer { Throw = new InvalidOperationException("No AI tool is ready.") };
 
         var result = await BuildRouter.HandleExplainAsync("b1", new FakeStore(Failed("boom")),
-            new ExplainSettings("on", null), explainer, default);
+            new ExplainSettings("on"), explainer, default);
 
         var (status, body) = Inspect(result);
         Assert.AreEqual(StatusCodes.Status502BadGateway, status);
         StringAssert.Contains(body, "No AI tool is ready.");
+    }
+
+    // ── The Hakiri library explainer ─────────────────────────────────────────
+
+    private sealed class FailingRuntime(AiErrorCode code) : IAiRuntime
+    {
+        public string Id => "failing";
+        public AiRuntimeCapabilities Capabilities { get; } = new();
+
+        public Task<AiResult> RunAsync(AiTask task, CancellationToken ct = default) =>
+            Task.FromException<AiResult>(new AiException(code, "provider said no"));
+
+        public async IAsyncEnumerable<AiEvent> StreamAsync(AiTask task, CancellationToken ct = default)
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+    }
+
+    private static HakiriSetupResult Ready(IAiRuntime runtime)
+    {
+        var status = new ToolStatus(new ToolDescriptor { Id = "scripted", Title = "Scripted", Summary = "test" },
+            true, "scripted", "1.0", ToolAuthState.SignedIn, "ready", []);
+        return new HakiriSetupResult([status], status, new HakiriClient(runtime, status), [], "Using Scripted");
+    }
+
+    [TestMethod]
+    public async Task Hakiri_ReturnsTheAnswerText()
+    {
+        var explainer = new HakiriLibraryExplainer((_, _) =>
+            Task.FromResult(Ready(new ScriptedRuntime([AiResult.Ok("It failed because the image did not build.")]))));
+
+        var result = await explainer.ExplainAsync("prompt", default);
+
+        Assert.AreEqual("It failed because the image did not build.", result.Text);
+    }
+
+    [TestMethod]
+    public async Task Hakiri_WhenNothingIsReady_SaysWhatIsMissing()
+    {
+        var setup = new HakiriSetupResult([], null, null, [], "Found nothing ready. Install and sign in to a tool.");
+        var explainer = new HakiriLibraryExplainer((_, _) => Task.FromResult(setup));
+
+        var error = await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => explainer.ExplainAsync("prompt", default));
+
+        StringAssert.Contains(error.Message, "Found nothing ready");
+    }
+
+    [TestMethod]
+    public async Task Hakiri_AProviderRefusal_IsPlainLanguage()
+    {
+        var explainer = new HakiriLibraryExplainer((_, _) =>
+            Task.FromResult(Ready(new FailingRuntime(AiErrorCode.Unauthorized))));
+
+        var error = await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => explainer.ExplainAsync("prompt", default));
+
+        StringAssert.Contains(error.Message, "Sign in to it again");
     }
 }

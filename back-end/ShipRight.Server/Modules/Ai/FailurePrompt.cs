@@ -10,24 +10,19 @@ public interface IBuildExplainer
 }
 
 /// <summary>
-/// Whether the helper is on, and how to reach the sidecar. Off by default: a deployment must opt in, because a
-/// model call costs money and sends a log off the machine.
+/// Whether the helper is on. Off by default: a deployment must opt in, because a model call costs money and sends
+/// a log off the machine.
 /// </summary>
-public sealed record ExplainSettings(string? Enabled, string? Command)
+public sealed record ExplainSettings(string? Enabled)
 {
     public const string EnabledSetting = "SHIPRIGHT__AI__EXPLAIN";
-    public const string CommandSetting = "SHIPRIGHT__AI__HAKIRI";
 
-    public const string OffMessage =
-        "AI explanations are off. Set SHIPRIGHT__AI__EXPLAIN=on and make sure the hakiri CLI is on PATH.";
+    public const string OffMessage = "AI explanations are off. Set SHIPRIGHT__AI__EXPLAIN=on in this deployment.";
 
     public bool IsEnabled => (Enabled ?? string.Empty).Trim().ToLowerInvariant() is "on" or "true" or "1" or "yes";
 
-    public string CliPath => string.IsNullOrWhiteSpace(Command) ? "hakiri" : Command.Trim();
-
-    public static ExplainSettings FromEnvironment() => new(
-        Environment.GetEnvironmentVariable(EnabledSetting),
-        Environment.GetEnvironmentVariable(CommandSetting));
+    public static ExplainSettings FromEnvironment() =>
+        new(Environment.GetEnvironmentVariable(EnabledSetting));
 }
 
 /// <summary>The exact question asked of the model, and the only context it gets.</summary>
