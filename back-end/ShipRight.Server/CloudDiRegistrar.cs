@@ -149,6 +149,7 @@ public static class CloudDiRegistrar
         services.AddGitProviders();
         services.AddSingleton<TelegramCliNotifier>();
         services.AddBuildExplainer();
+        services.AddAiKeys();
         services.AddSingleton<IAwsCredentialsReader>(sp => new AwsCredentialsReader(
             sp.GetService<IProcessRunner>()));
         services.AddSingleton<AwsProfileValidator>();

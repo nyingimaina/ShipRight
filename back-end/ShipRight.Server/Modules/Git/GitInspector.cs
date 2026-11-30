@@ -31,6 +31,9 @@ public sealed record GitInspection(
 public interface IGitInspector
 {
     Task<GitInspection> InspectAsync(string url, string? token, CancellationToken ct = default);
+
+    /// <summary>Reads one compose file (no clone) and reports its services, ports, variables and warnings.</summary>
+    Task<ComposeAnalysis> AnalyseComposeAsync(string url, string path, string? branch, string? token, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -117,6 +120,27 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers) : IGitInsp
             services,
             suggested,
             notes);
+    }
+
+    public async Task<ComposeAnalysis> AnalyseComposeAsync(
+        string url, string path, string? branch, string? token, CancellationToken ct = default)
+    {
+        var parsed = GitUrl.Parse(url)
+            ?? throw new ArgumentException("That does not look like a repository address.");
+
+        var provider = providers.FirstOrDefault(candidate => candidate.CanHandle(parsed))
+            ?? throw new NotSupportedException("Only GitHub repositories are supported in this step.");
+
+        var clean = (path ?? string.Empty).Trim().TrimStart('/');
+        if (clean.Length == 0 || clean.Contains("..", StringComparison.Ordinal))
+            throw new ArgumentException("Choose a compose file inside the repository.");
+
+        var repo = await provider.GetRepoAsync(parsed, token, ct);
+        var reference = string.IsNullOrWhiteSpace(branch) ? repo.DefaultBranch : branch!;
+        var text = await provider.GetFileAsync(parsed, reference, clean, token, ct)
+            ?? throw new FileNotFoundException($"'{clean}' was not found in {repo.Owner}/{repo.Name}.");
+
+        return ComposeAudit.Analyse(clean, text, repo.Name);
     }
 
     private static string ImageFor(ComposeServiceInfo service, string repoName)

@@ -214,6 +214,7 @@ try
         app.MapIdentityAuthRoutes();
         app.MapTeamRoutes();
         app.MapCompanyRoutes();
+        app.MapAiRoutes();
     }
 
     app.MapHealthRoutes(profile, cloudMode ? AppMode.Cloud : AppMode.Desktop);

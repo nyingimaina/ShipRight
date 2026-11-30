@@ -72,6 +72,8 @@ public static class RoleAccessRules
         R("POST", @"/api/projects/detect", AppRoles.Admin),
         // Writing a deployment from scratch creates a server and a project, so it carries the same Admin gate.
         R(null, @"/api/bootstrap(/.*)?", AppRoles.Admin),
+        // AI settings: keys, status and test calls. Admin only.
+        R(null, @"/api/ai(/.*)?", AppRoles.Admin),
         R("PUT", @"/api/projects/[^/]+", AppRoles.Admin),
         R("DELETE", @"/api/projects/[^/]+", AppRoles.Admin),
 

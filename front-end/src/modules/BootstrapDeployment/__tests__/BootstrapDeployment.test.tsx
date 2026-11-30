@@ -64,6 +64,26 @@ const dryRun = {
   commands: [{ step: 'fetch', command: 'git fetch' }],
 };
 
+const auditFor = (path: string, image = 'acme/shop-api', over: Record<string, unknown> = {}) => ({
+  path,
+  overrideOnly: false,
+  ok: true,
+  services: [{
+    name: 'api',
+    image,
+    build: { context: '.', dockerfile: 'Dockerfile' },
+    ports: [],
+    environment: [],
+    mounts: [],
+    privileged: false,
+    networkMode: null,
+  }],
+  ports: [],
+  variables: [],
+  warnings: [],
+  ...over,
+});
+
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
 const fillSource = () => {
@@ -149,6 +169,7 @@ describe('BootstrapDeployment', () => {
   it('reads a repository, fills the source and carries its identity', async () => {
     mockApi.post
       .mockResolvedValueOnce(inspection as never)
+      .mockResolvedValueOnce(auditFor('deploy/docker-compose.yml') as never)
       .mockResolvedValueOnce(plan() as never);
     render(<BootstrapDeployment />);
 
@@ -173,6 +194,48 @@ describe('BootstrapDeployment', () => {
       providerRepoId: '123',
       pathPrefix: 'apps/shop',
     })));
+  });
+
+  it('offers every compose file it found and re-reads the chosen one', async () => {
+    mockApi.post
+      .mockResolvedValueOnce({
+        ...inspection,
+        composeFiles: ['deploy/docker-compose.yml', 'apps/shop/compose.yml'],
+        suggestedComposeFile: 'deploy/docker-compose.yml',
+      } as never)
+      .mockResolvedValueOnce(auditFor('deploy/docker-compose.yml', 'acme/first') as never)
+      .mockResolvedValueOnce(auditFor('apps/shop/compose.yml', 'acme/second') as never);
+    render(<BootstrapDeployment />);
+
+    fireEvent.change(screen.getByLabelText(/^repository/i), { target: { value: 'https://github.com/acme/shop' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check repository' }));
+
+    const picker = await screen.findByRole('combobox', { name: /compose file/i });
+    expect(picker.tagName).toBe('SELECT');
+    expect((picker as HTMLSelectElement).value).toBe('deploy/docker-compose.yml');
+
+    fireEvent.change(picker, { target: { value: 'apps/shop/compose.yml' } });
+
+    await waitFor(() => expect(screen.getByLabelText('Service 1 image')).toHaveValue('acme/second'));
+    expect(mockApi.post).toHaveBeenCalledWith('/api/git/compose',
+      expect.objectContaining({ path: 'apps/shop/compose.yml' }));
+  });
+
+  it('warns about what the compose file does and refuses an override-only file', async () => {
+    mockApi.post
+      .mockResolvedValueOnce(inspection as never)
+      .mockResolvedValueOnce(auditFor('deploy/docker-compose.yml', 'acme/shop-api', {
+        overrideOnly: true,
+        warnings: ['Service api publishes port 8080 on every interface, not just this machine.'],
+      }) as never);
+    render(<BootstrapDeployment />);
+
+    fireEvent.change(screen.getByLabelText(/^repository/i), { target: { value: 'https://github.com/acme/shop' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check repository' }));
+
+    expect(await screen.findByText(/only overrides another compose file/i)).toBeInTheDocument();
+    expect(screen.getByText(/every interface/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
   });
 
   it('fills the folder from the user and leaves it editable', () => {

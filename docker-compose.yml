@@ -56,6 +56,7 @@ services:
       SHIPRIGHT__CORS_ORIGINS: ${SHIPRIGHT__CORS_ORIGINS:-https://${SHIPRIGHT_DOMAIN:-localhost}}
       SHIPRIGHT__REGISTRATION: ${SHIPRIGHT__REGISTRATION:-first-user}
       SHIPRIGHT__AI__EXPLAIN: ${SHIPRIGHT__AI__EXPLAIN:-off}
+      SHIPRIGHT__SECRETS__KEY: ${SHIPRIGHT__SECRETS__KEY:-}
       # The explain helper uses the Hakiri library; an OpenAI-compatible key is the shortest way to give it a tool.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       SHIPRIGHT__PUBLIC_URL: ${SHIPRIGHT__PUBLIC_URL:-https://${SHIPRIGHT_DOMAIN:-localhost}}

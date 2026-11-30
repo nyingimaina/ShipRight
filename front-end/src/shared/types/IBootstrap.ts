@@ -100,3 +100,38 @@ export interface GitInspection {
   suggestedComposeFile: string | null;
   notes: string[];
 }
+
+/** What one compose file says, read without cloning: services, ports, variables and warnings. */
+export interface ComposeAuditPort {
+  service: string;
+  hostIp: string | null;
+  published: string | null;
+  container: string;
+}
+
+export interface ComposeAuditVariable {
+  name: string;
+  likelySecret: boolean;
+  hasDefault: boolean;
+}
+
+export interface ComposeAuditService {
+  name: string;
+  image: string | null;
+  build: { context?: string | null; dockerfile?: string | null; target?: string | null } | null;
+  ports: ComposeAuditPort[];
+  environment: string[];
+  mounts: string[];
+  privileged: boolean;
+  networkMode: string | null;
+}
+
+export interface ComposeAnalysis {
+  path: string;
+  overrideOnly: boolean;
+  ok: boolean;
+  services: ComposeAuditService[];
+  ports: ComposeAuditPort[];
+  variables: ComposeAuditVariable[];
+  warnings: string[];
+}

@@ -9,6 +9,7 @@ import {
   BootstrapApplyResult,
   BootstrapPlan,
   BootstrapRequest,
+  ComposeAnalysis,
   GitInspection,
 } from '@/shared/types/IBootstrap';
 import styles from './BootstrapDeployment.module.css';
@@ -74,6 +75,9 @@ export default function BootstrapDeployment() {
   const [gitInfo, setGitInfo] = useState<GitInspection | null>(null);
   const [gitBusy, setGitBusy] = useState(false);
   const [gitError, setGitError] = useState<string | null>(null);
+  const [audit, setAudit] = useState<ComposeAnalysis | null>(null);
+  const [auditBusy, setAuditBusy] = useState(false);
+  const [customCompose, setCustomCompose] = useState(false);
 
   const [plan, setPlan] = useState<BootstrapPlan | null>(null);
   const [result, setResult] = useState<BootstrapApplyResult | null>(null);
@@ -86,6 +90,8 @@ export default function BootstrapDeployment() {
     () => (username.trim() ? `/home/${username.trim()}/${slug(projectName || 'app')}` : ''),
     [username, projectName],
   );
+
+  const composeCandidates = gitInfo?.composeFiles ?? [];
 
   const clear = () => {
     setPlan(null);
@@ -107,6 +113,7 @@ export default function BootstrapDeployment() {
     projectName.trim().length > 0 &&
     repoUrl.trim().length > 0 &&
     composeFile.trim().length > 0 &&
+    audit?.overrideOnly !== true &&
     services.some((row) => row.name.trim() && row.image.trim() && row.dockerfile.trim());
 
   const canLeave = step === 1
@@ -170,6 +177,36 @@ export default function BootstrapDeployment() {
     }
   };
 
+  const analyseCompose = async (path: string, reference?: string) => {
+    if (!path.trim() || !repoUrl.trim()) return;
+    setAuditBusy(true);
+    setGitError(null);
+    try {
+      const next = await api.post<ComposeAnalysis>('/api/git/compose', {
+        url: repoUrl.trim(),
+        path: path.trim(),
+        branch: (reference ?? branch).trim() || undefined,
+      });
+      setAudit(next);
+      setComposeFile(next.path);
+      const built = (next.services ?? [])
+        .filter((service) => service.build)
+        .map((service) => ({
+          name: service.name,
+          image: service.image ?? '',
+          dockerfile: service.build?.dockerfile || 'Dockerfile',
+          context: service.build?.context || '.',
+        }));
+      if (built.length > 0) setServices(built);
+      clear();
+    } catch (e: any) {
+      setAudit(null);
+      setGitError(e?.message ?? 'ShipRight could not read that compose file.');
+    } finally {
+      setAuditBusy(false);
+    }
+  };
+
   const inspectRepo = async () => {
     setGitBusy(true);
     setGitError(null);
@@ -177,7 +214,10 @@ export default function BootstrapDeployment() {
       const info = await api.post<GitInspection>('/api/git/inspect', { url: repoUrl.trim() });
       setGitInfo(info);
       if (!branch.trim() || branch === 'master') setBranch(info.defaultBranch);
-      if (info.suggestedComposeFile) setComposeFile(info.suggestedComposeFile);
+      if (info.suggestedComposeFile) {
+        setComposeFile(info.suggestedComposeFile);
+        void analyseCompose(info.suggestedComposeFile, info.defaultBranch);
+      }
       if (!projectName.trim()) {
         const suggested = slug(info.name);
         setProjectName(suggested);
@@ -394,13 +434,43 @@ export default function BootstrapDeployment() {
 
               <label className={styles.field}>
                 <span className={styles.label}>Compose file</span>
-                <input
-                  className={styles.input}
-                  value={composeFile}
-                  onChange={onChange(setComposeFile)}
-                  placeholder="docker-compose.yml"
-                  autoComplete="off"
-                />
+                {composeCandidates.length > 1 && !customCompose ? (
+                  <select
+                    className={styles.input}
+                    aria-label="Compose file"
+                    value={composeFile}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      if (value === '__other__') {
+                        setCustomCompose(true);
+                        return;
+                      }
+                      setComposeFile(value);
+                      void analyseCompose(value);
+                    }}
+                  >
+                    {composeCandidates.map((path) => (
+                      <option key={path} value={path}>
+                        {path}{path === gitInfo?.suggestedComposeFile ? ' (suggested)' : ''}
+                      </option>
+                    ))}
+                    <option value="__other__">Other path…</option>
+                  </select>
+                ) : (
+                  <input
+                    className={styles.input}
+                    value={composeFile}
+                    onChange={onChange(setComposeFile)}
+                    onBlur={() => void analyseCompose(composeFile)}
+                    placeholder="docker-compose.yml"
+                    autoComplete="off"
+                  />
+                )}
+                <span className={styles.hint}>
+                  {composeCandidates.length > 1
+                    ? `${composeCandidates.length} compose files found${auditBusy ? ' · reading…' : ''}.`
+                    : 'Reads the branch, compose file and services from GitHub.'}
+                </span>
               </label>
 
               <label className={styles.field}>
@@ -426,6 +496,32 @@ export default function BootstrapDeployment() {
                 <span className={styles.hint}>For a monorepo: the folder this project uses.</span>
               </label>
             </div>
+
+            {(audit?.overrideOnly || (audit && audit.warnings.length > 0)) && (
+              <div className={styles.problem} role="alert">
+                {audit?.overrideOnly && (
+                  <p>
+                    <strong>This file only overrides another compose file.</strong> Choose the base file instead.
+                  </p>
+                )}
+                {audit && audit.warnings.length > 0 && (
+                  <ul className={styles.warnings}>
+                    {audit.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {audit && audit.variables.length > 0 && (
+              <div className={styles.deferred}>
+                <span className={styles.label}>Variables it expects</span>
+                <span className={styles.hint}>
+                  {audit.variables.map((variable) =>
+                    `${variable.name}${variable.likelySecret ? ' (secret)' : ''}${variable.hasDefault ? ' (has a default)' : ''}`,
+                  ).join(' · ')}
+                </span>
+              </div>
+            )}
 
             <div className={styles.inlineActions}>
               <ZestButton
