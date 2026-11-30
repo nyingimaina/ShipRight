@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import ZestButton from 'jattac.libs.web.zest-button';
 import { api } from '@/shared/ApiService';
+import SelectWrapper from '@/shared/components/SelectWrapper';
 import type { AiKey, AiModelTool, AiStatus } from '@/shared/types/IAi';
 import styles from './AiSettings.module.css';
 
@@ -17,8 +18,6 @@ const PROVIDER_PRESETS: Record<string, string> = {
   'opencode-go': 'https://opencode.ai/inference/go/openai/v1',
   ollama: 'http://localhost:11434/v1',
 };
-
-const foundOrEmpty = (options: string[], value: string) => (options.includes(value) ? value : '');
 
 export default function AiSettings() {
   const [status, setStatus] = useState<AiStatus | null>(null);
@@ -385,15 +384,14 @@ export default function AiSettings() {
             <label className={styles.label} htmlFor="ai-model-input">Model</label>
             {modelOptions.length > 0 && !typingModel ? (
               <div className={styles.inline}>
-                <select
-                  id="ai-model-input"
-                  className={styles.input}
-                  value={foundOrEmpty(modelOptions, model)}
-                  onChange={(event) => setModel(event.target.value)}
-                >
-                  <option value="">Choose a model…</option>
-                  {modelOptions.map((option) => <option key={option} value={option}>{option}</option>)}
-                </select>
+                <SelectWrapper
+                  inputId="ai-model-input"
+                  ariaLabel="Model"
+                  options={modelOptions.map((option) => ({ value: option, label: option }))}
+                  value={model}
+                  onChange={setModel}
+                  placeholder="Choose a model…"
+                />
                 <ZestButton
                   onClick={() => { setTypingModel(true); setModel(''); }}
                   zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}
@@ -412,7 +410,7 @@ export default function AiSettings() {
                   placeholder="Load the list, then pick one"
                 />
                 <ZestButton
-                  onClick={loadModels}
+                  onClick={() => void loadModels()}
                   disabled={loadingModels}
                   zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}
                 >

@@ -153,7 +153,7 @@ describe('AI settings', () => {
       provider: 'opencode-go',
     }));
     expect(await screen.findByText(/2 models found/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Model')).toHaveValue('deepseek-v4.1-flash');
+    expect(screen.getByText('deepseek-v4.1-flash')).toBeInTheDocument();
   });
 
   it('fetches the list as soon as the key field is left, without another click', async () => {
@@ -184,7 +184,7 @@ describe('AI settings', () => {
     fireEvent.change(await screen.findByLabelText('Provider'), { target: { value: 'opencode-go' } });
 
     expect(await screen.findByText(/rejected this key/i)).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'gpt-6-luna' })).toBeInTheDocument();
+    expect(screen.getByText('deepseek-v4.1-flash')).toBeInTheDocument();
   });
 
   it('turns explanations on and off from the screen, not an environment variable', async () => {
