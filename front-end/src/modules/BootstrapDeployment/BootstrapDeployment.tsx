@@ -194,6 +194,9 @@ export default function BootstrapDeployment() {
     row.dockerfile.trim().length > 0 &&
     imageProblem(row.image) === null);
 
+  // A key belongs to an account: without a user there is nothing to attach it to.
+  const keyNeedsUser = sshKeyPath.trim().length > 0 && username.trim().length === 0;
+
   const sourceReady =
     projectName.trim().length > 0 &&
     repoUrl.trim().length > 0 &&
@@ -208,7 +211,8 @@ export default function BootstrapDeployment() {
         userProblem(username) === null &&
         folderProblem(folder) === null &&
         domainProblem(domain) === null &&
-        keyPathProblem(sshKeyPath) === null
+        keyPathProblem(sshKeyPath) === null &&
+        !keyNeedsUser
       : plan?.ok === true;
 
   const buildRequest = (): BootstrapRequest => ({
@@ -828,15 +832,23 @@ export default function BootstrapDeployment() {
                 <input
                   className={styles.input}
                   value={sshKeyPath}
+                  disabled={!username.trim()}
                   onChange={onChange(setSshKeyPath)}
                   onBlur={() => setSshKeyPath((current) => current.trim())}
-                  placeholder="ShipRight makes one when a user is set"
+                  placeholder={username.trim() ? 'ShipRight makes one when left empty' : 'Enter the user first'}
                   autoComplete="off"
                   spellCheck={false}
-                  aria-invalid={keyPathProblem(sshKeyPath) !== null}
+                  aria-invalid={keyPathProblem(sshKeyPath) !== null || keyNeedsUser}
                 />
-                {keyPathProblem(sshKeyPath) && <span className={styles.error}>{keyPathProblem(sshKeyPath)}</span>}
-                <span className={styles.hint}>Leave it empty and ShipRight creates a key once it knows the user.</span>
+                {keyNeedsUser && <span className={styles.error}>Enter the user this key belongs to.</span>}
+                {!keyNeedsUser && keyPathProblem(sshKeyPath) && (
+                  <span className={styles.error}>{keyPathProblem(sshKeyPath)}</span>
+                )}
+                <span className={styles.hint}>
+                  {username.trim()
+                    ? 'Leave it empty and ShipRight creates a key for this user.'
+                    : 'A key needs the account it signs in as: enter the user first.'}
+                </span>
               </label>
               </div>
             </details>

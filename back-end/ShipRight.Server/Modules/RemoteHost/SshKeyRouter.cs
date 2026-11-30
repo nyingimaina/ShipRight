@@ -28,6 +28,14 @@ public static class SshKeyRouter
                 if (project is null)
                     return Results.NotFound(new { isError = true, message = $"Project '{id}' not found." });
 
+                if (string.IsNullOrWhiteSpace(project.Server.Username))
+                    return Results.BadRequest(new
+                    {
+                        isError = true,
+                        field = "username",
+                        message = "Enter the user ShipRight signs in as before adding a key.",
+                    });
+
                 await keyStore.GenerateAsync(id);
                 var publicKey = await keyStore.GetPublicKeyAsync(id);
                 var keyPath = keyStore.GetPrivateKeyPath(id);
@@ -111,6 +119,14 @@ public static class SshKeyRouter
                 var server = await store.GetByIdAsync(id);
                 if (server is null)
                     return Results.NotFound(new { isError = true, message = $"Server '{id}' not found." });
+
+                if (string.IsNullOrWhiteSpace(server.Username))
+                    return Results.BadRequest(new
+                    {
+                        isError = true,
+                        field = "username",
+                        message = "Enter the user ShipRight signs in as before adding a key.",
+                    });
 
                 var keyId = $"server-{id}";
                 try

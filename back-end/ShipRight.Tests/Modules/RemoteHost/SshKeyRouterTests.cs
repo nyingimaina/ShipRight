@@ -51,6 +51,27 @@ public class SshKeyRouterTests
         _factory.Db.CustomizeBlankRow = null;
     }
 
+    [TestMethod]
+    public async Task Generate_WithoutAUser_IsRefusedBeforeAnyKeyExists()
+    {
+        var client = await SignedIn();
+        var id = Guid.NewGuid().ToString();
+        var json = "{\"id\":\"" + id + "\",\"name\":\"prod\",\"host\":\"10.0.0.5\",\"username\":\"\"}";
+        _factory.Db.ReturnOneBlankRow = true;
+        _factory.Db.CustomizeBlankRow = row => row.GetType().GetProperty("Data")!.SetValue(row, json);
+        try
+        {
+            var result = await client.Post($"/api/servers/{id}/ssh-key/generate");
+
+            Assert.AreEqual(HttpStatusCode.BadRequest, result.Status, result.Body);
+            StringAssert.Contains(result.Text("message")!, "Enter the user");
+        }
+        finally
+        {
+            ClearReads();
+        }
+    }
+
     // ── R1: the screen can see whether a managed key exists and is active ─────
 
     [TestMethod]

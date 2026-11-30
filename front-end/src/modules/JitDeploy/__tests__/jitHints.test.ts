@@ -124,4 +124,11 @@ describe('addressWarning', () => {
     expect(addressWarning('ssh://git@host/o/r.git')).toBeNull();
     expect(addressWarning('')).toBeNull();
   });
+
+  it('tolerates a response that lost its repos array', () => {
+    const broken = { branch: 'main', notes: [] } as unknown as JitHintsResponse;
+
+    expect(addressOptions(broken)).toEqual([]);
+    expect(() => prefillPatch(cfg(), cfg(), broken)).not.toThrow();
+  });
 });

@@ -60,6 +60,10 @@ public static class BootstrapPlanner
         var keyPath = (request.SshKeyPath ?? string.Empty).Trim();
         var managedKey = keyPath.Length == 0;
 
+        // A key with no account to use it is not a plan: it is a step missing.
+        if (keyPath.Length > 0 && username.Length == 0)
+            problems.Add("Enter the user this key belongs to before adding a key.");
+
         var envText = RenderEnv(request.Env, warnings);
 
         var composeProject = string.IsNullOrWhiteSpace(request.ComposeProject)

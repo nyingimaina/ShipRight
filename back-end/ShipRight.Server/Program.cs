@@ -248,12 +248,12 @@ try
     // rules and the company scope are applied before the deploy service is reached, and every query it makes is
     // filtered by the caller's company.
     app.MapJitDeployRoutes();
+    app.MapJitHintRoutes();
     app.MapBootstrapDeploymentRoutes();
     if (!cloudMode)
     {
         app.MapJitEnvDuplicateRoutes();
         app.MapJitEnvDivergenceRoutes();
-        app.MapJitHintRoutes();
         app.MapJitDeployKeyRoutes();
         app.MapJitCredentialRoutes();
         app.MapJitComposeFileRoutes();

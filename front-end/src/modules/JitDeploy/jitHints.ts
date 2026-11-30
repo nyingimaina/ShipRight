@@ -57,7 +57,8 @@ export function addressOptions(hints: JitHintsResponse | null): AddressOption[] 
     seen.add(value);
     out.push({ value, label, branch });
   };
-  for (const r of hints.repos) {
+  const repos = Array.isArray(hints.repos) ? hints.repos : [];
+  for (const r of repos) {
     if (r.ssh && r.https && r.ssh !== r.https) {
       add(r.ssh, `${r.label}, SSH (needs a deploy key): ${r.ssh}`, r.branch);
       add(r.https, `${r.label}, HTTPS (needs a token): ${r.https}`, r.branch);
@@ -78,7 +79,8 @@ export const preferredAddress = (r: JitRepoHint): string => r.ssh ?? r.url;
 export function prefillPatch(cfg: JitConfig, saved: JitConfig, hints: JitHintsResponse | null): Partial<JitConfig> {
   if (!hints || saved.repoUrl.trim() !== '') return {};
   const patch: Partial<JitConfig> = {};
-  if (cfg.repoUrl.trim() === '' && hints.repos.length === 1) patch.repoUrl = preferredAddress(hints.repos[0]);
+  const repos = Array.isArray(hints.repos) ? hints.repos : [];
+  if (cfg.repoUrl.trim() === '' && repos.length === 1) patch.repoUrl = preferredAddress(repos[0]);
   if ((cfg.branch.trim() === '' || cfg.branch === DEFAULT_JIT_CONFIG.branch) && hints.branch) {
     if (hints.branch !== cfg.branch) patch.branch = hints.branch;
   }

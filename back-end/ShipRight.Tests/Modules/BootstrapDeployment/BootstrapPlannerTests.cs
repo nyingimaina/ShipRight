@@ -371,4 +371,21 @@ public class BootstrapPlannerTests
         Assert.AreEqual("release", plan.Jit.Branch);
         StringAssert.Contains(plan.Jit.EnvText, "MYSQL_PASSWORD=chosen-by-me");
     }
+
+    [TestMethod]
+    public void AKeyWithoutAUser_IsAProblem()
+    {
+        var plan = BootstrapPlanner.Plan(new BootstrapRequest
+        {
+            ProjectName = "shop",
+            RepoUrl = "git@github.com:acme/shop.git",
+            ComposeFile = "docker-compose.yml",
+            Services = [new BootstrapService { Name = "api", Image = "acme/shop-api", Dockerfile = "Dockerfile" }],
+            Host = "203.0.113.10",
+            SshKeyPath = "/keys/shop.pem",
+        });
+
+        Assert.IsFalse(plan.Ok);
+        Assert.IsTrue(plan.Problems.Any(problem => problem.Contains("before adding a key")), All(plan));
+    }
 }

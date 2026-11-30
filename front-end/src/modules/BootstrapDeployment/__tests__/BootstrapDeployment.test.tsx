@@ -279,6 +279,23 @@ describe('BootstrapDeployment', () => {
     expect(mockApi.get).toHaveBeenCalledWith('/api/system/errors/req-1');
   });
 
+  it('will not take a key until it knows the user', () => {
+    render(<BootstrapDeployment />);
+    toServer();
+
+    const key = screen.getByLabelText(/ssh key/i);
+    expect(key).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/^user/i), { target: { value: 'deploy' } });
+    expect(key).toBeEnabled();
+
+    fireEvent.change(key, { target: { value: '/home/deploy/.ssh/shop.pem' } });
+    fireEvent.change(screen.getByLabelText(/^user/i), { target: { value: '' } });
+
+    expect(screen.getByText(/user this key belongs to/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  });
+
   it('rejects dirty optional connection values inline', () => {
     render(<BootstrapDeployment />);
     toServer();

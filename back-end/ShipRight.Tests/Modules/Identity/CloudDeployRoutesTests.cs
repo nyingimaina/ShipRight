@@ -38,6 +38,7 @@ public class CloudDeployRoutesTests
     [DataRow("POST", "/api/jit/abc/recover")]
     [DataRow("POST", "/api/jit/abc/restart-all")]
     [DataRow("GET", "/api/jit/abc/config")]
+    [DataRow("GET", "/api/jit/abc/hints")]
     [DataRow("GET", "/api/jit/abc/releases")]
     [DataRow("POST", "/api/bootstrap/plan")]
     [DataRow("POST", "/api/bootstrap/apply")]
