@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
 using Serilog;
 using ShipRight.Modules.Ai;
 using ShipRight.Modules.Projects;
@@ -197,7 +198,7 @@ public static class BuildRouter
     /// is returned as text: it is never run, never stored as a plan, and never changes a deployment.
     /// </summary>
     internal static async Task<IResult> HandleExplainAsync(
-        string id, IBuildStore store, ExplainSettings settings, IBuildExplainer explainer, CancellationToken ct)
+        string id, IBuildStore store, [FromServices] ExplainSettings settings, IBuildExplainer explainer, CancellationToken ct)
     {
         if (!settings.IsEnabled)
             return Results.Json(new { isError = true, message = ExplainSettings.OffMessage },

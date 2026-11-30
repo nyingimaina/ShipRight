@@ -152,6 +152,7 @@ try
         RegisterDesktopServices(builder.Services, dataDir);
     }
     builder.Services.AddSingleton<IHostStatsProvider, HostStatsService>();
+    builder.Services.AddSingleton<ErrorJournal>();
     builder.Services.AddSingleton<IHostSwapTargetProvider, HostSwapTargetProvider>();
     builder.Services.AddSingleton<IHostSwapStatsProvider, HostSwapStatsProvider>();
     builder.Services.AddSingleton<HostSwapService>();
@@ -165,10 +166,14 @@ try
         context.Response.StatusCode = 500;
         context.Response.ContentType = "application/json";
         var requestId = context.TraceIdentifier;
-        Log.Fatal("Unhandled exception on {Path} [{RequestId}]", context.Request.Path, requestId);
+        var failure = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
+        if (failure is not null)
+            app.Services.GetService<ErrorJournal>()?.Record(requestId, context.Request.Path, failure);
+        Log.Fatal(failure, "Unhandled exception on {Path} [{RequestId}]", context.Request.Path, requestId);
         await context.Response.WriteAsJsonAsync(new
         {
             isError = true,
+            requestId,
             message = $"An unexpected error occurred. Check logs for request ID {requestId}."
         });
     }));

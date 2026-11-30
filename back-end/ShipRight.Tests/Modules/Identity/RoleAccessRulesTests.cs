@@ -36,6 +36,7 @@ public class RoleAccessRulesTests
     [DataRow("GET", "/api/resources/scripts", AppRoles.Viewer)]
     [DataRow("GET", "/api/auth/me", AppRoles.Viewer)]
     [DataRow("GET", "/api/system/stats", AppRoles.Viewer)]
+    [DataRow("GET", "/api/system/errors/abc", AppRoles.Admin)]
     [DataRow("GET", "/api/system/host-swap", AppRoles.Viewer)]
     [DataRow("POST", "/api/system/host-swap", AppRoles.Admin)]
     [DataRow("GET", "/api/tailnets", AppRoles.Viewer)]

@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
 using Hakiri.Ai;
 using Hakiri.Ai.OpenAiCompatible;
 using Hakiri.Toolkit;
@@ -23,7 +24,7 @@ public static class AiRoutes
     {
         var group = app.MapGroup("/api/ai");
 
-        group.MapGet("/status", async (ExplainSettings settings, SecretProtectorProvider secrets,
+        group.MapGet("/status", async ([FromServices] ExplainSettings settings, [FromServices] SecretProtectorProvider secrets,
             IAiProviderKeyStore keys, CancellationToken ct) =>
         {
             IReadOnlyList<AiKeyMetadata> stored;
@@ -106,7 +107,7 @@ public static class AiRoutes
         });
 
         group.MapPost("/test", async (AiTestRequest? body, HttpContext http,
-            AiKeyResolver resolver, ExplainSettings settings, CancellationToken ct) =>
+            [FromServices] AiKeyResolver resolver, [FromServices] ExplainSettings settings, CancellationToken ct) =>
         {
             var prompt = string.IsNullOrWhiteSpace(body?.Prompt) ? "Reply with the single word: ok." : body!.Prompt!;
             try
@@ -143,7 +144,7 @@ public static class AiRoutes
             Results.Ok(await keys.ListAsync(ct)));
 
         group.MapPost("/keys", async (AiKeyCreateRequest body, IAiProviderKeyStore keys,
-            SecretProtectorProvider secrets, ClaimsPrincipal user, CancellationToken ct) =>
+            [FromServices] SecretProtectorProvider secrets, ClaimsPrincipal user, CancellationToken ct) =>
         {
             if (!secrets.IsConfigured)
                 return Results.Json(new { isError = true, message = "Set SHIPRIGHT__SECRETS__KEY before storing a key." },
@@ -157,7 +158,7 @@ public static class AiRoutes
         });
 
         group.MapPost("/keys/{id}/rotate", async (string id, AiKeyRotateRequest body,
-            IAiProviderKeyStore keys, SecretProtectorProvider secrets, CancellationToken ct) =>
+            IAiProviderKeyStore keys, [FromServices] SecretProtectorProvider secrets, CancellationToken ct) =>
         {
             if (!secrets.IsConfigured)
                 return Results.Json(new { isError = true, message = "Set SHIPRIGHT__SECRETS__KEY before storing a key." },

@@ -283,3 +283,19 @@
 .inputRow .input { flex: 1 1 320px; min-width: 0; }
 
 .inputRow button { white-space: nowrap; }
+
+.optional { border: 1px solid var(--border-subtle); border-radius: 12px; padding: 2px 12px 12px; }
+
+.optionalSummary { cursor: pointer; list-style: none; padding: 10px 0; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+
+.optionalSummary::-webkit-details-marker { display: none; }
+
+.optionalSummary::before { content: '▸'; display: inline-block; width: 18px; color: var(--text-muted); }
+
+.optional[open] .optionalSummary::before { content: '▾'; }
+
+.optional[open] { background: color-mix(in srgb, var(--accent) 3%, transparent); }
+
+.diagnostics { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+
+.diagnosticBody { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 6%, transparent); }

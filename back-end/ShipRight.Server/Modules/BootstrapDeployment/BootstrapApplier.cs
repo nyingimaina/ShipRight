@@ -53,10 +53,20 @@ public sealed class BootstrapApplier(
                 NextSteps = NextSteps(project.Id, publicKey, server),
             };
         }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (OperationCanceledException)
         {
-            // A missing ssh-keygen, a read-only folder or a locked store is something a person can act on; it is not a 500.
-            return new BootstrapApplyResult { Ok = false, Problems = [ex.Message] };
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Anything else is still a person standing in front of a screen: tell them what happened, keep the
+            // details in the log, and never let it become an opaque 500.
+            Serilog.Log.Error(ex, "Bootstrap apply failed");
+            return new BootstrapApplyResult
+            {
+                Ok = false,
+                Problems = [$"ShipRight could not write that deployment: {ex.Message}"],
+            };
         }
     }
 

@@ -4,7 +4,7 @@ import { api } from '@/shared/ApiService';
 
 const push = jest.fn();
 
-jest.mock('@/shared/ApiService', () => ({ api: { post: jest.fn() } }));
+jest.mock('@/shared/ApiService', () => ({ api: { get: jest.fn(), post: jest.fn(), delete: jest.fn() } }));
 jest.mock('react-hot-toast', () => ({ __esModule: true, default: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('next/router', () => ({ useRouter: () => ({ push }) }));
 jest.mock('jattac.libs.web.zest-button', () => ({
@@ -252,6 +252,63 @@ describe('BootstrapDeployment', () => {
     fireEvent.change(screen.getByLabelText('Service 1 image'), { target: { value: 'acme/Shop' } });
     expect(screen.getByText(/lower-case letters/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  });
+
+  it('shows the server error behind a request id, without logs', async () => {
+    mockApi.post
+      .mockResolvedValueOnce(plan() as never)
+      .mockRejectedValueOnce({ message: 'An unexpected error occurred. Check logs for request ID req-1.' } as never);
+    mockApi.get.mockResolvedValue({
+      type: 'Win32Exception',
+      message: 'ssh-keygen was not found on this computer.',
+      path: '/api/bootstrap/apply',
+      at: '2026-11-30T10:00:00Z',
+    } as never);
+    render(<BootstrapDeployment />);
+
+    toServer();
+    fillAddress();
+    next();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Create deployment' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Create deployment' }));
+
+    expect(await screen.findByText(/request ID req-1/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'What happened?' }));
+
+    expect(await screen.findByText('ssh-keygen was not found on this computer.')).toBeInTheDocument();
+    expect(mockApi.get).toHaveBeenCalledWith('/api/system/errors/req-1');
+  });
+
+  it('rejects dirty optional connection values inline', () => {
+    render(<BootstrapDeployment />);
+    toServer();
+    fireEvent.change(screen.getByLabelText(/public address/i), { target: { value: '203.0.113.10' } });
+
+    fireEvent.change(screen.getByLabelText(/^user/i), { target: { value: 'Deploy User' } });
+    expect(screen.getByText(/lower-case letters, digits, _/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/^user/i), { target: { value: 'deploy' } });
+    fireEvent.change(screen.getByLabelText(/folder on the server/i), { target: { value: 'home/deploy' } });
+    expect(screen.getByText(/absolute path/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/folder on the server/i), { target: { value: '/home/deploy/shop' } });
+    fireEvent.change(screen.getByLabelText(/^domain/i), { target: { value: 'https://shop.example.com' } });
+    expect(screen.getByText(/hostname, not a URL/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  });
+
+  it('keeps the folder in step with the user until it is edited', () => {
+    render(<BootstrapDeployment />);
+    toServer();
+
+    fireEvent.change(screen.getByLabelText(/^user/i), { target: { value: 'deploy' } });
+    expect(screen.getByLabelText(/folder on the server/i)).toHaveValue('/home/deploy/shop');
+
+    fireEvent.change(screen.getByLabelText(/folder on the server/i), { target: { value: '/srv/shop' } });
+    fireEvent.change(screen.getByLabelText(/^user/i), { target: { value: 'ubuntu' } });
+
+    expect(screen.getByLabelText(/folder on the server/i)).toHaveValue('/srv/shop');
   });
 
   it('fills the folder from the user and leaves it editable', () => {

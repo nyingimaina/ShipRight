@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import toast from 'react-hot-toast';
 import ZestButton from 'jattac.libs.web.zest-button';
@@ -39,6 +39,58 @@ const imageProblem = (value: string): string | null => {
   return null;
 };
 
+const USER_PATTERN = /^[a-z_][a-z0-9_-]{0,31}$/;
+const HOST_PATTERN = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
+const IPV4_PATTERN = /^(\d{1,3}\.){3}\d{1,3}$/;
+
+/** The connection facts are optional, but anything typed into them must be clean before it reaches a server. */
+const addressProblem = (value: string): string | null => {
+  const address = value.trim();
+  if (!address) return 'Add the server address.';
+  if (address.includes('://') || address.includes('/') || address.includes(' ')) return 'Use an address or IP, not a URL.';
+  if (IPV4_PATTERN.test(address))
+    return address.split('.').every((part) => Number(part) >= 0 && Number(part) <= 255)
+      ? null
+      : 'That IP address is not valid.';
+  return HOST_PATTERN.test(address) ? null : 'Use an address like 203.0.113.10 or app.example.com.';
+};
+
+const userProblem = (value: string): string | null => {
+  const user = value.trim();
+  if (!user) return null;
+  return USER_PATTERN.test(user) ? null : 'Use lower-case letters, digits, _ and -, starting with a letter.';
+};
+
+const folderProblem = (value: string): string | null => {
+  const folder = value.trim();
+  if (!folder) return null;
+  if (!folder.startsWith('/')) return 'Use an absolute path, starting with /.';
+  if (folder.includes('..')) return 'The folder cannot contain ..';
+  if (/\s/.test(folder)) return 'The folder cannot contain spaces.';
+  return null;
+};
+
+const domainProblem = (value: string): string | null => {
+  const domain = value.trim();
+  if (!domain) return null;
+  if (domain.includes('://') || domain.includes('/') || domain.includes(' ')) return 'Use a hostname, not a URL.';
+  if (IPV4_PATTERN.test(domain)) return 'Use a name, not an IP address.';
+  return HOST_PATTERN.test(domain) ? null : 'Use a hostname like app.example.com.';
+};
+
+const keyPathProblem = (value: string): string | null => {
+  const key = value.trim();
+  if (!key) return null;
+  if (!key.startsWith('/')) return 'Use an absolute path on this machine.';
+  if (key.includes('..')) return 'The path cannot contain ..';
+  return null;
+};
+
+const tidyFolder = (value: string): string => {
+  const trimmed = value.trim().replace(/\/{2,}/g, '/');
+  return trimmed.length > 1 ? trimmed.replace(/\/+$/, '') : trimmed;
+};
+
 const parseEnv = (text: string): Record<string, string> => {
   const env: Record<string, string> = {};
   for (const raw of text.split('\n')) {
@@ -71,6 +123,7 @@ export default function BootstrapDeployment() {
   const [host, setHost] = useState('');
   const [username, setUsername] = useState('');
   const [folder, setFolder] = useState('');
+  const [folderTouched, setFolderTouched] = useState(false);
   const [domain, setDomain] = useState('');
   const [sshKeyPath, setSshKeyPath] = useState('');
 
@@ -96,11 +149,24 @@ export default function BootstrapDeployment() {
   const [error, setError] = useState<string | null>(null);
   const [dryRun, setDryRun] = useState<JitDryRun | null>(null);
   const [dryBusy, setDryBusy] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<{ type: string; message: string; path: string; at: string } | null>(null);
+  const [diagBusy, setDiagBusy] = useState(false);
+
+  const requestId = useMemo(
+    () => /request ID ([A-Za-z0-9:_-]+)/.exec(error ?? '')?.[1] ?? null,
+    [error],
+  );
 
   const suggestedFolder = useMemo(
-    () => (username.trim() ? `/home/${username.trim()}/${slug(projectName || 'app')}` : ''),
+    () => (username.trim() ? `/home/${username.trim().toLowerCase()}/${slug(projectName || 'app')}` : ''),
     [username, projectName],
   );
+
+  // Keep the folder in step with the user and project until the person edits it themselves.
+  useEffect(() => {
+    if (folderTouched) return;
+    setFolder(suggestedFolder);
+  }, [suggestedFolder, folderTouched]);
 
   const composeCandidates = gitInfo?.composeFiles ?? [];
 
@@ -108,6 +174,7 @@ export default function BootstrapDeployment() {
     setPlan(null);
     setResult(null);
     setError(null);
+    setDiagnostics(null);
   };
 
   const onChange = (set: (value: string) => void) => (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -137,7 +204,11 @@ export default function BootstrapDeployment() {
   const canLeave = step === 1
     ? sourceReady
     : step === 2
-      ? host.trim().length > 0
+      ? addressProblem(host) === null &&
+        userProblem(username) === null &&
+        folderProblem(folder) === null &&
+        domainProblem(domain) === null &&
+        keyPathProblem(sshKeyPath) === null
       : plan?.ok === true;
 
   const buildRequest = (): BootstrapRequest => ({
@@ -256,6 +327,23 @@ export default function BootstrapDeployment() {
       setGitError(e?.message ?? 'ShipRight could not read that repository.');
     } finally {
       setGitBusy(false);
+    }
+  };
+
+  const loadDiagnostics = async () => {
+    if (!requestId) return;
+    setDiagBusy(true);
+    try {
+      setDiagnostics(await api.get(`/api/system/errors/${requestId}`));
+    } catch (e: any) {
+      setDiagnostics({
+        type: 'Unavailable',
+        message: e?.message ?? 'ShipRight could not read that error.',
+        path: '',
+        at: '',
+      });
+    } finally {
+      setDiagBusy(false);
     }
   };
 
@@ -501,29 +589,35 @@ export default function BootstrapDeployment() {
                 </span>
               </label>
 
-              <label className={styles.field}>
-                <span className={styles.label}>Compose project (optional)</span>
-                <input
-                  className={styles.input}
-                  value={composeProject}
-                  onChange={onChange(setComposeProject)}
-                  placeholder="derived from the name"
-                  autoComplete="off"
-                />
-              </label>
-
-              <label className={styles.field}>
-                <span className={styles.label}>Path prefix (optional)</span>
-                <input
-                  className={styles.input}
-                  value={pathPrefix}
-                  onChange={onChange(setPathPrefix)}
-                  placeholder="apps/shop"
-                  autoComplete="off"
-                />
-                <span className={styles.hint}>For a monorepo: the folder this project uses.</span>
-              </label>
             </div>
+
+            <details className={styles.optional}>
+              <summary className={styles.optionalSummary}>Optional · compose project and monorepo path</summary>
+              <div className={styles.grid}>
+                <label className={styles.field}>
+                  <span className={styles.label}>Compose project</span>
+                  <input
+                    className={styles.input}
+                    value={composeProject}
+                    onChange={onChange(setComposeProject)}
+                    placeholder="derived from the name"
+                    autoComplete="off"
+                  />
+                </label>
+
+                <label className={styles.field}>
+                  <span className={styles.label}>Path prefix</span>
+                  <input
+                    className={styles.input}
+                    value={pathPrefix}
+                    onChange={onChange(setPathPrefix)}
+                    placeholder="apps/shop"
+                    autoComplete="off"
+                  />
+                  <span className={styles.hint}>For a monorepo: the folder this project uses.</span>
+                </label>
+              </div>
+            </details>
 
             {(audit?.overrideOnly || (audit && audit.warnings.length > 0)) && (
               <div className={styles.problem} role="alert">
@@ -636,17 +730,20 @@ export default function BootstrapDeployment() {
               <span className={styles.hint}>Dockerfile and context are relative to the compose file.</span>
             </div>
 
-            <label className={styles.field}>
-              <span className={styles.label}>Environment (optional)</span>
-              <textarea
-                className={styles.textarea}
-                value={envText}
-                onChange={(e) => { setEnvText(e.target.value); clear(); }}
-                placeholder={'KEY=value\nANOTHER=value'}
-                rows={4}
-              />
-              <span className={styles.hint}>One KEY=value per line. Add secrets later if you prefer.</span>
-            </label>
+            <details className={styles.optional}>
+              <summary className={styles.optionalSummary}>Optional · environment variables</summary>
+              <label className={styles.field}>
+                <span className={styles.label}>Environment</span>
+                <textarea
+                  className={styles.textarea}
+                  value={envText}
+                  onChange={(e) => { setEnvText(e.target.value); clear(); }}
+                  placeholder={'KEY=value\nANOTHER=value'}
+                  rows={4}
+                />
+                <span className={styles.hint}>One KEY=value per line. Add secrets later if you prefer.</span>
+              </label>
+            </details>
           </div>
         )}
 
@@ -656,71 +753,93 @@ export default function BootstrapDeployment() {
             <p className={styles.lead}>The public address is enough. The rest can be added later.</p>
 
             <div className={styles.grid}>
-              <label className={styles.field}>
+              <label className={`${styles.field} ${styles.wide}`}>
                 <span className={styles.label}>Public address</span>
                 <input
                   className={styles.input}
                   value={host}
                   onChange={onChange(setHost)}
+                  onBlur={() => setHost((current) => current.trim())}
                   placeholder="203.0.113.10"
                   autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={addressProblem(host) !== null}
                 />
+                {host.trim().length > 0 && addressProblem(host) && (
+                  <span className={styles.error}>{addressProblem(host)}</span>
+                )}
                 <span className={styles.hint}>The server&apos;s public IP is enough to start.</span>
               </label>
+            </div>
 
+            <details className={styles.optional}>
+              <summary className={styles.optionalSummary}>Optional · how ShipRight connects</summary>
+              <div className={styles.grid}>
               <label className={styles.field}>
-                <span className={styles.label}>User (optional)</span>
+                <span className={styles.label}>User</span>
                 <input
                   className={styles.input}
                   value={username}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setUsername(value);
-                    if (!folder.trim() && value.trim()) setFolder(`/home/${value.trim()}/${slug(projectName || 'app')}`);
-                    clear();
-                  }}
-                  placeholder="add it later"
+                  onChange={(e) => { setUsername(e.target.value); clear(); }}
+                  onBlur={() => setUsername((current) => current.trim().toLowerCase())}
+                  placeholder="ubuntu"
                   autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={userProblem(username) !== null}
                 />
-                <span className={styles.hint}>The account ShipRight signs in as. Add it when you are ready.</span>
+                {userProblem(username) && <span className={styles.error}>{userProblem(username)}</span>}
+                <span className={styles.hint}>The account ShipRight signs in as.</span>
               </label>
 
               <label className={styles.field}>
-                <span className={styles.label}>Folder on the server (optional)</span>
+                <span className={styles.label}>Folder on the server</span>
                 <input
                   className={styles.input}
                   value={folder}
-                  onChange={onChange(setFolder)}
+                  onChange={(e) => { setFolderTouched(true); setFolder(e.target.value); clear(); }}
+                  onBlur={() => setFolder((current) => tidyFolder(current))}
                   placeholder={suggestedFolder || '/home/<user>/<app>'}
                   autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={folderProblem(folder) !== null}
                 />
-                <span className={styles.hint}>Leave it empty to use a sensible folder once a user is set.</span>
+                {folderProblem(folder) && <span className={styles.error}>{folderProblem(folder)}</span>}
+                <span className={styles.hint}>Follows the user and project until you edit it.</span>
               </label>
 
               <label className={styles.field}>
-                <span className={styles.label}>Domain (optional)</span>
+                <span className={styles.label}>Domain</span>
                 <input
                   className={styles.input}
                   value={domain}
                   onChange={onChange(setDomain)}
-                  placeholder="add it later"
+                  onBlur={() => setDomain((current) => current.trim().toLowerCase().replace(/\.$/, ''))}
+                  placeholder="app.example.com"
                   autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={domainProblem(domain) !== null}
                 />
+                {domainProblem(domain) && <span className={styles.error}>{domainProblem(domain)}</span>}
                 <span className={styles.hint}>Without one, the app is reachable by address over HTTP.</span>
               </label>
 
               <label className={styles.field}>
-                <span className={styles.label}>SSH key (optional)</span>
+                <span className={styles.label}>SSH key</span>
                 <input
                   className={styles.input}
                   value={sshKeyPath}
                   onChange={onChange(setSshKeyPath)}
+                  onBlur={() => setSshKeyPath((current) => current.trim())}
                   placeholder="ShipRight makes one when a user is set"
                   autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={keyPathProblem(sshKeyPath) !== null}
                 />
+                {keyPathProblem(sshKeyPath) && <span className={styles.error}>{keyPathProblem(sshKeyPath)}</span>}
                 <span className={styles.hint}>Leave it empty and ShipRight creates a key once it knows the user.</span>
               </label>
-            </div>
+              </div>
+            </details>
           </div>
         )}
 
@@ -780,6 +899,22 @@ export default function BootstrapDeployment() {
           <div className={styles.problem} role="alert">
             <strong>Not ready.</strong> {error}
             <span className={styles.hint}>Fix the field, then try again.</span>
+            {requestId && (
+              <div className={styles.diagnostics}>
+                <button type="button" className={styles.toggle} onClick={loadDiagnostics} disabled={diagBusy}>
+                  {diagBusy ? 'Looking…' : 'What happened?'}
+                </button>
+                {diagnostics && (
+                  <div className={styles.diagnosticBody}>
+                    <span className={styles.label}>{diagnostics.type}</span>
+                    <p className={styles.hint}>{diagnostics.message}</p>
+                    {diagnostics.path && (
+                      <span className={styles.hint}>{diagnostics.path} · {diagnostics.at}</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 

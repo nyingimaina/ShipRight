@@ -43,9 +43,12 @@ public class BootstrapApplierTests
         public int Calls { get; private set; }
         public string PublicKey { get; set; } = "ssh-ed25519 AAAA test";
         public string PrivateKeyPath { get; set; } = "/home/me/.ssh/server-new.pem";
+        public Exception? Throw { get; set; }
+
         public Task<BootstrapKey> EnsureAsync(string serverId, CancellationToken ct)
         {
             Calls++;
+            if (Throw is not null) throw Throw;
             return Task.FromResult(new BootstrapKey(PrivateKeyPath, PublicKey, true));
         }
     }
@@ -234,6 +237,18 @@ public class BootstrapApplierTests
         Assert.IsTrue(mapped.Ok, string.Join(" | ", mapped.Problems));
         Assert.AreEqual("shipright", mapped.Request!.Project);
         Assert.AreEqual("app", mapped.Request.Services.Single().Name);
+    }
+
+    [TestMethod]
+    public async Task Apply_WhenAnUnexpectedErrorHappens_ReturnsAProblemNotA500()
+    {
+        var (applier, _, _, _, keys) = Create();
+        keys.Throw = new System.ComponentModel.Win32Exception(2, "The system cannot find the file specified.");
+
+        var result = await applier.ApplyAsync(BootstrapPlanner.Plan(Request()));
+
+        Assert.IsFalse(result.Ok);
+        StringAssert.Contains(result.Problems.Single(), "could not write that deployment");
     }
 
     private sealed class ThrowingKeys : IBootstrapKeyProvisioner
