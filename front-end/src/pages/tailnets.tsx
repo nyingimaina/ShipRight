@@ -33,6 +33,7 @@ interface Tailnet {
   tags: string;
   hasAuthKey: boolean;
   hasOAuthClient: boolean;
+  oauthClientId: string | null;
   online: boolean;
   status: string;
   socksPort: number;
@@ -75,6 +76,7 @@ export default function TailnetsPage() {
       name: item.name,
       tailnet: item.tailnet,
       tags: item.tags,
+      oauthClientId: item.oauthClientId ?? '',
     });
   };
 
@@ -163,7 +165,7 @@ export default function TailnetsPage() {
                 </div>
                 <span className={item.online ? styles.online : styles.offline}>{item.online ? 'Online' : 'Offline'}</span>
               </div>
-              <p className={styles.meta}>{item.hasOAuthClient ? 'OAuth client' : 'Auth key'} · {item.tags}</p>
+              <p className={styles.meta}>{item.hasOAuthClient ? `OAuth client${item.oauthClientId ? ` ${item.oauthClientId}` : ''}` : 'Auth key'} · {item.tags}</p>
               <p className={styles.meta}>{item.socksPort > 0 ? `SOCKS5 127.0.0.1:${item.socksPort}` : 'Not running'}</p>
               <div className={styles.actions}>
                 <ZestButton onClick={() => start(item)} zest={{ semanticType: 'next', visualOptions: { size: 'sm' } }}>Start</ZestButton>

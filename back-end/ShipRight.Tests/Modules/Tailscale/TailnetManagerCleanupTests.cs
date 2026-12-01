@@ -79,4 +79,19 @@ public class TailnetManagerCleanupTests
         StringAssert.Contains(message, "tagOwners");
         StringAssert.Contains(message, "trust credential");
     }
+
+    [TestMethod]
+    public void AChangedTagOrSecret_StartsANewSession()
+    {
+        var original = new TailnetConnection
+        {
+            Id = "t1", Name = "Nyingi", Tailnet = "-", Tags = "tag:shipright",
+            OAuthClientId = "client", OAuthClientSecret = "secret",
+        };
+
+        Assert.IsTrue(TailnetManager.SameConnection(original, original with { Name = "Renamed" }), "a label alone keeps the node");
+        Assert.IsFalse(TailnetManager.SameConnection(original, original with { Tags = "tag:servers" }));
+        Assert.IsFalse(TailnetManager.SameConnection(original, original with { OAuthClientSecret = "new-secret" }));
+        Assert.IsFalse(TailnetManager.SameConnection(original, original with { Tailnet = "example.com" }));
+    }
 }

@@ -25,7 +25,8 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
     private sealed class Session(string id, TailnetConnection connection)
     {
         public string Id { get; } = id;
-        public TailnetConnection Connection { get; } = connection;
+        public TailnetConnection Connection { get; set; } = connection;
+        public bool Changed { get; set; }
         public SemaphoreSlim Gate { get; } = new(1, 1);
         public Process? Process { get; set; }
         public int SocksPort { get; set; }
@@ -55,10 +56,13 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
         await session.Gate.WaitAsync(ct);
         try
         {
-            if (session.Process is { HasExited: false } && session.Online)
+            // The settings may have changed since this session started. StartAsync kills the old daemon, so a
+            // saved tag or secret is what the next join actually uses instead of the one cached at first start.
+            if (!session.Changed && session.Process is { HasExited: false } && session.Online)
                 return Runtime(session, true);
 
             await StartAsync(session, ct);
+            session.Changed = false;
             for (var i = 0; i < 10 && !session.Online; i++)
             {
                 session.Online = await IsOnlineAsync(session, ct);
@@ -145,9 +149,22 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
                 session = new Session(connection.Id, connection);
                 _sessions[connection.Id] = session;
             }
+            else if (!SameConnection(session.Connection, connection))
+            {
+                session.Connection = connection;
+                session.Changed = true;
+            }
             return session;
         }
     }
+
+    /// <summary>The fields that change what a join does. A name-only edit does not restart the node.</summary>
+    internal static bool SameConnection(TailnetConnection a, TailnetConnection b) =>
+        string.Equals(a.AuthKey, b.AuthKey, StringComparison.Ordinal) &&
+        string.Equals(a.OAuthClientId, b.OAuthClientId, StringComparison.Ordinal) &&
+        string.Equals(a.OAuthClientSecret, b.OAuthClientSecret, StringComparison.Ordinal) &&
+        string.Equals(a.Tags, b.Tags, StringComparison.Ordinal) &&
+        string.Equals(a.Tailnet, b.Tailnet, StringComparison.Ordinal);
 
     private async Task StartAsync(Session session, CancellationToken ct)
     {
