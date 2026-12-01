@@ -38,7 +38,8 @@ public static class TailnetRouter
                 ? string.Empty
                 : Keep(request.OAuthClientSecret, existing?.OAuthClientSecret);
 
-            if (string.IsNullOrWhiteSpace(authKey) &&
+            // Windows uses the Tailscale app already installed and signed in on this computer, so no key is needed.
+            if (!OperatingSystem.IsWindows() && string.IsNullOrWhiteSpace(authKey) &&
                 (string.IsNullOrWhiteSpace(oauthId) || string.IsNullOrWhiteSpace(oauthSecret)))
                 return Results.BadRequest(new
                 {
@@ -138,6 +139,7 @@ public static class TailnetRouter
             connection.OAuthClientId,
             Mask(connection.AuthKey),
             Mask(connection.OAuthClientSecret),
+            OperatingSystem.IsWindows(),
             runtime?.Online ?? false,
             runtime?.Online == true ? "online" : "offline",
             runtime?.SocksPort ?? 0,
@@ -162,6 +164,7 @@ public static class TailnetRouter
         [property: JsonPropertyName("oauthClientId")] string? OAuthClientId,
         string? AuthKeyMasked,
         [property: JsonPropertyName("oauthClientSecretMasked")] string? OAuthClientSecretMasked,
+        bool UsesSystem,
         bool Online,
         string Status,
         int SocksPort,

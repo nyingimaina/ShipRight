@@ -54,6 +54,10 @@ public sealed class TailscaleNetworkProvider(ITailnetManager tailnets) : IServer
         if (!runtime.Online)
             throw new NetworkUnavailableException($"Tailscale network '{runtime.Name}' is not online.");
 
+        // On Windows the installed Tailscale app provides the route itself (no private SOCKS5 proxy).
+        if (runtime.SocksPort <= 0)
+            return new ServerRoute(server.Host, 22);
+
         return new ServerRoute(server.Host, 22, new ProxyRoute("127.0.0.1", runtime.SocksPort, ProxyKind.Socks5));
     }
 }

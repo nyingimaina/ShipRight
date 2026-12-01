@@ -3,7 +3,7 @@
 ; Builds frontend + server + desktop from source, then packages into setup.exe
 
 #define AppName "ShipRight"
-#define AppVersion "4.14.4"
+#define AppVersion "4.14.5"
 #define AppPublisher "ShipRight"
 #define OutputDir "installer"
 #define S SourcePath

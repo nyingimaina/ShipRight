@@ -36,6 +36,7 @@ interface Tailnet {
   oauthClientId: string | null;
   authKeyMasked: string | null;
   oauthClientSecretMasked: string | null;
+  usesSystem: boolean;
   online: boolean;
   status: string;
   socksPort: number;
@@ -212,12 +213,20 @@ export default function TailnetsPage() {
                   : ''}
               </p>
               <p className={styles.meta}>{item.tags}</p>
-              <p className={styles.meta}>{item.socksPort > 0 ? `SOCKS5 127.0.0.1:${item.socksPort}` : 'Not running'}</p>
+              <p className={styles.meta}>
+                {item.usesSystem
+                  ? (item.online ? 'Using the installed Tailscale app' : 'The installed Tailscale app is not connected')
+                  : item.socksPort > 0 ? `SOCKS5 127.0.0.1:${item.socksPort}` : 'Not running'}
+              </p>
               <div className={styles.actions}>
-                <ZestButton onClick={() => start(item)} zest={{ semanticType: 'next', visualOptions: { size: 'sm' } }}>Start</ZestButton>
+                {!item.usesSystem && (
+                  <ZestButton onClick={() => start(item)} zest={{ semanticType: 'next', visualOptions: { size: 'sm' } }}>Start</ZestButton>
+                )}
                 <ZestButton onClick={() => test(item)} zest={{ buttonStyle: 'outline', semanticType: 'refresh', visualOptions: { size: 'sm' } }}>Test</ZestButton>
                 <ZestButton onClick={() => startEdit(item)} zest={{ buttonStyle: 'outline', semanticType: 'edit', visualOptions: { size: 'sm' } }}>Edit</ZestButton>
-                <ZestButton onClick={() => stop(item)} zest={{ buttonStyle: 'text', semanticType: 'close', visualOptions: { size: 'sm' } }}>Stop</ZestButton>
+                {!item.usesSystem && (
+                  <ZestButton onClick={() => stop(item)} zest={{ buttonStyle: 'text', semanticType: 'close', visualOptions: { size: 'sm' } }}>Stop</ZestButton>
+                )}
                 <ZestButton onClick={() => remove(item)} zest={{ buttonStyle: 'text', semanticType: 'delete', visualOptions: { size: 'sm', variant: 'danger' } }}>Remove</ZestButton>
               </div>
             </article>
@@ -230,6 +239,12 @@ export default function TailnetsPage() {
             Use an auth key, or a Tailscale OAuth client with device-creation access. If your tailnet signs in with Google,
             authorize the OAuth client in Tailscale Admin; Google sign-in itself is handled by Tailscale.
           </p>
+          {elevation?.windows && (
+            <p className={styles.note}>
+              On Windows, ShipRight uses the Tailscale app already installed on this computer. Open Tailscale, connect
+              it to this tailnet, then press Save. No auth key or OAuth client is needed here.
+            </p>
+          )}
           {form.id && (
             <p className={styles.editingNote}>
               Editing an existing network. Leave the secret fields blank to keep the stored values.

@@ -53,6 +53,9 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
         var connection = await _store.GetByIdAsync(tailnetId)
             ?? throw new NetworkUnavailableException($"Tailscale network '{tailnetId}' was not found.");
 
+        if (OperatingSystem.IsWindows())
+            return await SystemRuntimeAsync(connection, throwIfOffline: true, ct);
+
         var session = SessionFor(connection);
         await session.Gate.WaitAsync(ct);
         try
@@ -96,6 +99,9 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
         var connection = await _store.GetByIdAsync(tailnetId)
             ?? throw new NetworkUnavailableException($"Tailscale network '{tailnetId}' was not found.");
 
+        if (OperatingSystem.IsWindows())
+            return await SystemRuntimeAsync(connection, throwIfOffline: false, ct);
+
         var session = SessionFor(connection);
         await session.Gate.WaitAsync(ct);
         try
@@ -112,6 +118,9 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
 
     public async Task StopAsync(string tailnetId, CancellationToken ct = default)
     {
+        // On Windows this is the person's installed Tailscale; ShipRight never stops or reconfigures it.
+        if (OperatingSystem.IsWindows()) return;
+
         Session? session;
         lock (_gate)
         {
@@ -150,6 +159,16 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
         {
             Log.Warning(ex, "Could not remove Tailscale state for {TailnetId}", tailnetId);
         }
+    }
+
+    private static async Task<TailnetRuntime> SystemRuntimeAsync(
+        TailnetConnection connection, bool throwIfOffline, CancellationToken ct)
+    {
+        var status = await SystemTailscale.ReadAsync(ct);
+        if (throwIfOffline && !status.Online)
+            throw new NetworkUnavailableException(status.Error ??
+                $"Tailscale network '{connection.Name}' is not online.");
+        return new TailnetRuntime(connection.Id, connection.Name, 0, status.Online);
     }
 
     private Session SessionFor(TailnetConnection connection)
