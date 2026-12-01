@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Text.Json.Serialization;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text.Json;
@@ -63,13 +64,24 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
 
             await StartAsync(session, ct);
             session.Changed = false;
-            for (var i = 0; i < 10 && !session.Online; i++)
+            (string? Backend, bool Online, string? AuthUrl) status = (null, false, null);
+            for (var i = 0; i < 120 && !session.Online; i++)
             {
-                session.Online = await IsOnlineAsync(session, ct);
-                if (!session.Online) await Task.Delay(250, ct);
+                status = await ReadStatusAsync(session, ct);
+                session.Online = status.Online;
+                if (!session.Online) await Task.Delay(500, ct);
             }
             if (!session.Online)
-                throw new NetworkUnavailableException($"Tailscale network '{connection.Name}' did not come online.");
+            {
+                var state = status.Backend ?? "unknown";
+                var hint = status.AuthUrl is { Length: > 0 }
+                    ? " Tailscale is waiting for a browser login, so the auth key was not accepted."
+                    : OperatingSystem.IsWindows() && state is "NoState" or "NeedsLogin"
+                        ? " On Windows, run ShipRight as administrator so Tailscale can keep its node state."
+                        : string.Empty;
+                throw new NetworkUnavailableException(
+                    $"Tailscale network '{connection.Name}' did not come online (state: {state}).{hint}");
+            }
 
             return Runtime(session, true);
         }
@@ -205,7 +217,7 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
 
         // A node that is already signed in keeps its identity in the state file: reuse it rather than
         // spending another (often single-use, short-lived) auth key.
-        var (backend, online) = await ReadStatusAsync(session, ct);
+        var (backend, online, _) = await ReadStatusAsync(session, ct);
         if (online)
         {
             session.Online = true;
@@ -260,24 +272,25 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
     private async Task<bool> IsOnlineAsync(Session session, CancellationToken ct) =>
         (await ReadStatusAsync(session, ct)).Online;
 
-    /// <summary>The daemon's backend state and whether this node is online. A failed read is (null, false).</summary>
-    private async Task<(string? Backend, bool Online)> ReadStatusAsync(Session session, CancellationToken ct)
+    /// <summary>The daemon's backend state, whether this node is online, and any login URL. A failed read is (null, false, null).</summary>
+    private async Task<(string? Backend, bool Online, string? AuthUrl)> ReadStatusAsync(Session session, CancellationToken ct)
     {
         var result = await RunTailscaleAsync(session, ["status", "--json"], ct);
-        if (result.ExitCode != 0) return (null, false);
+        if (result.ExitCode != 0) return (null, false, null);
 
         try
         {
             using var doc = JsonDocument.Parse(result.Output);
             var root = doc.RootElement;
             var backend = root.TryGetProperty("BackendState", out var b) ? b.GetString() : null;
+            var authUrl = root.TryGetProperty("AuthURL", out var a) ? a.GetString() : null;
             var online = root.TryGetProperty("Self", out var self) &&
                          self.TryGetProperty("Online", out var o) && o.ValueKind == JsonValueKind.True;
-            return (backend, online && string.Equals(backend, "Running", StringComparison.OrdinalIgnoreCase));
+            return (backend, online && string.Equals(backend, "Running", StringComparison.OrdinalIgnoreCase), authUrl);
         }
         catch (JsonException)
         {
-            return (null, false);
+            return (null, false, null);
         }
     }
 

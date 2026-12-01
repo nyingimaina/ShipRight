@@ -1,5 +1,6 @@
 using Serilog;
 using ShipRight.Modules.ServerNetwork;
+using System.Text.Json.Serialization;
 
 namespace ShipRight.Modules.Tailscale;
 
@@ -158,9 +159,9 @@ public static class TailnetRouter
         string Tags,
         bool HasAuthKey,
         bool HasOAuthClient,
-        string? OAuthClientId,
+        [property: JsonPropertyName("oauthClientId")] string? OAuthClientId,
         string? AuthKeyMasked,
-        string? OAuthClientSecretMasked,
+        [property: JsonPropertyName("oauthClientSecretMasked")] string? OAuthClientSecretMasked,
         bool Online,
         string Status,
         int SocksPort,
