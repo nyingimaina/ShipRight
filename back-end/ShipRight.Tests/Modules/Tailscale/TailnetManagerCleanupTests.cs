@@ -36,4 +36,47 @@ public class TailnetManagerCleanupTests
 
         Directory.Delete(dataDir, recursive: true);
     }
+
+    [TestMethod]
+    public void SocketPath_IsANamedPipeOnWindows_AndAFileElsewhere()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "shipright-tailnet-socket");
+        var path = TailnetManager.SocketPathFor("abc-123", root);
+
+        if (OperatingSystem.IsWindows())
+            StringAssert.StartsWith(path, @"\\.\pipe\shipright-");
+        else
+            Assert.AreEqual(Path.Combine(root, "ts.sock"), path);
+    }
+
+    [TestMethod]
+    public void SocketReady_IsFalseForAMissingSocket()
+    {
+        Assert.IsFalse(TailnetManager.SocketReady(Path.Combine(Path.GetTempPath(), "missing-" + Guid.NewGuid().ToString("N"))));
+    }
+
+    [TestMethod]
+    public void AnOAuthClientSecret_IsNotAcceptedAsAnAuthKey()
+    {
+        var problem = TailnetRouter.SecretProblem("tskey-client-example", null, null);
+
+        Assert.IsNotNull(problem);
+        StringAssert.Contains(problem, "OAuth client secret");
+        Assert.IsNull(TailnetRouter.SecretProblem("tskey-auth-example", null, null));
+        Assert.IsNull(TailnetRouter.SecretProblem("", "client-id", "tskey-client-example"));
+    }
+
+    [TestMethod]
+    public void ARefusedTag_SaysWhereToAllowIt()
+    {
+        var message = TailscaleOAuthKeyMinter.DescribeKeyFailure(
+            System.Net.HttpStatusCode.BadRequest,
+            "-",
+            ["tag:shipright"],
+            "{\"message\":\"requested tags [tag:shipright] are invalid or not permitted\"}");
+
+        StringAssert.Contains(message, "tag:shipright");
+        StringAssert.Contains(message, "tagOwners");
+        StringAssert.Contains(message, "trust credential");
+    }
 }

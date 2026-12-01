@@ -85,6 +85,11 @@ export default function TailnetsPage() {
 
   const save = async () => {
     setBusy(true); setError('');
+    if (form.authKey.trim().toLowerCase().startsWith('tskey-client-')) {
+      setError('That is an OAuth client secret, not an auth key. Put it in OAuth client secret, and the client ID in OAuth client ID.');
+      setBusy(false);
+      return;
+    }
     try {
       await api.post('/api/tailnets', form);
       const edited = !!form.id;
@@ -237,6 +242,12 @@ export default function TailnetsPage() {
                 <DeepLink href={LINKS.keys}>Open Settings → Keys</DeepLink> → <strong>Generate auth key</strong>.
                 Give it the tag <code>tag:shipright</code>, then copy the <code>tskey-auth-…</code> value.
               </p>
+              {form.authKey.trim().toLowerCase().startsWith('tskey-client-') && (
+                <p role="alert" className={styles.error}>
+                  That is an OAuth client secret, not an auth key. Put it in <strong>OAuth client secret</strong> and
+                  the client ID in <strong>OAuth client ID</strong>.
+                </p>
+              )}
               <InfoTip title="Auth key or OAuth client?" id="key-or-oauth">
                 An auth key is one value and is the simplest option. An OAuth client is a client ID and secret;
                 ShipRight exchanges them for a short-lived key whenever it joins, so there is no long-lived key to rotate.

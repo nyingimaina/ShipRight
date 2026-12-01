@@ -45,6 +45,9 @@ public static class TailnetRouter
                     message = "Add a Tailscale auth key, or an OAuth client id and secret.",
                 });
 
+            if (SecretProblem(authKey, oauthId, oauthSecret) is { } secretProblem)
+                return Results.BadRequest(new { isError = true, message = secretProblem });
+
             var connection = new TailnetConnection
             {
                 Id = string.IsNullOrWhiteSpace(request.Id) ? Guid.NewGuid().ToString("N") : request.Id,
@@ -70,6 +73,11 @@ public static class TailnetRouter
             {
                 return Results.BadRequest(new { isError = true, message = ex.Message });
             }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Tailscale network {TailnetId} could not start", id);
+                return Results.BadRequest(new { isError = true, message = $"Tailscale could not start: {ex.Message}" });
+            }
         });
 
         app.MapPost("/api/tailnets/{id}/stop", async (string id, ITailnetManager manager) =>
@@ -82,12 +90,19 @@ public static class TailnetRouter
         {
             try
             {
-                var runtime = await manager.GetStatusAsync(id);
-                return Results.Ok(new { online = runtime.Online, socksPort = runtime.SocksPort });
+                // Test means "connect it and tell me": leaving it at a status check made a saved network look
+                // broken until someone found the separate Start button.
+                var runtime = await manager.EnsureRunningAsync(id);
+                return Results.Ok(new { running = true, online = runtime.Online, socksPort = runtime.SocksPort });
             }
             catch (NetworkUnavailableException ex)
             {
                 return Results.BadRequest(new { isError = true, message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Tailscale network {TailnetId} could not be tested", id);
+                return Results.BadRequest(new { isError = true, message = $"Tailscale could not start: {ex.Message}" });
             }
         });
 
@@ -101,6 +116,15 @@ public static class TailnetRouter
 
     private static string Keep(string? incoming, string? stored) =>
         string.IsNullOrWhiteSpace(incoming) ? stored ?? string.Empty : incoming.Trim();
+
+    /// <summary>
+    /// A Tailscale OAuth client secret starts with tskey-client-, not tskey-auth-. Pasting it into the auth key
+    /// field is the most common setup mistake; the node then fails at `tailscale up` with a confusing error.
+    /// </summary>
+    internal static string? SecretProblem(string? authKey, string? oauthClientId, string? oauthClientSecret) =>
+        (authKey ?? string.Empty).TrimStart().StartsWith("tskey-client-", StringComparison.OrdinalIgnoreCase)
+            ? "That value is an OAuth client secret, not an auth key. Put it in OAuth client secret, and the client ID in OAuth client ID."
+            : null;
 
     private static TailnetView View(TailnetConnection connection, TailnetRuntime? runtime) =>
         new(

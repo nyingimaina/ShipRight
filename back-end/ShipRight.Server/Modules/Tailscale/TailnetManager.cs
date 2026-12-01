@@ -155,8 +155,7 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
 
         var root = Path.Combine(_dataDir ?? DataDirectory.Resolve(), "tailscale", session.Connection.CompanyId.ToString("N"), session.Id);
         Directory.CreateDirectory(root);
-        // Short file names: a Unix domain socket path must fit in 108 characters on Linux.
-        session.SocketPath = Path.Combine(root, "ts.sock");
+        session.SocketPath = SocketPathFor(session.Id, root);
         session.StateFile = Path.Combine(root, "ts.state");
         session.SocksPort = FreeLoopbackPort();
 
@@ -170,6 +169,9 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
             RedirectStandardError = true,
             CreateNoWindow = true,
         };
+        // Windows will not let an unprivileged process create a pipe outside the protected prefix unless it says
+        // it is a development instance. Without this, tailscaled exits before it can listen.
+        if (OperatingSystem.IsWindows()) start.ArgumentList.Add("--windows-mode=dev");
         start.ArgumentList.Add("--tun=userspace-networking");
         start.ArgumentList.Add($"--socks5-server=127.0.0.1:{session.SocksPort}");
         start.ArgumentList.Add($"--state={session.StateFile}");
@@ -270,13 +272,40 @@ public sealed class TailnetManager : ITailnetManager, IDisposable
         for (var i = 0; i < 150; i++)
         {
             ct.ThrowIfCancellationRequested();
-            if (File.Exists(session.SocketPath)) return;
+            if (SocketReady(session.SocketPath)) return;
             if (session.Process is null || session.Process.HasExited)
                 throw new NetworkUnavailableException("tailscaled stopped before it was ready.");
             await Task.Delay(100, ct);
         }
 
         throw new NetworkUnavailableException("tailscaled did not become ready in time.");
+    }
+
+    /// <summary>
+    /// A private tailscaled socket. Windows only accepts a named pipe (a file path fails with "Incorrect function"),
+    /// while Linux and macOS use a Unix domain socket in the data directory.
+    /// </summary>
+    internal static string SocketPathFor(string tailnetId, string root)
+    {
+        if (!OperatingSystem.IsWindows()) return Path.Combine(root, "ts.sock");
+
+        var safe = new string(tailnetId.Where(char.IsLetterOrDigit).Take(40).ToArray());
+        return $@"\\.\pipe\shipright-{(safe.Length == 0 ? Guid.NewGuid().ToString("N") : safe)}";
+    }
+
+    internal static bool SocketReady(string path)
+    {
+        if (!OperatingSystem.IsWindows()) return File.Exists(path);
+
+        try
+        {
+            return Directory.GetFiles(@"\\.\pipe\")
+                .Any(pipe => string.Equals(pipe, path, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private async Task<(int ExitCode, string Output, string Error)> RunTailscaleAsync(
@@ -404,7 +433,7 @@ public sealed class TailscaleOAuthKeyMinter(HttpClient? http = null)
                 Log.Warning("Tailscale tailnet '{Tailnet}' was not found; retrying with the credential's default tailnet", configured);
         }
 
-        throw new NetworkUnavailableException(DescribeKeyFailure(lastStatus, configured, lastBody));
+        throw new NetworkUnavailableException(DescribeKeyFailure(lastStatus, configured, tags, lastBody));
     }
 
     private static HttpRequestMessage BuildKeyRequest(string accessToken, string tailnet, string[] tags)
@@ -432,9 +461,18 @@ public sealed class TailscaleOAuthKeyMinter(HttpClient? http = null)
         return request;
     }
 
-    private static string DescribeKeyFailure(HttpStatusCode? status, string configuredTailnet, string? body)
+    internal static string DescribeKeyFailure(HttpStatusCode? status, string configuredTailnet, string[] tags, string? body)
     {
         var detail = string.IsNullOrWhiteSpace(body) ? string.Empty : $" Tailscale said: {body.Trim()}";
+        if (body is not null &&
+            body.Contains("tag", StringComparison.OrdinalIgnoreCase) &&
+            body.Contains("not permitted", StringComparison.OrdinalIgnoreCase))
+        {
+            var requested = tags.Length == 0 ? "the requested tag" : string.Join(", ", tags);
+            return $"Tailscale refused {requested}. Add it under Access controls → tagOwners, and select the same " +
+                   $"tag on the trust credential (Auth keys scope), then try again.{detail}";
+        }
+
         return status switch
         {
             HttpStatusCode.NotFound =>
