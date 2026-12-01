@@ -73,6 +73,9 @@ public class ServerProcessManager : IDisposable
         };
         startInfo.ArgumentList.Add($"--port={_profile.Port}");
         startInfo.ArgumentList.Add($"--data-dir={_profile.DataDirectory}");
+        // The server needs to know which desktop process owns it, so "Restart as administrator" can replace both
+        // without leaving a stale UI or a second server on the same port.
+        startInfo.Environment["SHIPRIGHT_DESKTOP_PID"] = Environment.ProcessId.ToString();
 
         _serverProcess = new Process
         {

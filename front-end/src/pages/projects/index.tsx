@@ -151,6 +151,7 @@ export default function ProjectList() {
                   </h3>
                   <div className={styles.menu} onClick={e => e.stopPropagation()}>
                     <OverflowMenu items={[
+                      ...(p.serverId ? [{ content: 'Open server', onClick: () => router.push(`/servers/detail?id=${p.serverId}`) }] : []),
                       { content: 'Edit', onClick: () => setWizardTarget(p) },
                       { content: 'Export', onClick: () => handleExport(p.id, p.name) },
                       { content: 'Export with secrets…', onClick: () => setSecretExport(p) },

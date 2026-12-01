@@ -26,6 +26,13 @@ public class WindowTitleTests
     }
 
     [TestMethod]
+    public void Title_says_administrator_when_elevated()
+    {
+        Assert.AreEqual("Administrator: ShipRight 4.14.4", WindowTitle.For("4.14.4", elevated: true));
+        Assert.AreEqual("Administrator: ShipRight", WindowTitle.For(null, elevated: true));
+    }
+
+    [TestMethod]
     public void Window_has_no_menu_bar()
     {
         var axaml = File.ReadAllText(FindUp("back-end/ShipRight.Desktop/MainWindow.axaml"));

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Serilog;
 using ShipRight.Desktop.Services;
+using System.Security.Principal;
 
 namespace ShipRight.Desktop;
 
@@ -23,7 +24,7 @@ public partial class MainWindow : Window
         _serverManager = serverManager;
         _notificationBridge = notificationBridge;
         InitializeComponent();
-        Title = WindowTitle.For(_serverManager.GetDesktopVersion());
+        Title = WindowTitle.For(_serverManager.GetDesktopVersion(), IsAdministrator());
         _probe = probe ?? new WebView2Probe(Browser);
 
         if (_notificationBridge != null)
@@ -253,5 +254,19 @@ public partial class MainWindow : Window
         Hide();
         await _serverManager.ShutdownAsync();
         Close();
+    }
+
+    internal static bool IsAdministrator()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 }

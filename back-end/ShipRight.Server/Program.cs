@@ -224,6 +224,7 @@ try
 
     app.MapHealthRoutes(profile, cloudMode ? AppMode.Cloud : AppMode.Desktop);
     app.MapSystemRoutes();
+    app.MapElevationRoutes();
     app.MapHostSwapRoutes();
     app.MapTailnetRoutes();
     app.MapWslDiskRoutes();

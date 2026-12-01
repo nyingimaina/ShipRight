@@ -42,6 +42,12 @@ interface Tailnet {
   modifiedAt: string;
 }
 
+interface Elevation {
+  windows: boolean;
+  isAdmin: boolean;
+  canRestart: boolean;
+}
+
 const emptyForm = {
   id: '',
   name: '',
@@ -59,12 +65,29 @@ export default function TailnetsPage() {
   const [form, setForm] = useState(emptyForm);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [elevation, setElevation] = useState<Elevation | null>(null);
+  const [restarting, setRestarting] = useState(false);
 
   const load = () => api.get<Tailnet[]>('/api/tailnets')
     .then(setItems)
     .catch(() => toast.error('Could not load Tailscale networks.'));
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    api.get<Elevation>('/api/system/elevation').then(setElevation).catch(() => undefined);
+  }, []);
+
+  const restartAsAdmin = async () => {
+    setRestarting(true);
+    setError('');
+    try {
+      await api.post('/api/system/restart-elevated', {});
+      toast.success('Restarting ShipRight as administrator…');
+    } catch (e) {
+      setError((e as Error).message || 'ShipRight could not restart as administrator.');
+      setRestarting(false);
+    }
+  };
 
   const editing = form.id ? items.find(item => item.id === form.id) : undefined;
 
@@ -150,6 +173,21 @@ export default function TailnetsPage() {
         </header>
 
         <TailscaleSetupGuide defaultOpen={false} />
+
+        {elevation?.windows && !elevation.isAdmin && (
+          <section className={styles.elevation} role="alert">
+            <div>
+              <strong>Administrator rights are needed for Tailscale on Windows.</strong>
+              <p>
+                Windows only lets an elevated app keep Tailscale&apos;s node state. Restart ShipRight as
+                administrator, then press Test again.
+              </p>
+            </div>
+            <ZestButton onClick={restartAsAdmin} disabled={restarting} zest={{ semanticType: 'submit', visualOptions: { variant: 'standard' } }}>
+              {restarting ? 'Restarting…' : 'Restart as administrator'}
+            </ZestButton>
+          </section>
+        )}
 
         <div className={styles.grid}>
           {items.length === 0 && (
