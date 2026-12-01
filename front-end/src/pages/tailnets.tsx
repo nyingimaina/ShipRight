@@ -34,6 +34,8 @@ interface Tailnet {
   hasAuthKey: boolean;
   hasOAuthClient: boolean;
   oauthClientId: string | null;
+  authKeyMasked: string | null;
+  oauthClientSecretMasked: string | null;
   online: boolean;
   status: string;
   socksPort: number;
@@ -165,7 +167,13 @@ export default function TailnetsPage() {
                 </div>
                 <span className={item.online ? styles.online : styles.offline}>{item.online ? 'Online' : 'Offline'}</span>
               </div>
-              <p className={styles.meta}>{item.hasOAuthClient ? `OAuth client${item.oauthClientId ? ` ${item.oauthClientId}` : ''}` : 'Auth key'} · {item.tags}</p>
+              <p className={styles.meta}>
+                {item.hasAuthKey ? `Auth key ${item.authKeyMasked ?? 'stored'}` : 'No auth key'}
+                {item.hasOAuthClient
+                  ? ` · OAuth client ${item.oauthClientId ?? 'stored'}${item.oauthClientSecretMasked ? ` · secret ${item.oauthClientSecretMasked}` : ''}`
+                  : ''}
+              </p>
+              <p className={styles.meta}>{item.tags}</p>
               <p className={styles.meta}>{item.socksPort > 0 ? `SOCKS5 127.0.0.1:${item.socksPort}` : 'Not running'}</p>
               <div className={styles.actions}>
                 <ZestButton onClick={() => start(item)} zest={{ semanticType: 'next', visualOptions: { size: 'sm' } }}>Start</ZestButton>
@@ -296,9 +304,11 @@ export default function TailnetsPage() {
           {editing && (
             <div className={styles.storedCredentials}>
               <span>
-                Stored: {editing.hasAuthKey ? 'auth key' : 'no auth key'}
+                Stored: {editing.hasAuthKey ? `auth key ${editing.authKeyMasked ?? ''}` : 'no auth key'}
                 {' · '}
-                {editing.hasOAuthClient ? 'OAuth client' : 'no OAuth client'}
+                {editing.hasOAuthClient
+                  ? `OAuth client ${editing.oauthClientId ?? ''}${editing.oauthClientSecretMasked ? ` (secret ${editing.oauthClientSecretMasked})` : ''}`
+                  : 'no OAuth client'}
               </span>
               <div className={styles.clearRow}>
                 {editing.hasAuthKey && (

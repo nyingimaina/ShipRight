@@ -135,10 +135,21 @@ public static class TailnetRouter
             !string.IsNullOrWhiteSpace(connection.AuthKey),
             !string.IsNullOrWhiteSpace(connection.OAuthClientId),
             connection.OAuthClientId,
+            Mask(connection.AuthKey),
+            Mask(connection.OAuthClientSecret),
             runtime?.Online ?? false,
             runtime?.Online == true ? "online" : "offline",
             runtime?.SocksPort ?? 0,
             connection.ModifiedAt);
+
+    /// <summary>Enough of a secret to tell which one is stored, never enough to use it.</summary>
+    internal static string? Mask(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var trimmed = value.Trim();
+        if (trimmed.Length <= 12) return "…" + trimmed[^Math.Min(4, trimmed.Length)..];
+        return trimmed[..Math.Min(12, trimmed.Length)] + "…" + trimmed[^4..];
+    }
 
     public sealed record TailnetView(
         string Id,
@@ -148,6 +159,8 @@ public static class TailnetRouter
         bool HasAuthKey,
         bool HasOAuthClient,
         string? OAuthClientId,
+        string? AuthKeyMasked,
+        string? OAuthClientSecretMasked,
         bool Online,
         string Status,
         int SocksPort,

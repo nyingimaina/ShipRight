@@ -94,4 +94,15 @@ public class TailnetManagerCleanupTests
         Assert.IsFalse(TailnetManager.SameConnection(original, original with { OAuthClientSecret = "new-secret" }));
         Assert.IsFalse(TailnetManager.SameConnection(original, original with { Tailnet = "example.com" }));
     }
+
+    [TestMethod]
+    public void AStoredSecret_IsShownOnlyAsAPrefixAndSuffix()
+    {
+        const string key = "tskey-auth-1234567890wxyz";
+        var masked = TailnetRouter.Mask(key);
+
+        Assert.AreEqual("tskey-auth-1…wxyz", masked);
+        Assert.IsFalse(masked!.Contains("234567890"));
+        Assert.IsNull(TailnetRouter.Mask(""));
+    }
 }
