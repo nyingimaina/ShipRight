@@ -289,7 +289,14 @@ public class DatabaseOrchestrator
             {
                 var remoteFile = $"/tmp/shipright-restore-{opId}{provider.BackupExtension}";
                 await EmitLog(opId, $"Uploading {(meta.OriginalBytes > 0 ? ByteSize.Format(meta.OriginalBytes) : "backup")} to {server.Host}…");
-                await SftpUploadFromStreamAsync(server, stream, remoteFile, ct);
+                try
+                {
+                    await SftpUploadFromStreamAsync(server, stream, remoteFile, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    throw new InvalidOperationException(UploadFailure(server.Host, ex), ex);
+                }
 
                 var cmd = provider.RestoreCommand(cfg, remoteFile);
                 await EmitLog(opId, "Running restore command…");
@@ -345,7 +352,14 @@ public class DatabaseOrchestrator
             var remoteFile = $"/tmp/shipright-query-{opId}.sql";
             await EmitLog(opId, $"Uploading to {server.Host}:{remoteFile}…");
             var upload = NewProgress(opId, "upload", size);
-            await SftpUploadWithProgressAsync(server, localSqlPath, remoteFile, upload, ct);
+            try
+            {
+                await SftpUploadWithProgressAsync(server, localSqlPath, remoteFile, upload, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw new InvalidOperationException(UploadFailure(server.Host, ex), ex);
+            }
 
             var cmd = QueryProgress.Wrap(provider.QueryCommand(cfg, remoteFile), remoteFile);
             await EmitLog(opId, "Executing query…");
@@ -383,8 +397,11 @@ public class DatabaseOrchestrator
 
     // ── Raw query (SQL typed inline) ───────────────────────────────────────────
 
-    public async Task QueryRawAsync(ProjectConfig project, string opId, string sql, CancellationToken ct)
-    {
+    /// <summary>Says what failed and where, so a transport timeout is not mistaken for a SQL error.</summary>
+    internal static string UploadFailure(string host, Exception ex) =>
+        $"The script could not be uploaded to {host}: {ex.Message}";
+
+    public async Task QueryRawAsync(ProjectConfig project, string opId, string sql, CancellationToken ct)    {
         var tempDir  = Path.Combine(DataDirectory.Resolve(), "temp");
         Directory.CreateDirectory(tempDir);
         var tempFile = Path.Combine(tempDir, $"raw-{opId}.sql");

@@ -36,8 +36,7 @@ public class ServerNetworkProviderTests
     }
 
     [TestMethod]
-    public async Task DirectProvider_ReturnsTheSavedHostWithNoProxy()
-    {
+    public async Task DirectProvider_ReturnsTheSavedHostWithNoProxy()    {
         var route = await new DirectNetworkProvider().ResolveAsync(new ServerConfig { Host = "box.example.com" });
 
         Assert.AreEqual("box.example.com", route.Host);
@@ -97,6 +96,46 @@ public class ServerNetworkProviderTests
     {
         public Task<ServerRoute> ResolveAsync(ServerConfig server, CancellationToken ct = default) => Task.FromResult(route);
         public Task<ServerRoute> ResolveForHostAsync(string host, CancellationToken ct = default) => Task.FromResult(route);
+    }
+
+    /// <summary>
+    /// A project keeps its own copy of the server, and that copy can predate the tailnet assignment. SFTP must follow
+    /// the same route as SSH — a direct dial to a 100.x address from the container never connects, so the upload times
+    /// out before a single statement runs.
+    /// </summary>
+    [TestMethod]
+    public async Task SftpRoute_UsesTheServerRecordWhenTheProjectCopyHasNoTailnet()
+    {
+        var resolver = new ServerNetworkResolver(new DirectNetworkProvider(),
+            new TailscaleNetworkProvider(new FakeTailnets()),
+            new MemoryServers(new ServerConfig { Id = "s1", Host = "100.121.70.4", TailnetId = "tailnet-1" }));
+
+        var route = await RoutedSftp.RouteAsync(resolver, new ServerConfig { Host = "100.121.70.4" }, default);
+
+        Assert.IsNotNull(route.Proxy, "a tailnet host must go through the SOCKS5 proxy, not a direct dial");
+    }
+
+    [TestMethod]
+    public async Task SftpRoute_UsesTheCopyOwnTailnetWhenTheStoreHasNoRecord()
+    {
+        var resolver = new ServerNetworkResolver(new DirectNetworkProvider(),
+            new TailscaleNetworkProvider(new FakeTailnets()), new MemoryServers());
+
+        var route = await RoutedSftp.RouteAsync(resolver, new ServerConfig { Host = "100.64.1.9", TailnetId = "tailnet-1" }, default);
+
+        Assert.IsNotNull(route.Proxy);
+    }
+
+    [TestMethod]
+    public async Task SftpRoute_KeepsAPlainServerDirect()
+    {
+        var resolver = new ServerNetworkResolver(new DirectNetworkProvider(),
+            new TailscaleNetworkProvider(new FakeTailnets()), new MemoryServers());
+
+        var route = await RoutedSftp.RouteAsync(resolver, new ServerConfig { Host = "public.example.com" }, default);
+
+        Assert.IsNull(route.Proxy);
+        Assert.AreEqual("public.example.com", route.Host);
     }
 
     private sealed class FakeSsh : ShipRight.Shared.SshRunner.ISshRunner

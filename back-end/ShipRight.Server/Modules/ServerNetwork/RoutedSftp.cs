@@ -20,10 +20,26 @@ public static class RoutedSftp
         if (string.IsNullOrWhiteSpace(server.SshKeyPath))
             throw new InvalidOperationException("No SSH key is configured for this server.");
 
-        var route = resolver is null
-            ? new ServerRoute(server.Host, 22)
-            : await resolver.ResolveAsync(server, ct);
+        var route = await RouteAsync(resolver, server, ct);
         return await OpenRouteAsync(route, server.Username, server.SshKeyPath, knownHosts, timeout ?? DefaultTimeout, ct);
+    }
+
+    /// <summary>
+    /// The route an upload must use. It follows the same rule as the SSH runner: resolve the host through the server
+    /// store, because a project's embedded copy of a server can predate its tailnet assignment, and a direct dial to a
+    /// tailnet address from the app container never connects. When the store has no record for the host, a copy that
+    /// still knows its tailnet is used instead of falling back to a direct dial.
+    /// </summary>
+    internal static async Task<ServerRoute> RouteAsync(
+        IServerNetworkResolver? resolver, ServerConfig server, CancellationToken ct)
+    {
+        if (resolver is null) return new ServerRoute(server.Host, 22);
+
+        var byHost = await resolver.ResolveForHostAsync(server.Host, ct);
+        if (byHost.Proxy is not null || string.IsNullOrWhiteSpace(server.TailnetId)) return byHost;
+
+        var byServer = await resolver.ResolveAsync(server, ct);
+        return byServer.Proxy is not null ? byServer : byHost;
     }
 
     /// <summary>For callers that only know a host (the file picker). Unknown hosts stay on the direct path.</summary>
