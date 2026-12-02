@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.RegularExpressions;
 using ShipRight.Modules.Tailscale;
 using ShipRight.Shared.Diagnostics;
 using ShipRight.Shared.SshRunner;
@@ -22,10 +24,13 @@ public sealed class NetworkSnapshot(ISshRunner ssh)
     {
         await DnsAsync(host, trace, ct);
         await TcpAsync(host, trace, ct);
-        await BannerAsync(host, trace, ct);
+        var tailscaleSsh = await BannerAsync(host, trace, ct);
+        var checkRequired = tailscaleSsh && await TailscaleSshAsync(host, username, trace, ct);
         LocalFacts(host, trace);
         await TailscaleAsync(trace, ct);
-        await ServerFactsAsync(host, username, keyPath, trace, ct);
+        if (!checkRequired) await ServerFactsAsync(host, username, keyPath, trace, ct);
+        else trace.Add("CHECK", "server", $"{username}@{host}:22", null, "skipped", 0,
+            "Server facts were skipped because Tailscale SSH needs a browser approval first.");
     }
 
     private static async Task DnsAsync(string host, NetworkTrace trace, CancellationToken ct)
@@ -71,7 +76,7 @@ public sealed class NetworkSnapshot(ISshRunner ssh)
         }
     }
 
-    private static async Task BannerAsync(string host, NetworkTrace trace, CancellationToken ct)
+    private static async Task<bool> BannerAsync(string host, NetworkTrace trace, CancellationToken ct)
     {
         var clock = Stopwatch.StartNew();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -90,16 +95,135 @@ public sealed class NetworkSnapshot(ISshRunner ssh)
                 tailscale
                     ? "Tailscale SSH is answering. Regular SSH keys are not used; turn Tailscale SSH off on the server or set its SSH ACL rule to accept."
                     : banner);
+            return tailscale;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             trace.Add("CHECK", "banner", $"{host}:22", null, "timeout", clock.ElapsedMilliseconds,
                 "TCP connected but no SSH banner came back within the probe timeout.");
+            return false;
         }
         catch (Exception ex)
         {
             trace.Add("CHECK", "banner", $"{host}:22", null, "failed", clock.ElapsedMilliseconds, null, ex.ToString());
+            return false;
         }
+    }
+
+    /// <summary>
+    /// Tailscale SSH check mode prints a browser URL before it waits. Run its own CLI briefly, capture that URL and
+    /// stop; the person can approve it once and the check period then lets the deploy through.
+    /// </summary>
+    private sealed class SshProbe(Process process)
+    {
+        public Process Process { get; } = process;
+        public StringBuilder Output { get; } = new();
+        public string? Url { get; set; }
+        public DateTimeOffset Started { get; } = DateTimeOffset.UtcNow;
+    }
+
+    private static readonly ConcurrentDictionary<string, SshProbe> TailscaleProbes = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Returns true when Tailscale SSH needs a browser approval. The probe process is deliberately left running for a
+    /// few minutes: the approval page belongs to that session, so killing it immediately can invalidate the check the
+    /// person is about to approve. If they approve, the probe's remote `true` completes and the next check sees accept.
+    /// </summary>
+    private static async Task<bool> TailscaleSshAsync(string host, string username, NetworkTrace trace, CancellationToken ct)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+
+        var key = $"{username}@{host}";
+        var clock = Stopwatch.StartNew();
+
+        if (TailscaleProbes.TryGetValue(key, out var existing) && !existing.Process.HasExited)
+        {
+            if (existing.Url is not null)
+            {
+                trace.Add("CHECK", "tailscale-ssh", $"{key}:22", "tailscale-ssh", "check-required",
+                    clock.ElapsedMilliseconds, $"Tailscale SSH needs approval. Open in a browser: {existing.Url}",
+                    Raw(existing));
+                return true;
+            }
+
+            trace.Add("CHECK", "tailscale-ssh", $"{key}:22", "tailscale-ssh", "waiting",
+                clock.ElapsedMilliseconds, "A Tailscale SSH approval is already pending.", Raw(existing));
+            return true;
+        }
+
+        var start = new ProcessStartInfo(SystemTailscale.ResolveCli())
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        start.ArgumentList.Add("ssh");
+        start.ArgumentList.Add(key);
+        start.ArgumentList.Add("true");
+
+        var probe = new SshProbe(new Process { StartInfo = start });
+        probe.Process.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (probe.Output) probe.Output.AppendLine(e.Data); };
+        probe.Process.ErrorDataReceived += (_, e) => { if (e.Data is not null) lock (probe.Output) probe.Output.AppendLine(e.Data); };
+        TailscaleProbes[key] = probe;
+
+        try
+        {
+            probe.Process.Start();
+            probe.Process.BeginOutputReadLine();
+            probe.Process.BeginErrorReadLine();
+
+            for (var i = 0; i < 15 && probe.Url is null; i++)
+            {
+                await Task.Delay(200, ct);
+                probe.Url = FindUrl(Raw(probe));
+                if (probe.Process.HasExited) break;
+            }
+
+            // Leave a pending check alive long enough for the person to approve it in the browser.
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromMinutes(10));
+                try { if (!probe.Process.HasExited) probe.Process.Kill(entireProcessTree: true); } catch (Exception) { /* best effort */ }
+                TailscaleProbes.TryRemove(key, out _);
+            });
+
+            if (probe.Url is not null)
+            {
+                trace.Add("CHECK", "tailscale-ssh", $"{key}:22", "tailscale-ssh", "check-required",
+                    clock.ElapsedMilliseconds, $"Tailscale SSH needs approval. Open in a browser: {probe.Url}", Raw(probe));
+                return true;
+            }
+
+            if (probe.Process.HasExited && probe.Process.ExitCode == 0)
+            {
+                trace.Add("CHECK", "tailscale-ssh", $"{key}:22", "tailscale-ssh", "ok",
+                    clock.ElapsedMilliseconds, "Tailscale SSH accepted the connection.");
+                return false;
+            }
+
+            trace.Add("CHECK", "tailscale-ssh", $"{key}:22", "tailscale-ssh", "waiting",
+                clock.ElapsedMilliseconds, "Tailscale SSH did not return a check URL yet.", Raw(probe));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            trace.Add("CHECK", "tailscale-ssh", $"{key}:22", "tailscale-ssh", "failed",
+                clock.ElapsedMilliseconds, null, ex.ToString());
+            TailscaleProbes.TryRemove(key, out _);
+            return false;
+        }
+    }
+
+    private static string Raw(SshProbe probe)
+    {
+        lock (probe.Output) return probe.Output.ToString().Trim();
+    }
+
+    private static string? FindUrl(string text)
+    {
+        var match = Regex.Match(text, @"https://login\.tailscale\.com/a/[A-Za-z0-9_-]+");
+        return match.Success ? match.Value : null;
     }
 
     private static void LocalFacts(string host, NetworkTrace trace)

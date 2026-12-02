@@ -386,6 +386,22 @@
   color: var(--text-secondary);
 }
 
+.networkReport {
+  margin: 10px 0;
+  padding: 12px;
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-input, var(--bg-card));
+  color: var(--text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .planActions {
   display: flex;
   align-items: center;

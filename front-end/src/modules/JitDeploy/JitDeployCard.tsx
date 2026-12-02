@@ -73,6 +73,7 @@ export default function JitDeployCard({ projectId }: Props) {
   const [confirmTag, setConfirmTag] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [pendingDeploy, setPendingDeploy] = useState<{ path: string; body: unknown } | null>(null);
+  const [netCheck, setNetCheck] = useState<{ report: string; url: string | null; loading: boolean } | null>(null);
   const [duplicates, setDuplicates] = useState<EnvDuplicate[]>([]);
   const kindRef = useRef<'deploy' | 'restart'>('deploy');
 
@@ -274,6 +275,17 @@ export default function JitDeployCard({ projectId }: Props) {
 
   // A deploy first asks the server which variables are set on both sides. An older server (or one where the check
   // fails) simply carries on as before, so this never blocks a deploy that used to work.
+  const checkNetwork = async () => {
+    setNetCheck({ report: '', url: null, loading: true });
+    try {
+      const report = await api.getRaw(`/api/jit/${projectId}/network-check`);
+      const url = report.match(/https:\/\/\S+/)?.[0]?.replace(/[.,);]+$/, '') ?? null;
+      setNetCheck({ report, url, loading: false });
+    } catch (e) {
+      setNetCheck({ report: (e as Error).message || 'Could not check the network.', url: null, loading: false });
+    }
+  };
+
   const askDeploy = async (path: string, body: unknown) => {
     try {
       const found = await api.get<EnvDuplicatesResponse>(`${base}/env-duplicates`);
@@ -564,12 +576,32 @@ export default function JitDeployCard({ projectId }: Props) {
             {dryRunning && <span className={styles.muted}>Checking what a deploy would do. Nothing on the server is being changed.</span>}
           </div>
 
-          <p className={styles.muted}>
-            <a className={styles.diagnosticLink} href={diagnosticsHref(`/api/jit/${projectId}/network-check`)} target="_blank" rel="noreferrer">
-              Check network
-            </a>
-            {' '}DNS, TCP 22, sshd limits, TIME_WAIT, recent SSH log and Tailscale. Nothing is changed.
-          </p>
+          <div className={styles.mt10}>
+            <ZestButton onClick={checkNetwork} disabled={netCheck?.loading}
+              zest={{ ...NOBUSY, buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
+              {netCheck?.loading ? 'Checking network…' : 'Check network'}
+            </ZestButton>
+            <span className={styles.muted}>
+              {' '}DNS, TCP 22, SSH banner, sshd limits, TIME_WAIT and Tailscale. Nothing is changed.
+            </span>
+          </div>
+
+          {netCheck && (
+            <div className={styles.plan}>
+              {netCheck.url && (
+                <p>
+                  <a className={styles.diagnosticLink} href={netCheck.url} target="_blank" rel="noreferrer">
+                    Approve Tailscale SSH in the browser
+                  </a>
+                  {' '}— then press Check network again before deploying.
+                </p>
+              )}
+              <pre className={styles.networkReport}>{netCheck.report}</pre>
+              <ZestButton onClick={() => setNetCheck(null)} zest={{ ...NOBUSY, buttonStyle: 'text', semanticType: 'close' }}>
+                Hide
+              </ZestButton>
+            </div>
+          )}
 
           {attempt && (
             <div className={styles.confirmBad} role="alert">

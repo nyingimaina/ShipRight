@@ -64,7 +64,7 @@ public static class SystemTailscale
         }
     }
 
-    private static string ResolveCli()
+    internal static string ResolveCli()
     {
         var configured = Environment.GetEnvironmentVariable("TAILSCALE_PATH");
         if (!string.IsNullOrWhiteSpace(configured)) return configured;
