@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/shared/theme/ThemeContext';
 import AppChromeProviders from '@/shared/theme/AppChromeProviders';
 import AuthGuard from '@/shared/auth/AuthGuard';
 import RootLayout from '@/shared/layout/RootLayout';
+import UpdateBanner from '@/shared/pwa/UpdateBanner';
 import '@/styles/globals.css';
 
 export default function App({ Component, pageProps }: AppProps) {
@@ -33,6 +34,7 @@ export default function App({ Component, pageProps }: AppProps) {
             </RootLayout>
           </AuthGuard>
           <Toaster position="bottom-right" />
+          <UpdateBanner />
         </div>
       </AppChromeProviders>
     </ThemeProvider>

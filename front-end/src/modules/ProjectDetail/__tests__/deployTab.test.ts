@@ -26,6 +26,23 @@ describe('withDeployTab', () => {
     expect(withDeployTab(input, project('srv-1', false))).toEqual(input);
   });
 
+  it('hides the legacy Deploy tab once Fast Deploy is configured for the project', () => {
+    const input = tabs('overview', 'fast-deploy', 'build', 'logs');
+    const result = withDeployTab(input, project('srv-1', true), { hideLegacyDeploy: true });
+    expect(result).toEqual(input);
+  });
+
+  it('keeps the legacy Deploy tab when Fast Deploy is not configured', () => {
+    const input = tabs('overview', 'fast-deploy', 'build', 'logs');
+    const result = withDeployTab(input, project('srv-1', true), { hideLegacyDeploy: false });
+    expect(result.map(t => t.value)).toEqual(['overview', 'fast-deploy', 'build', 'deploy', 'logs']);
+  });
+
+  it('still needs a server before it offers Deploy', () => {
+    const input = tabs('overview', 'build');
+    expect(withDeployTab(input, project(undefined, true), { hideLegacyDeploy: false })).toEqual(input);
+  });
+
   it('does not change the list it was given', () => {
     const input = tabs('overview', 'build');
     withDeployTab(input, project('srv-1', true));

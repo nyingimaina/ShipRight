@@ -14,6 +14,6 @@ public class ReleaseVersionTests
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
             .InformationalVersion;
 
-        Assert.AreEqual("4.14.8", version?.Split('+')[0]);
+        Assert.AreEqual("4.14.9", version?.Split('+')[0]);
     }
 }

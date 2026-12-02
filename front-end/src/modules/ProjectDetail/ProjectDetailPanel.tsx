@@ -66,6 +66,9 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
   const [savingContainer, setSavingContainer] = useState(false);
   const [createVersionInputs, setCreateVersionInputs] = useState<Record<string, string>>({});
   const [creatingVersion, setCreatingVersion] = useState<string | null>(null);
+  // Whether Fast Deploy owns deploying for this project. 'unknown' until the config answers, so the legacy Deploy tab
+  // never flashes on screen and then disappears under the pointer.
+  const [fastDeploy, setFastDeploy] = useState<'unknown' | 'on' | 'off'>('unknown');
 
   // Deployment history + rollback
   const [deployments, setDeployments] = useState<IDeployment[]>([]);
@@ -103,6 +106,24 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
       .finally(() => setLoading(false));
   }, [projectId]);
 
+  // Whether Fast Deploy owns deploying here decides the tab list, so ask once per project.
+  useEffect(() => {
+    let cancelled = false;
+    setFastDeploy('unknown');
+    api.get<{ config?: { enabled?: boolean } | null }>(`/api/jit/${projectId}/config`)
+      .then(r => { if (!cancelled) setFastDeploy(r?.config?.enabled ? 'on' : 'off'); })
+      .catch(() => { if (!cancelled) setFastDeploy('off'); });
+    return () => { cancelled = true; };
+  }, [projectId]);
+
+  // Keep the open tab valid: hiding the legacy Deploy tab must never leave the person looking at nothing.
+  useEffect(() => {
+    if (!project) return;
+    const shown = withDeployTab(projectTabs(project), project, { hideLegacyDeploy: fastDeploy !== 'off' });
+    if (shown.some(t => t.value === activeTab)) return;
+    setActiveTab(activeTab === 'deploy' && project.server.host ? 'fast-deploy' : 'overview');
+  }, [project?.id, project?.database?.databaseName, project?.server?.host, activeTab, fastDeploy]);
+
   // Deep links from the Backups control room: /projects/?detail=<id>&tab=database
   useEffect(() => {
     if (!project) return;
@@ -110,13 +131,6 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
     if (typeof requested !== 'string') return;
     if (projectTabs(project).some(t => t.value === requested)) setActiveTab(requested as Tab);
   }, [router.query.tab, project?.id]);
-
-  // Keep activeTab valid when tabs change (e.g. project has no database)
-  useEffect(() => {
-    if (!project) return;
-    const valid = projectTabs(project).some(t => t.value === activeTab);
-    if (!valid) setActiveTab('overview');
-  }, [project?.database?.databaseName]);
 
   // Cleanup EventSource on unmount
   useEffect(() => {
@@ -130,6 +144,7 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
   if (!project) return <AppShell><p className={styles.notFound}>Project not found.</p></AppShell>;
 
   const versionMap = Object.fromEntries(versions.map(v => [v.serviceName, v]));
+  const tabItems = withDeployTab(projectTabs(project), project, { hideLegacyDeploy: fastDeploy !== 'off' });
 
   const startRollback = async (buildId: string) => {
     rollbackEsRef.current?.close();
@@ -341,7 +356,7 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
 
         <AppTabs
           id="project-detail"
-          items={withDeployTab(projectTabs(project), project)}
+          items={tabItems}
           activeValue={activeTab}
           onChange={setActiveTab}
         />

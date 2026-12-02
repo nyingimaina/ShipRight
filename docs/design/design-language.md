@@ -186,6 +186,14 @@ Rules:
 - Primary action names the consequence (“Deploy version 4.13.3”), not just “OK”.
 - Cancel is always available.
 
+### 5.7 Update ready
+
+- A deploy replaces the files an open tab is running from, so a page can end up asking for bundles that no longer exist.
+- When `/version.json` proves the server is ahead of the running page, show the same calm corner banner used for install.
+- Lead with the version (“ShipRight 4.14.9 is ready”) and one primary action, **Reload**. “Not now” is remembered for that version; the next version still speaks up.
+- Never interrupt, never auto-reload mid-task, and never show it without proof: a missing, equal or older version stays silent.
+- The service worker never caches hashed bundles, so the browser’s own cache owns them and a stale copy cannot outlive its build.
+
 ---
 
 ## 6. Technical View

@@ -1,0 +1,162 @@
+# Production promotion — ShipRight 4.14.8
+
+Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
+Prepared: 2026-12-02
+
+## 4.14.9 — service worker hotfix
+
+After 4.14.8 shipped, an open tab could be left asking for bundles the new build no longer had, and the installed shell
+could keep serving them. 4.14.9 fixes the class of bug, not just that visit:
+
+- The shell worker's cache name now follows the release (`shipright-4.14.9`), so `activate` clears the previous cache.
+- Hashed `/_next/static` bundles are no longer cached by the worker at all; the browser's own immutable cache owns them.
+- A cached shell file is only served when its body matches its `Content-Length`; a truncated copy is dropped and re-fetched.
+- The worker announces a takeover, and a corner banner offers **Reload** when `/version.json` proves the server is ahead.
+- The build fails if the worker loses its cache-name token, so this cannot regress silently.
+
+Nothing in this release touches the database, the API or the environment. The rollback target stays `r37-ccdfd05`.
+
+## Result — completed 2026-12-02
+
+| Item | Value |
+|---|---|
+| Outcome | **Deployed** (`r37-ccdfd05`) |
+| Build | ~9 min on the server, health check passed first time |
+| Public health | `4.14.8` / `4.14.8`, `Cloud`, `healthy` |
+| Container | `shipright-app` → `shipright/app:r37-ccdfd05`, Up (healthy) |
+| Migrations | `0001`–`0008` applied at startup (`0006`, `0007`, `0008` new) |
+| Data | unchanged: 2 companies, 1 user, 4 projects |
+| Release state | current `r37-ccdfd05`, previous `r36-4c23df1` |
+| Smoke test | `/` 200, `/api/health` 200, login with bad creds 401, `/api/companies` unauthenticated 401, no `ERR`/`FTL` lines after restart |
+| Rollback target | image `shipright/app:r36-4c23df1` still present locally |
+| Disk / memory after | 17 GB free; 654 MB used of 908 MB with 254 MB available |
+
+## Pre-promotion state
+
+`4.12.3`, release `r36-4c23df1`.
+
+## Production stack
+
+| Item | Value |
+|---|---|
+| Version before this promotion | 4.12.3 |
+| Running release | `r36-4c23df1` |
+| Running image | `shipright/app:r36-4c23df1` |
+| Previous image | `shipright/app:r34-b901356` |
+| Compose | `/home/ubuntu/ship-right/repo/docker-compose.yml` |
+| Env file | `/home/ubuntu/ship-right/stack/.env` |
+| App data volume | `shipright_shipright-app-data` |
+| DB | `shipright` in `shipright-db` (MariaDB 11.8.9) |
+| Data | 2 companies, 1 user, 4 projects, ~0.8 MB |
+| Migrations | `0001`–`0005` only |
+
+## Validation already done
+
+- Full backend suite with MariaDB: **3315 passed, 0 failed, 0 skipped**.
+- Frontend suite: **1013 passed**.
+- 4.12.3 schema + migrations `0006`, `0007`, `0008` applied cleanly in a scratch database.
+- Cloud 4.14.8 started against that upgraded database and reported healthy.
+- **Real production dump upgraded in place on a scratch database on the production host** (`shipright_rehearsal`, MariaDB 11.8.9, same server): dump imported in 1 s, `0006`/`0007`/`0008` applied, row counts unchanged (2 companies, 1 user, 4 projects, 2 memberships), all four new tables and their Company foreign keys created, insert into `FeatureFlag` succeeded, scratch database dropped afterwards. Production data was never touched.
+- Production JIT dry run: commit `ccdfd05387032bfb8fb7df00181046c91e13afad`, release **`r37-ccdfd05`**, service `app`, **no problems**.
+- Release state reconciled so the rollback target is the actually-running release:
+
+```json
+"currentTag": "r36-4c23df1",
+"previousTag": "r34-b901356"
+```
+
+## Backups made before promotion
+
+Under `/home/ubuntu/ship-right/repo/backups/`:
+
+- `pre-4.14.8-20261202-141728.sql.gz` — MariaDB dump (gzip checked)
+- `app-data-pre-4.14.8-20261202-141728.tgz` — app data volume (gzip checked; 237 MB)
+- `env-pre-4.14.8-20261202-141728` — production `.env`
+- `stack-env-pre-4.14.8-20261202-141728` — `stack/.env`
+
+Release-state backup:
+
+- `/home/ubuntu/ship-right/.deploy-state/state.json.bak-20261202-171359`
+
+Disk after cleanup: **19 GB free** (was 8.4 GB). Build cache was pruned; images and the running stack were not touched.
+
+## Deploy
+
+From the Windows desktop app, install **4.14.8** first (the Tailscale check/approval and network trace are in it). Then open the **ShipRight** project → **Fast Deploy** → **Deploy now**. The dry run already reported `r37-ccdfd05` with no problems. The JIT deploy builds on the server, writes `stack/`, health-checks, and rolls back to `r36-4c23df1` if the new release fails.
+
+API alternative (desktop server on `127.0.0.1:5200`):
+
+```bash
+curl -sS -X POST http://127.0.0.1:5200/api/jit/shipright/deploy \
+  -H 'Content-Type: application/json' \
+  -d '{"force":false,"commit":null,"allowWithoutRollback":false,"rebuildAll":false}'
+```
+
+## After deploy
+
+```bash
+curl -sS https://shipright.jaribio.biz/api/health
+# expect serverVersion/webVersion 4.14.8, mode Cloud, status healthy
+
+docker ps --format '{{.Names}}\t{{.Image}}\t{{.Status}}'
+# expect shipright-app  shipright/app:r37-ccdfd05  Up (healthy)
+
+docker exec shipright-db sh -c \
+  'mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "SELECT Id FROM shipright.SchemaMigration ORDER BY Id"'
+# expect 0001 through 0008
+```
+
+Then sign in, switch company, open a project, open a server, use **Check network**, and check the error journal for new 500s.
+
+## Rollback
+
+The JIT deploy rolls back automatically on a failed health check. To do it deliberately:
+
+- Fast Deploy → **Roll back** → choose `r36-4c23df1`.
+
+API:
+
+```bash
+curl -sS -X POST http://127.0.0.1:5200/api/jit/shipright/rollback \
+  -H 'Content-Type: application/json' \
+  -d '{"tag":"r36-4c23df1"}'
+```
+
+Emergency manual rollback — this changes only the app image, never the database. `stack/dc` pins `APP_TAG` itself, so override it on the compose command line (an exported value beats `--env-file`):
+
+```bash
+cd /home/ubuntu/ship-right/repo
+APP_TAG=shipright/app:r36-4c23df1 \
+  docker compose -p shipright \
+  --env-file /home/ubuntu/ship-right/.deploy-state/deploy.env \
+  up -d --no-deps app
+```
+
+Restore the release state only if the deployer's state is wrong:
+
+```bash
+cp /home/ubuntu/ship-right/.deploy-state/state.json.bak-20261202-171359 \
+   /home/ubuntu/ship-right/.deploy-state/state.json
+```
+
+Database restore is a last resort and is destructive. Stop the app first, then:
+
+```bash
+cd /home/ubuntu/ship-right
+./stack/dc stop app
+gunzip -c repo/backups/pre-4.14.8-20261202-141728.sql.gz |
+  docker exec -i shipright-db sh -c 'mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" shipright'
+./stack/dc up -d app
+```
+
+Migrations `0007`/`0008` are additive; their down scripts drop the AI key and AI settings tables. Restoring the dump is the safe way back if AI data is involved.
+
+If a dump is restored into a database that was created fresh, create it with `COLLATE utf8mb4_uca1400_ai_ci` — the production schema default. A different default collation makes `0006`–`0008` fail with `errno: 150 (Foreign key constraint is incorrectly formed)` because the new `CompanyId` columns would not match `Company.Id`.
+
+## Known gaps
+
+- Staging `18.220.152.161` was not rebuilt or exercised for 4.14.8: the workstation key is not authorized there. The production dry run and the 4.12.3-schema upgrade rehearsal are the cloud validation for this promotion.
+- The site has never sent HSTS, CSP or `X-Frame-Options`; neither the app nor the Caddy layer sets them. That predates this release and is unchanged by it, but it is a standing gap against the security floor.
+- The Windows desktop app used for the deploy was the freshly built 4.14.8 server binary; the installed desktop app is still 4.14.4, so the packaged installer `installer\ShipRight-Setup-4.14.8-win-x64.exe` still needs installing on the workstation.
+- The production host has 908 MB RAM and 2 GB swap. The 4.14.8 image build already succeeded on this host at r36; disk is now 19 GB free.
+- Do not print or copy the production env values. They contain the DB password, JWT key, SMTP and Google credentials.
