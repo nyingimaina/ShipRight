@@ -2,6 +2,19 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.15.1 — upload the script the same way SSH reaches the server
+
+Running a `.sql` file against a tailnet server timed out before a single statement ran, with
+`Connection failed to establish within 30000 milliseconds`. The upload resolved its route from the
+project's embedded copy of the server, which predates the tailnet assignment, so it dialled the
+`100.x` address directly — an address the app container cannot reach. SSH commands were unaffected
+because they resolve the host through the server store.
+
+- SFTP now resolves the host through the server store first, exactly like SSH, and only falls back
+  to the copy's own tailnet id when the store has no record for the host
+- a failed upload says `The script could not be uploaded to <host>: <reason>`, so a transport
+  timeout is no longer mistaken for a SQL error; backup restores share the same message
+
 ## 4.15.0 — one place for each job
 
 Navigation was six destinations that mixed verbs and nouns, with the same job in two or three places. This release
