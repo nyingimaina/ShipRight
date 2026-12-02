@@ -5,6 +5,20 @@ Prepared: 2026-12-02
 
 ## 4.14.9 — service worker hotfix
 
+Result — deployed 2026-12-02 16:58 UTC as `r38-c6874c0`:
+
+| Item | Value |
+|---|---|
+| Public health | `4.14.9` / `4.14.9`, `Cloud`, `healthy` |
+| Container | `shipright-app` → `shipright/app:r38-c6874c0`, Up (healthy) |
+| Migrations | still `0001`–`0008`; nothing new ran |
+| Data | unchanged: 2 companies, 4 projects |
+| `/sw.js` | `const VERSION = 'shipright-4.14.9'`, no build token, no `_next/static` caching |
+| `/version.json` | `4.14.9` |
+| Shipped bundles | `hideLegacyDeploy` in `pages/projects-*.js`, update banner in `pages/_app-*.js` |
+| Rollback target | `r37-ccdfd05` |
+| Installer | `installer\ShipRight-Setup-4.14.9-win-x64.exe`, SHA256 `7E1C5DF46E23F4C06A9C705D3490B26876702578604F74D4A6B50A88D0C6E376` |
+
 After 4.14.8 shipped, an open tab could be left asking for bundles the new build no longer had, and the installed shell
 could keep serving them. 4.14.9 fixes the class of bug, not just that visit:
 
