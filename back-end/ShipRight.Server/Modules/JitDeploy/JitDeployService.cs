@@ -1,6 +1,7 @@
 using Serilog;
 using ShipRight.Modules.Builds;
 using ShipRight.Modules.Projects;
+using ShipRight.Shared.Diagnostics;
 using ShipRight.Shared.Events;
 using ShipRight.Shared.SshRunner;
 
@@ -74,8 +75,12 @@ public sealed class JitDeployService(
 
         // Every source deploy leaves a diagnostics file behind, even when it is refused before any server work. A deploy
         // that never starts is exactly the one a person most needs to be able to send on.
+        var trace = new NetworkTrace();
+        trace.AddEnvironment();
+        NetworkTraceContext.Current = trace;
+
         var attempt = buildingFromSource
-            ? new JitAttemptBuilder(attempts, project, cfg, initiator, dryRun: false, DateTime.UtcNow)
+            ? new JitAttemptBuilder(attempts, project, cfg, initiator, dryRun: false, DateTime.UtcNow).WithTrace(trace)
             : null;
 
         async Task<JitStartResult> FailAsync(string error, IReadOnlyList<string>? problems = null)
@@ -150,15 +155,16 @@ public sealed class JitDeployService(
             await attempt.SaveAsync();
         }
 
-        var completion = Task.Run(() => ExecuteAsync(record, request, action, attempt));
+        var completion = Task.Run(() => ExecuteAsync(record, request, action, attempt, trace));
         return new(record, null, completion) { AttemptId = attempt?.Id, DiagnosticsUrl = attempt?.Url };
     }
 
     private async Task ExecuteAsync(
         BuildRecord record, JitDeployRequest request,
         Func<JitDeployRequest, Func<string, Task>, CancellationToken, Task<JitDeployResult>> action,
-        JitAttemptBuilder? attempt = null)
+        JitAttemptBuilder? attempt = null, NetworkTrace? trace = null)
     {
+        if (trace is not null) NetworkTraceContext.Current = trace;
         var ctx = new PipelineContext(record, bus);
         var started = DateTime.UtcNow;
         try

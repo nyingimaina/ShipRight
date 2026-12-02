@@ -16,7 +16,7 @@ public class JitDeployAttemptsTests
         string? buildLog = null) => new(
         "a1", new DateTime(2026, 11, 27, 8, 0, 0, DateTimeKind.Utc), "p1", "Shop", "Nyangi", true,
         "deploy@server (/home/deploy/shop)", "git@github.com:o/r.git", "master", "3f2a9c1d0e8b",
-        null, guard, warnings ?? [], problems ?? [], [], "blocked", "Commit your local changes.", "note", buildLog);
+        null, guard, warnings ?? [], problems ?? [], [], "blocked", "Commit your local changes.", "note", buildLog, null);
 
     private static JitGuardReport Guard(bool applicable = true, string? problem = null, params JitRepoProbe[] probes) =>
         new(applicable, "master", probes.FirstOrDefault()?.Path, probes, probes.SelectMany(p => p.Warnings).ToList(), problem);

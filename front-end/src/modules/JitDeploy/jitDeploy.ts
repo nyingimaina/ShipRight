@@ -228,6 +228,11 @@ export function diagnosticsHref(path: string): string {
   return `${process.env.NEXT_PUBLIC_API_URL ?? ''}${path}`;
 }
 
+/** The same diagnostics without the attachment flag, so the browser displays it. */
+export function diagnosticsViewHref(path: string): string {
+  return diagnosticsHref(path.replace(/\/download$/, ''));
+}
+
 export type Tone = 'ok' | 'warn' | 'bad';
 
 export function phaseSummary(phase: string): { label: string; tone: Tone } {

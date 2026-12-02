@@ -78,6 +78,23 @@ public class JitDeployAttemptRoutesTests
     }
 
     [TestMethod]
+    public async Task KnownAttempt_IsAlsoServedInlineForViewing()
+    {
+        using var tree = new TempTree();
+        var store = new JitDeployAttemptStore(tree.Root);
+        var id = JitDeployAttemptStore.NewId(DateTime.UtcNow);
+        await store.WriteAsync("p1", id, "diagnostics body");
+        var projects = new Projects();
+        projects.Items["p1"] = new ProjectConfig { Id = "p1", Name = "Shop" };
+
+        var r = await JitDeployRoutes.HandleViewAttemptAsync("p1", id, projects, store);
+
+        var content = (ContentHttpResult)r;
+        Assert.AreEqual("diagnostics body", content.ResponseContent);
+        StringAssert.StartsWith(content.ContentType!, "text/plain");
+    }
+
+    [TestMethod]
     public async Task UnsafeAttemptId_Is404NeverAFilePath()
     {
         using var tree = new TempTree();

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ShipRight.Shared.Diagnostics;
 using ShipRight.Shared.SshRunner;
 
 namespace ShipRight.Modules.ServerNetwork;
@@ -16,9 +18,38 @@ public sealed class NetworkAwareSshRunner(
         Func<string, Task>? onOutput = null, Func<string, Task>? onStderr = null,
         CancellationToken ct = default)
     {
-        var route = await resolver.ResolveForHostAsync(host, ct);
-        return route.Proxy is null
-            ? await inner.RunAsync(host, username, keyPath, command, onOutput, onStderr, ct)
-            : await routed.RunAsync(route, username, keyPath, command, onOutput, onStderr, ct);
+        var trace = NetworkTraceContext.Current;
+        var endpoint = $"{username}@{host}:22";
+        var clock = Stopwatch.StartNew();
+
+        ServerRoute route;
+        try
+        {
+            route = await resolver.ResolveForHostAsync(host, ct);
+        }
+        catch (Exception ex)
+        {
+            trace?.Add("SSH", "route", endpoint, null, "failed", clock.ElapsedMilliseconds, "Choosing a route failed.", ex.ToString());
+            throw;
+        }
+
+        var routeText = route.Proxy is null ? "direct" : $"socks5 {route.Proxy.Host}:{route.Proxy.Port}";
+        trace?.Add("SSH", "route", endpoint, routeText, "ok", clock.ElapsedMilliseconds);
+
+        clock.Restart();
+        try
+        {
+            var exit = route.Proxy is null
+                ? await inner.RunAsync(host, username, keyPath, command, onOutput, onStderr, ct)
+                : await routed.RunAsync(route, username, keyPath, command, onOutput, onStderr, ct);
+            trace?.Add("SSH", "exec", endpoint, routeText, exit == 0 ? "ok" : "exit",
+                clock.ElapsedMilliseconds, command, null, exit);
+            return exit;
+        }
+        catch (Exception ex)
+        {
+            trace?.Add("SSH", "exec", endpoint, routeText, "failed", clock.ElapsedMilliseconds, command, ex.ToString());
+            throw;
+        }
     }
 }

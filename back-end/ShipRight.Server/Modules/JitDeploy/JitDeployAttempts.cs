@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using ShipRight.Modules.Projects;
+using ShipRight.Shared.Diagnostics;
 
 namespace ShipRight.Modules.JitDeploy;
 
@@ -28,7 +29,8 @@ public sealed record JitAttemptContent(
     string? Outcome,
     string? Message,
     string? Notes,
-    string? BuildLog)
+    string? BuildLog,
+    string? NetworkTrace)
 {
     /// <summary>The compose services a deploy would build.</summary>
     public IReadOnlyList<string> Services { get; init; } = [];
@@ -96,6 +98,12 @@ public static class JitAttemptText
         Section(sb, "Problems");
         if (c.Problems.Count == 0) sb.AppendLine("None.");
         else foreach (var p in c.Problems) sb.AppendLine("- " + p);
+        sb.AppendLine();
+
+        Section(sb, "Network trace");
+        sb.AppendLine(string.IsNullOrWhiteSpace(c.NetworkTrace)
+            ? "No network operations were recorded."
+            : c.NetworkTrace.TrimEnd());
         sb.AppendLine();
 
         Section(sb, "What a real deploy would do");
@@ -241,6 +249,7 @@ public sealed class JitAttemptBuilder
     private readonly List<string> _secrets = [];
     private IReadOnlyList<string> _services = [];
     private string? _tag;
+    private NetworkTrace? _trace;
 
     public JitAttemptBuilder(JitDeployAttemptStore? store, ProjectConfig project, JitDeployConfig? cfg,
         string? initiator, bool dryRun, DateTime utcNow)
@@ -289,6 +298,7 @@ public sealed class JitAttemptBuilder
     public JitAttemptBuilder WithGuard(JitGuardReport? guard) { Guard = guard; return this; }
     public JitAttemptBuilder WithServices(IEnumerable<string> services) { _services = services.ToList(); return this; }
     public JitAttemptBuilder WithTag(string? tag) { _tag = tag; return this; }
+    public JitAttemptBuilder WithTrace(NetworkTrace trace) { _trace = trace; return this; }
     public JitAttemptBuilder WithCommit(string? commit) { Commit = commit; return this; }
     public JitAttemptBuilder WithBuild(string? buildId) { BuildId = buildId; return this; }
     public JitAttemptBuilder WithOutcome(string outcome, string? message = null) { Outcome = outcome; Message = message; return this; }
@@ -309,7 +319,7 @@ public sealed class JitAttemptBuilder
 
     public string Render() => JitAttemptText.Render(new JitAttemptContent(
         Id, StartedUtc, ProjectId, ProjectName, Initiator, DryRun, Server, RepoUrl, Branch, Commit, BuildId,
-        Guard, _warnings, _problems, _commands, Outcome, Message, Notes, BuildLog)
+        Guard, _warnings, _problems, _commands, Outcome, Message, Notes, BuildLog, _trace?.Render())
     { Services = _services, Tag = _tag }, _secrets);
 
     /// <summary>Best effort: a diagnostics failure must never turn a deploy into a failure.</summary>

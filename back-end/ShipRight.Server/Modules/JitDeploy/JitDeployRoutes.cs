@@ -25,6 +25,8 @@ public static class JitDeployRoutes
             HandleDryRunAsync(id, options, Who(user), svc));
         app.MapGet("/api/jit/{id}/deploy-attempts/{attemptId}/download", (string id, string attemptId, IProjectStore projects, JitDeployAttemptStore store) =>
             HandleDownloadAttemptAsync(id, attemptId, projects, store));
+        app.MapGet("/api/jit/{id}/deploy-attempts/{attemptId}", (string id, string attemptId, IProjectStore projects, JitDeployAttemptStore store) =>
+            HandleViewAttemptAsync(id, attemptId, projects, store));
         app.MapPost("/api/jit/{id}/recover", (string id, ClaimsPrincipal user, JitDeployService svc) =>
             HandleRecoverAsync(id, Who(user), svc));
         app.MapPost("/api/jit/{id}/restart-all", (string id, ClaimsPrincipal user, JitDeployService svc) =>
@@ -99,6 +101,17 @@ public static class JitDeployRoutes
             return Results.NotFound(Err("That diagnostics file is no longer available. ShipRight keeps the newest 100 attempts for each project."));
         return Results.File(global::System.Text.Encoding.UTF8.GetBytes(text), "text/plain; charset=utf-8",
             $"shipright-deploy-{attemptId}.log");
+    }
+
+    /// <summary>The same file, displayed in the browser so it can be read without downloading it first.</summary>
+    internal static async Task<IResult> HandleViewAttemptAsync(
+        string id, string attemptId, IProjectStore projects, JitDeployAttemptStore store)
+    {
+        if (await projects.GetByIdAsync(id) is null) return Results.NotFound(Err($"Project '{id}' not found."));
+        var text = await store.ReadAsync(id, attemptId);
+        if (text is null)
+            return Results.NotFound(Err("That diagnostics file is no longer available. ShipRight keeps the newest 100 attempts for each project."));
+        return Results.Text(text, "text/plain; charset=utf-8");
     }
 
     internal static async Task<IResult> HandleRecoverAsync(string id, string? initiator, JitDeployService svc) =>

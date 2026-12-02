@@ -89,8 +89,10 @@ describe('JitDeployCard dry run', () => {
     expect(region).toHaveTextContent('r3-3f2a9c1');
     expect(region).toHaveTextContent('api, web');
     expect(region).toHaveTextContent('scratch.sql');
-    expect(screen.getByRole('link', { name: 'Download diagnostics' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute(
       'href', '/api/jit/p1/deploy-attempts/a1/download');
+    expect(screen.getByRole('link', { name: 'View diagnostics' })).toHaveAttribute(
+      'href', '/api/jit/p1/deploy-attempts/a1');
     expect(screen.getByText(/What a real deploy would run/)).toBeInTheDocument();
     expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/dry-run',
       { force: false, commit: null, allowWithoutRollback: false, rebuildAll: false });
@@ -111,7 +113,7 @@ describe('JitDeployCard dry run', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Commit your local changes before deploying');
-    expect(screen.getByRole('link', { name: 'Download diagnostics' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute(
       'href', '/api/jit/p1/deploy-attempts/a1/download');
   });
 
@@ -129,7 +131,7 @@ describe('JitDeployCard dry run', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Choose the server this project deploys to.');
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Choose the server this project deploys to.'));
-    expect(screen.getByRole('link', { name: 'Download diagnostics' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute(
       'href', '/api/jit/p1/deploy-attempts/a9/download');
   });
 

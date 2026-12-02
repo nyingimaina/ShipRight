@@ -28,7 +28,7 @@ public class WindowTitleTests
     [TestMethod]
     public void Title_says_administrator_when_elevated()
     {
-        Assert.AreEqual("Administrator: ShipRight 4.14.5", WindowTitle.For("4.14.5", elevated: true));
+        Assert.AreEqual("Administrator: ShipRight 4.14.6", WindowTitle.For("4.14.6", elevated: true));
         Assert.AreEqual("Administrator: ShipRight", WindowTitle.For(null, elevated: true));
     }
 
