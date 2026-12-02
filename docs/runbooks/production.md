@@ -3,6 +3,20 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.15.0 — one place for each job
+
+Result — deployed as `r40-afd78aa` (commit `afd78aa`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.15.0` / `4.15.0`, `Cloud`, healthy |
+| Navigation | Projects · Servers · Deploy · Operate · Workspace · Settings |
+| Project save | cloud no longer demands a WSL directory or a local `.git` checkout |
+| Backups | one list, inside the project's Backup & Restore tab |
+| Installer | `installer\ShipRight-Setup-4.15.0-win-x64.exe` |
+
+This release folds 4.14.9, 4.14.10 and 4.14.11 into one change set; `docs/CHANGELOG.md` carries the summary.
+
 ## 4.14.10 — honest dry-run diagnostics
 
 Result — deployed 2026-12-02 21:20 UTC as `r39-fdbe4d5`:
