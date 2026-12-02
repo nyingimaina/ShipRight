@@ -3,6 +3,31 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.14.10 — honest dry-run diagnostics
+
+Result — deployed 2026-12-02 21:20 UTC as `r39-fdbe4d5`:
+
+| Item | Value |
+|---|---|
+| Public health | `4.14.10` / `4.14.10`, `Cloud`, healthy |
+| Container | `shipright/app:r39-fdbe4d5`, Up (healthy); previous `r38-c6874c0` |
+| `/version.json`, `/sw.js` | `4.14.10`, `shipright-4.14.10` |
+| Migrations / data | unchanged (0001–0008; 2 companies, 4 projects) |
+| Installer | `installer\ShipRight-Setup-4.14.10-win-x64.exe`, SHA256 `EAB153C70C5017246CDF4B0AEFD4015A7B7A4FBD870552FB55899E28AA6DA8DB` |
+
+A dry run against *Milele Forever (imported)* reported `Outcome: Planned`, `Problems: None`, yet its diagnostics said
+"No network operations were recorded" and warned about `{ProjectRoot}`. The app logs showed five SSH commands over
+Tailscale at that moment, all exit 0, so the run had not failed — the report was lying about its own work.
+
+- A dry run now carries the same network trace as a deploy: environment, route, and every SSH command with duration
+  and exit code.
+- A repo path that still holds the portable `{ProjectRoot}` token means "no checkout on this machine"; the local guard
+  skips it instead of running git against a folder that cannot exist. Such a project gets **no** unpushed-work
+  protection until its repo path is set to a real checkout.
+- When the local tip cannot be read, the plan says the server resolves the commit instead of showing
+  `git checkout --detach '0000000'`. The provisional `r2-0000000` tag is still real: the counter is renumbered when
+  the server resolves the SHA.
+
 ## 4.14.9 — service worker hotfix
 
 Result — deployed 2026-12-02 16:58 UTC as `r38-c6874c0`:
