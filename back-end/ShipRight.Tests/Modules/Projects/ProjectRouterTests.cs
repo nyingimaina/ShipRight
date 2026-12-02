@@ -55,6 +55,46 @@ public class ProjectRouterTests : IDisposable
 
     // ── Happy path ──────────────────────────────────────────────────────────
 
+    /// <summary>A project deployed from the server has no workstation checkout and no WSL: both were left empty by import.</summary>
+    private static ProjectConfig ServerSideProject() => new()
+    {
+        Id = "milele",
+        Name = "Milele Forever",
+        Type = ProjectType.Freeform,
+        Features = new FreeformFeatures { Docker = true, Git = true, Deploy = true, Database = true },
+        Services = [],
+        GitRepos = [new GitConfig { RepoPath = "{ProjectRoot}", DeployBranch = "master" }],
+        Wsl = new WslConfig { WorkingDir = "" },
+        Server = new ServerConfig
+        {
+            Host = "100.121.70.4",
+            Username = "ubuntu",
+            SshKeyPath = "/tmp/key.pem",
+            RemoteWorkingDir = "/home/ubuntu/apps",
+            RebuildScript = "rebuild.sh",
+        },
+        CreatedAt = DateTime.UtcNow,
+        ModifiedAt = DateTime.UtcNow,
+    };
+
+    [TestMethod]
+    public async Task Validate_ServerSideProject_DoesNotDemandAWorkstationCheckoutOrWslDirectory()
+    {
+        var errors = await ProjectRouter.ValidateAsync(ServerSideProject(), _store, isNew: false, serverSide: true);
+
+        var messages = string.Join("; ", errors.Select(e => FieldValue<string>(e, "message")));
+        Assert.AreEqual(0, errors.Count, messages);
+    }
+
+    [TestMethod]
+    public async Task Validate_WorkstationProject_StillDemandsAWslDirectory()
+    {
+        var errors = await ProjectRouter.ValidateAsync(ServerSideProject(), _store, isNew: false, serverSide: false);
+
+        Assert.IsTrue(errors.Any(e => FieldValue<string>(e, "field") == "wsl.workingDir"),
+            "a workstation build needs somewhere to build");
+    }
+
     [TestMethod]
     public async Task Validate_ValidProject_ReturnsNoErrors()
     {

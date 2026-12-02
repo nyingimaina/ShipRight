@@ -16,7 +16,6 @@ import { projectTabs, type ProjectTab as Tab } from '@/modules/ProjectDetail/pro
 import { formatDateTime } from '@/shared/time';
 import { useAuthStore } from '@/shared/auth';
 import MoveToCompanyDialog from '@/modules/Companies/MoveToCompanyDialog';
-import ProjectBackupsPanel from '@/modules/Backups/ProjectBackupsPanel';
 import { ProjectSummary } from '@/modules/Dashboard/ProjectCard';
 import LogViewer, { LogEntry } from '@/modules/BuildWizard/LogViewer';
 import ZestButton from 'jattac.libs.web.zest-button';
@@ -652,17 +651,12 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
                 <DbOperationsPanel
                   apiBase={`/api/projects/${projectId}/db`}
                   projectId={projectId}
+                  project={project}
                   dbConfig={project.database}
+                  onProjectChanged={() => {
+                    api.get<IProject>(`/api/projects/${projectId}`).then(setProject).catch(() => {});
+                  }}
                 />
-
-                <div style={{ marginTop: 18 }}>
-                  <ProjectBackupsPanel
-                    project={project}
-                    onProjectChanged={() => {
-                      api.get<IProject>(`/api/projects/${projectId}`).then(setProject).catch(() => {});
-                    }}
-                  />
-                </div>
               </>
             )}
           </section>

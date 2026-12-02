@@ -66,6 +66,9 @@ public class MariaDbProjectStore : IProjectStore
             .UseTableBoundFilter<ProjectRecord>()
             .WhereEqualTo(r => r.Name, name)
             .Then()
+            .UseTableBoundFilter<ProjectRecord>()
+            .WhereEqualTo(r => r.Deleted, 0)
+            .Then()
             .BuildWithParameters();
 
         var records = await _db.GetManyAsync<ProjectRecord>(built.ParameterizedSql, built.Parameters);
@@ -196,6 +199,7 @@ public class CompanyScopedProjectStore(IDatabaseHelper<Guid> db, CompanyScope sc
         using var qb = AppQBuilderExtensions.NewQBuilder();
         qb.UseSelector().Select<Row>("*");
         qb.UseTableBoundFilter<Row>().WhereEqualTo(r => r.Name, name);
+        qb.UseTableBoundFilter<Row>().WhereEqualTo(r => r.Deleted, 0);
         ApplyCompany(qb);
         var built = qb.BuildWithParameters();
         var row = (await db.GetManyAsync<Row>(built.ParameterizedSql, built.Parameters)).FirstOrDefault();

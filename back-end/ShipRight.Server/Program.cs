@@ -235,7 +235,7 @@ try
     app.MapWslDiskShrinkRoutes();
     app.MapFsRoutes();
     app.MapFsRemoteMkdirRoute();
-    app.MapProjectRoutes();
+    app.MapProjectRoutes(cloudMode);
     app.MapPlatformRoutes();
     app.MapGitRoutes();
     app.MapNotificationRoutes();

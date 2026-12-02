@@ -73,6 +73,13 @@ jest.mock('../../BuildWizard/LogViewer', () => ({
   ),
 }));
 
+jest.mock('@/modules/Backups/ProjectBackupsPanel', () => ({
+  __esModule: true,
+  default: ({ project }: any) => (
+    <div data-testid="project-backups">Project backups for {project.name}</div>
+  ),
+}));
+
 describe('DbOperationsPanel', () => {
   const defaultProps = {
     apiBase: '/api/projects/test-project/db',
@@ -127,5 +134,29 @@ describe('DbOperationsPanel', () => {
     fireEvent.click(screen.getByTestId('tab-backup'));
     expect(screen.getByText('Backup Now')).toBeInTheDocument();
     expect(await screen.findByText(/No backups yet/)).toBeInTheDocument();
+  });
+
+  it('shows a project’s backups only inside Backup & Restore', async () => {
+    render(
+      <DbOperationsPanel
+        {...defaultProps}
+        projectId="test-project"
+        project={{ id: 'test-project', name: 'Milele Forever', database: defaultProps.dbConfig } as any}
+      />,
+    );
+
+    expect(screen.getByTestId('project-backups')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('tab-sql'));
+
+    expect(screen.queryByTestId('project-backups')).not.toBeInTheDocument();
+    expect(screen.queryByText('Backups')).not.toBeInTheDocument();
+  });
+
+  it('keeps the standalone backup list when there is no project', async () => {
+    render(<DbOperationsPanel {...defaultProps} />);
+
+    expect(screen.queryByTestId('project-backups')).not.toBeInTheDocument();
+    expect(screen.getByText('Backup Now')).toBeInTheDocument();
   });
 });

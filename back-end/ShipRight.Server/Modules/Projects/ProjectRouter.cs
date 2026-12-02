@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Serilog;
 using ShipRight.Modules.Builds;
 using ShipRight.Modules.Identity;
+using ShipRight.Modules.Transfer;
 using ShipRight.Modules.VersionFiles;
 
 namespace ShipRight.Modules.Projects;
@@ -13,7 +14,7 @@ public static class ProjectRouter
     private static readonly Regex DockerImageRegex =
         new(@"^[a-z0-9._\-\/]+$", RegexOptions.Compiled);
 
-    public static void MapProjectRoutes(this WebApplication app)
+    public static void MapProjectRoutes(this WebApplication app, bool cloudMode = false)
     {
         app.MapGet("/api/projects", async (IProjectStore store, ClaimsPrincipal user) =>
             Results.Ok((await store.GetAllAsync()).Select(p => RedactCredentialsFor(user, p))));
@@ -42,7 +43,7 @@ public static class ProjectRouter
 
         app.MapPost("/api/projects", async (ProjectConfig input, IProjectStore store) =>
         {
-            var errors = await ValidateAsync(input, store, isNew: true);
+            var errors = await ValidateAsync(input, store, isNew: true, serverSide: cloudMode);
             if (errors.Count > 0)
             {
                 Log.Warning("Project creation validation failed for '{ProjectName}': {Errors}",
@@ -63,7 +64,7 @@ public static class ProjectRouter
             if (existing is null)
                 return Results.NotFound(Error($"Project '{id}' not found."));
 
-            var errors = await ValidateAsync(input with { Id = id }, store, isNew: false);
+            var errors = await ValidateAsync(input with { Id = id }, store, isNew: false, serverSide: cloudMode);
             if (errors.Count > 0)
             {
                 Log.Warning("Project update validation failed for '{ProjectId}': {Errors}",
@@ -202,7 +203,7 @@ public static class ProjectRouter
         return Guid.NewGuid().ToString("N")[..8];
     }
 
-    internal static async Task<List<object>> ValidateAsync(ProjectConfig p, IProjectStore store, bool isNew)
+    internal static async Task<List<object>> ValidateAsync(ProjectConfig p, IProjectStore store, bool isNew, bool serverSide = false)
     {
         var errors = new List<object>();
         void Err(string field, string msg) => errors.Add(Error(msg, field));
@@ -214,8 +215,8 @@ public static class ProjectRouter
         bool needServer = !freeform || p.Features.Deploy || p.Database != null;
         // Git repos are only forced for freeform when the Git component is selected.
         bool needGit = (p.Services.Count > 0 && !freeform) || (freeform && p.Features.Git);
-        // WSL compose dir is needed when there are services (pipeline) or Docker is selected.
-        bool needWsl = p.Services.Count > 0 || (freeform && p.Features.Docker);
+        // A WSL build directory is a workstation concept: a project that builds on the server has no WSL to point at.
+        bool needWsl = !serverSide && (p.Services.Count > 0 || (freeform && p.Features.Docker));
 
         // Name
         if (string.IsNullOrWhiteSpace(p.Name))
@@ -244,8 +245,8 @@ public static class ProjectRouter
                 else if (s.Name.Length > 100) Err(F("name"), "Service name must be 100 characters or fewer.");
                 else if (!names.Add(s.Name)) Err(F("name"), $"Duplicate service name '{s.Name}'.");
 
-                ValidatePath(s.VersionFilePath, F("versionFilePath"), errors, mustExistAsFile: IsLinux());
-                ValidatePath(s.BuildContextPath, F("buildContextPath"), errors, mustExistAsDir: IsLinux());
+                ValidatePath(s.VersionFilePath, F("versionFilePath"), errors, mustExistAsFile: IsLinux() && !serverSide);
+                ValidatePath(s.BuildContextPath, F("buildContextPath"), errors, mustExistAsDir: IsLinux() && !serverSide);
 
                 if (string.IsNullOrWhiteSpace(s.DockerImageName))
                     Err(F("dockerImageName"), "Docker image name is required.");
@@ -268,8 +269,11 @@ public static class ProjectRouter
                 Err(GF("repoPath"), "Git repository path is required.");
             else
             {
+                // A bundle imported without a local root keeps the portable token. That is not a broken checkout:
+                // it means this machine has no copy, which is normal for a project that builds on its server.
+                var portable = g.RepoPath.Contains(BundlePathRelocator.RootToken, StringComparison.OrdinalIgnoreCase);
                 ValidatePath(g.RepoPath, GF("repoPath"), errors);
-                if (IsLinux() && !Directory.Exists(Path.Combine(g.RepoPath, ".git")))
+                if (!portable && !serverSide && IsLinux() && !Directory.Exists(Path.Combine(g.RepoPath, ".git")))
                     Err(GF("repoPath"), $"No .git directory found at '{g.RepoPath}'.");
             }
 

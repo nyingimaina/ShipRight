@@ -3,10 +3,11 @@ import dynamic from 'next/dynamic';
 import ZestButton from 'jattac.libs.web.zest-button';
 import AppTabs, { ZestTabItem } from '@/shared/components/AppTabs';
 import BackupFiles from '@/modules/Backups/BackupFiles';
+import ProjectBackupsPanel from '@/modules/Backups/ProjectBackupsPanel';
 import LogViewer from '@/modules/BuildWizard/LogViewer';
 import { api, sseUrl } from '@/shared/ApiService';
 import { useElapsedTimer, fmtElapsed } from '@/shared/hooks/useElapsedTimer';
-import { IDatabaseConfig } from '@/shared/types/IProject';
+import { IDatabaseConfig, IProject } from '@/shared/types/IProject';
 import styles from './DbOperationsPanel.module.css';
 
 const SqlQueryPanel = dynamic(() => import('./SqlQueryPanel'), { ssr: false });
@@ -16,6 +17,9 @@ interface Props {
   dbConfig: IDatabaseConfig;
   /** Only project panels have one; standalone server panels keep their own backup folder. */
   projectId?: string;
+  /** A project gets the full backups panel (policy, schedule, history, files) inside Backup & Restore. */
+  project?: IProject;
+  onProjectChanged?: () => void;
 }
 
 type OpStatus = 'idle' | 'running' | 'success' | 'error';
@@ -24,7 +28,7 @@ function toLogEntries(lines: string[]) {
   return lines.map((line, i) => ({ id: i, source: 'shipright' as const, line }));
 }
 
-export default function DbOperationsPanel({ apiBase, dbConfig, projectId }: Props) {
+export default function DbOperationsPanel({ apiBase, dbConfig, projectId, project, onProjectChanged }: Props) {
   const [activeTab, setActiveTab] = useState<string>('backup');
   const [dbRunning, setDbRunning] = useState(false);
   const [dbStatus, setDbStatus] = useState<OpStatus>('idle');
@@ -117,6 +121,9 @@ export default function DbOperationsPanel({ apiBase, dbConfig, projectId }: Prop
       />
 
       {activeTab === 'backup' && (
+        project ? (
+          <ProjectBackupsPanel project={project} onProjectChanged={onProjectChanged} />
+        ) : (
         <>
           <div className={`${styles.dbOpSection}${dbStatus === 'running' ? ' alive' : ''}`}>
             <div className={styles.buildActions} style={{ alignItems: 'center' }}>
@@ -163,6 +170,7 @@ export default function DbOperationsPanel({ apiBase, dbConfig, projectId }: Prop
             />
           </div>
         </>
+        )
       )}
 
       {activeTab === 'sql' && (
