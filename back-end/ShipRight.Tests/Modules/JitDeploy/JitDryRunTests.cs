@@ -186,6 +186,36 @@ public class JitDryRunTests
     }
 
     [TestMethod]
+    public async Task DryRun_LeavesATraceOfWhatItDidOnTheNetwork()
+    {
+        using var rig = new Rig();
+
+        var result = await rig.Service.PlanAsync("p1", null, "tester");
+        var text = await rig.Store.ReadAsync("p1", result.AttemptId!);
+
+        Assert.IsNotNull(text);
+        Assert.IsFalse(text.Contains("No network operations were recorded"),
+            "a dry run that read the server must not claim nothing happened");
+        StringAssert.Contains(text, "ENV");
+    }
+
+    [TestMethod]
+    public async Task DryRun_WithoutALocalCommitShowsThatTheServerResolvesIt()
+    {
+        // A different remote means no local checkout matches, so the branch tip cannot be read here.
+        var local = LocalRunner();
+        local.WhenFirst((_, a) => a.Contains("remote") && a.Contains("get-url"), 0, "git@github.com:other/repo.git\n");
+        using var rig = new Rig(local: local);
+
+        var result = await rig.Service.PlanAsync("p1", null, "tester");
+
+        Assert.IsNull(result.Commit);
+        var checkout = result.Commands.Single(c => c.Step.StartsWith("Check out the commit", StringComparison.Ordinal));
+        Assert.IsFalse(checkout.Command.Contains("0000000"), "the plan must not pretend a commit exists");
+        StringAssert.Contains(checkout.Command, "server resolves");
+    }
+
+    [TestMethod]
     public void ParseTipReadsOnlyTheExactBranch()
     {
         const string output = "1111111111111111111111111111111111111111\trefs/heads/main\n" +

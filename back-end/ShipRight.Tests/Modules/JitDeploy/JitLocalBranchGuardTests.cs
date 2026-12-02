@@ -48,6 +48,20 @@ public class JitLocalBranchGuardTests
     }
 
     [TestMethod]
+    public async Task APathThatStillHoldsThePortableToken_IsTreatedAsNoLocalCheckout()
+    {
+        var runner = Runner();
+        var guard = new JitLocalBranchGuard(runner);
+
+        var result = await guard.CheckAsync(Project("{ProjectRoot}"), Config());
+
+        Assert.IsFalse(result.Applicable, "an unresolved bundle path means this machine has no checkout");
+        Assert.IsNull(result.Problem);
+        Assert.AreEqual(0, result.Warnings.Count, "a path that was never resolved is not a warning");
+        Assert.AreEqual(0, runner.Calls.Count, "git is never run against an unresolved placeholder");
+    }
+
+    [TestMethod]
     public async Task CleanFullyPushedBranch_IsAllowed()
     {
         var result = await new JitLocalBranchGuard(Runner()).CheckAsync(Project(), Config());

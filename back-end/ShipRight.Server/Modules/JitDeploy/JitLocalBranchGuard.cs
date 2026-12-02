@@ -1,5 +1,6 @@
 using ShipRight.Modules.Projects;
 using ShipRight.Modules.Setup;
+using ShipRight.Modules.Transfer;
 using ShipRight.Shared.ProcessRunner;
 
 namespace ShipRight.Modules.JitDeploy;
@@ -72,6 +73,9 @@ public sealed class JitLocalBranchGuard(IProcessRunner runner)
         {
             if (string.IsNullOrWhiteSpace(repo.RepoPath)) continue;
             var path = repo.RepoPath.Trim();
+            // A bundle imported without a local root keeps the portable token. That is not a broken checkout: it means
+            // this machine simply has no copy, so there is nothing to compare and nothing to warn about.
+            if (path.Contains(BundlePathRelocator.RootToken, StringComparison.OrdinalIgnoreCase)) continue;
 
             var origin = await RunGitAsync(path, ["remote", "get-url", "origin"], ct);
             if (origin is null || !origin.Success)

@@ -1,4 +1,5 @@
 using ShipRight.Modules.Projects;
+using ShipRight.Shared.Diagnostics;
 using ShipRight.Shared.ProcessRunner;
 using ShipRight.Shared.SshRunner;
 
@@ -50,6 +51,12 @@ public sealed class JitDryRunService(
         catch (InvalidDataException ex) { return new() { Ok = false, Error = ex.Message }; }
 
         var attempt = new JitAttemptBuilder(attempts, project, cfg, initiator, dryRun: true, DateTime.UtcNow);
+        // A dry run reads the server, so it must leave the same trace of that work as a deploy does. Without this the
+        // report said "no network operations were recorded" right after five SSH commands had run.
+        var trace = new NetworkTrace();
+        trace.AddEnvironment();
+        NetworkTraceContext.Current = trace;
+        attempt.WithTrace(trace);
         var warnings = new List<string>();
 
         var serverEnv = project.Server.EnvFile;
@@ -202,7 +209,10 @@ public sealed class JitDryRunService(
             commands.Add(new("Resolve the commit", commit is null
                 ? JitCommands.ResolveBranch(request.Target, request.Branch)
                 : JitCommands.ResolveCommit(request.Target, commit)));
-            commands.Add(new("Check out the commit", JitCommands.CheckoutKeepingData(request.Target, placeholder)));
+            commands.Add(new("Check out the commit", commit is null
+                ? JitCommands.CheckoutKeepingData(request.Target, placeholder)
+                    .Replace(placeholder, "<the commit the server resolves>", StringComparison.Ordinal)
+                : JitCommands.CheckoutKeepingData(request.Target, placeholder)));
             if (ctx.OverrideFile is not null)
                 commands.Add(new("Add the build instructions", $"write {ctx.OverrideFile} (generated from the chosen Dockerfiles; not shown here)"));
             if (request.EnvContent is not null)
