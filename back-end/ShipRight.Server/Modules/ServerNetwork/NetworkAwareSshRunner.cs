@@ -48,7 +48,12 @@ public sealed class NetworkAwareSshRunner(
         }
         catch (Exception ex)
         {
-            trace?.Add("SSH", "exec", endpoint, routeText, "failed", clock.ElapsedMilliseconds, command, ex.ToString());
+            var raw = ex.ToString();
+            var detail = command;
+            if (raw.Contains("NoneAuthenticationMethod", StringComparison.Ordinal))
+                detail += "\nHint: TCP and SSH connected, but authentication did not answer. " +
+                          "If the server runs Tailscale SSH, turn it off or set its SSH ACL rule to accept.";
+            trace?.Add("SSH", "exec", endpoint, routeText, "failed", clock.ElapsedMilliseconds, detail, raw);
             throw;
         }
     }

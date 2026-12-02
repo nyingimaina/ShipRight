@@ -142,6 +142,7 @@ public static class CloudDiRegistrar
         services.AddSingleton<JitDeployAttemptStore>(_ => new JitDeployAttemptStore(DataDirectory.Resolve()));
         services.AddSingleton<JitDeployService>();
         services.AddSingleton<JitDryRunService>();
+        services.AddSingleton<NetworkSnapshot>();
         services.AddSingleton<IBootstrapKeyProvisioner, SshKeyBootstrapProvisioner>();
         services.AddSingleton<BootstrapApplier>();
         // The spine is shared by both modes; in cloud its flags and proposals persist.

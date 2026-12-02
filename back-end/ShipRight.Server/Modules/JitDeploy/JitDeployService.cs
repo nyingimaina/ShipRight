@@ -37,7 +37,7 @@ public sealed class JitDeployService(
     IProjectStore projects, IJitConfigStore configs, IBuildStore builds, BuildEventBus bus,
     ISshRunner ssh, IJitClock clock, JitDeployLock? locks = null, ShipRight.Modules.Resources.Stores.ICredentialResourceStore? credentials = null,
     JitLocalBranchGuard? localBranchGuard = null, Modules.Servers.IServerStore? servers = null,
-    JitDeployAttemptStore? attempts = null)
+    JitDeployAttemptStore? attempts = null, NetworkSnapshot? snapshot = null)
 {
     private readonly JitDeployer _deployer = new(ssh, clock, locks);
 
@@ -169,6 +169,13 @@ public sealed class JitDeployService(
         var started = DateTime.UtcNow;
         try
         {
+            if (snapshot is not null && trace is not null)
+            {
+                await ctx.EmitLogAsync("Checking the network (DNS, TCP, sshd limits, Tailscale)…", "ssh");
+                await snapshot.CaptureAsync(request.Target.Host, request.Target.Username,
+                    request.Target.SshKeyPath, trace, CancellationToken.None);
+            }
+
             await ctx.EmitLogAsync($"Connecting to {request.Target.Username}@{request.Target.Host}…", "ssh");
             var result = await action(request, line => ctx.EmitLogAsync(line, "deploy"), CancellationToken.None);
             Apply(record, result);

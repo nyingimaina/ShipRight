@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Serilog;
 using ShipRight.Modules.Projects;
+using ShipRight.Shared.Diagnostics;
 
 namespace ShipRight.Modules.JitDeploy;
 
@@ -27,6 +28,8 @@ public static class JitDeployRoutes
             HandleDownloadAttemptAsync(id, attemptId, projects, store));
         app.MapGet("/api/jit/{id}/deploy-attempts/{attemptId}", (string id, string attemptId, IProjectStore projects, JitDeployAttemptStore store) =>
             HandleViewAttemptAsync(id, attemptId, projects, store));
+        app.MapGet("/api/jit/{id}/network-check", (string id, IProjectStore projects, NetworkSnapshot snapshot, CancellationToken ct) =>
+            HandleNetworkCheckAsync(id, projects, snapshot, ct));
         app.MapPost("/api/jit/{id}/recover", (string id, ClaimsPrincipal user, JitDeployService svc) =>
             HandleRecoverAsync(id, Who(user), svc));
         app.MapPost("/api/jit/{id}/restart-all", (string id, ClaimsPrincipal user, JitDeployService svc) =>
@@ -112,6 +115,21 @@ public static class JitDeployRoutes
         if (text is null)
             return Results.NotFound(Err("That diagnostics file is no longer available. ShipRight keeps the newest 100 attempts for each project."));
         return Results.Text(text, "text/plain; charset=utf-8");
+    }
+
+    /// <summary>The same checks a deploy runs, on demand, without starting a build or changing the server.</summary>
+    internal static async Task<IResult> HandleNetworkCheckAsync(
+        string id, IProjectStore projects, NetworkSnapshot snapshot, CancellationToken ct)
+    {
+        var project = await projects.GetByIdAsync(id);
+        if (project is null) return Results.NotFound(Err($"Project '{id}' not found."));
+        var target = JitDeployMapper.TargetOf(project);
+        if (target is null) return Results.BadRequest(Err("Choose the server this project deploys to first."));
+
+        var trace = new NetworkTrace();
+        trace.AddEnvironment();
+        await snapshot.CaptureAsync(target.Host, target.Username, target.SshKeyPath, trace, ct);
+        return Results.Text(trace.Render(), "text/plain; charset=utf-8");
     }
 
     internal static async Task<IResult> HandleRecoverAsync(string id, string? initiator, JitDeployService svc) =>

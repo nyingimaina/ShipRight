@@ -564,6 +564,13 @@ export default function JitDeployCard({ projectId }: Props) {
             {dryRunning && <span className={styles.muted}>Checking what a deploy would do. Nothing on the server is being changed.</span>}
           </div>
 
+          <p className={styles.muted}>
+            <a className={styles.diagnosticLink} href={diagnosticsHref(`/api/jit/${projectId}/network-check`)} target="_blank" rel="noreferrer">
+              Check network
+            </a>
+            {' '}DNS, TCP 22, sshd limits, TIME_WAIT, recent SSH log and Tailscale. Nothing is changed.
+          </p>
+
           {attempt && (
             <div className={styles.confirmBad} role="alert">
               <div>{attempt.message}</div>
