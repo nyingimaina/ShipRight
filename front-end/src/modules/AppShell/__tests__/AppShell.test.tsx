@@ -120,10 +120,13 @@ describe('AppShell version', () => {
     expect(await screen.findByText('Bootstrap')).toBeInTheDocument();
   });
 
-  it('puts AI at the top level in cloud mode, so an admin can find it without opening a group', async () => {
-    health({ mode: 'Cloud', serverVersion: '4.13.3' });
+  it('keeps AI under Settings rather than at the top level', async () => {
+    health({ mode: 'Cloud', serverVersion: '4.14.11' });
     render(<AppShell><p>page</p></AppShell>);
 
-    await waitFor(() => expect(document.querySelector('[data-top="ai"]')).not.toBeNull());
+    await waitFor(() => expect(screen.getByText('Settings')).toBeInTheDocument());
+    expect(screen.getByText('AI')).toBeInTheDocument();
+    expect(document.querySelector('[data-top="ai"]')).toBeNull();
+    expect(document.querySelector('[data-top="settings"]')).not.toBeNull();
   });
 });

@@ -137,6 +137,27 @@ Rules:
 
 ---
 
+## 4a. Navigation
+
+Six destinations, each owning one question. Nothing is listed twice, and anything that is configuration or a shared
+asset belongs inside the destination that owns it rather than beside it.
+
+| Destination | Children | Question it answers |
+|---|---|---|
+| Projects | — | What am I building? |
+| Servers | — | What is it running on? |
+| Deploy | Pipelines · Watch Branch · History · Bootstrap | How does code get built and released? |
+| Operate | Monitoring · Terminal · Backups · Databases | What is happening now, and how do I fix it? |
+| Workspace | Team · Tailscale · Resources | Who and what do I share? |
+| Settings | Preferences · AI · Utilities (desktop only) | How is ShipRight itself set up? |
+
+- The menu is data (`front-end/src/modules/AppShell/menu.tsx`), not markup in the shell, and it is unit-tested.
+  A new destination is a change to that model plus a test, never a one-off entry.
+- Administrative entries (Team, Tailscale, AI) are hidden from members; Windows-only entries are hidden in cloud.
+- Do not add a second entry for a screen that already exists inside a project, a server or Settings.
+
+---
+
 ## 5. Page recipes
 
 ### 5.1 Wizard
