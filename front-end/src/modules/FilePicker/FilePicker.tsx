@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   RiFolderLine, RiFileLine, RiArrowLeftLine,
   RiHomeLine, RiComputerLine, RiFileTextLine, RiDownloadLine,
-  RiHardDriveLine, RiTerminalLine, RiLoader2Line, RiFolderAddLine,
+  RiHardDriveLine, RiTerminalLine, RiLoader2Line, RiFolderAddLine, RiUpload2Line,
 } from 'react-icons/ri';
 import ZestButton from 'jattac.libs.web.zest-button';
 import { api } from '@/shared/ApiService';
@@ -104,6 +104,31 @@ export default function FilePicker({ initialPath, onSelect, dirsOnly = false, la
   const [newName, setNewName] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+
+  // Upload (the app's own filesystem only): the cloud app cannot see the person's computer, so a file has to be sent
+  // to it before anything can open it. The uploaded file is selected straight away — that is why they came here.
+  const uploadInput = useRef<HTMLInputElement | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const uploadFile = async (file: File) => {
+    const directory = listing?.path;
+    if (!directory || uploading) return;
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const form = new FormData();
+      form.append('directory', directory);
+      form.append('file', file);
+      const { path } = await api.uploadForm<{ path: string }>('/api/fs/upload', form);
+      setSelected(path);
+      onSelect(path);
+    } catch (e) {
+      setUploadError((e as { message?: string })?.message ?? 'Could not upload that file.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const createFolder = async () => {
     const name = (newName ?? '').trim();
@@ -210,6 +235,23 @@ export default function FilePicker({ initialPath, onSelect, dirsOnly = false, la
                 </span>
               ))}
             </div>
+
+            {!sshConfig && !dirsOnly && (
+              <div className={styles.newFolderBar}>
+                <button type="button" className={styles.newFolderBtn} disabled={uploading || loading || !listing?.path}
+                  title="Upload a file into the folder you are viewing"
+                  onClick={() => uploadInput.current?.click()}>
+                  <RiUpload2Line /> {uploading ? 'Uploading…' : 'Upload'}
+                </button>
+                <input ref={uploadInput} type="file" aria-label="Upload a file" style={{ display: 'none' }}
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    e.currentTarget.value = '';
+                    if (file) void uploadFile(file);
+                  }} />
+                {uploadError && <span className={styles.newFolderError}>{uploadError}</span>}
+              </div>
+            )}
 
             {sshConfig && (
               <div className={styles.newFolderBar}>

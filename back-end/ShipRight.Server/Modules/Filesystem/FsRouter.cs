@@ -136,6 +136,25 @@ public static class FsRouter
             }
         });
 
+        // Upload into the folder being browsed. In cloud mode the app can only see its own filesystem, so this is how a
+        // file that lives on the person's computer reaches it.
+        app.MapPost("/api/fs/upload", async (HttpRequest http) =>
+        {
+            if (!http.HasFormContentType)
+                return Results.BadRequest(new { isError = true, message = "Upload the file as a form." });
+
+            var form = await http.ReadFormAsync();
+            var file = form.Files["file"];
+            if (file is null)
+                return Results.BadRequest(new { isError = true, message = "Choose a file to upload." });
+
+            await using var content = file.OpenReadStream();
+            var result = FsUpload.Save(form["directory"], file.FileName, content, file.Length);
+            return result.Error is null
+                ? Results.Ok(new { path = result.Path })
+                : Results.Json(new { isError = true, message = result.Error }, statusCode: result.Status);
+        });
+
         app.MapGet("/api/fs/remote/list", async (string host, string user, string keyPath, string? path, KnownHostsStore knownHosts, IServerNetworkResolver networks, bool showHidden = false) =>
         {
             if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(keyPath))

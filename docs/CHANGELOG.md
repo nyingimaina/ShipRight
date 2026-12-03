@@ -2,6 +2,18 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.15.2 — a file picker that can accept a file
+
+The cloud app can only see its own filesystem. Picking `C:\Users\…\002_sync.sql` there found nothing, and the SQL
+runner went on to watch an operation that was never created — which looked like a timeout.
+
+- the shared file picker now offers **Upload** wherever it browses the app's own filesystem: the file is written into
+  the folder being viewed and selected immediately, so it flows into the SQL runner, Dockerfile pickers and every
+  other caller
+- the upload takes only the last segment of a name, refuses a folder that does not exist, a path that climbs out, an
+  empty name and anything over 64 MB
+- it is hidden for directory-only picks and for SSH browsing, where the file would land in the wrong place
+
 ## 4.15.1 — upload the script the same way SSH reaches the server
 
 Running a `.sql` file against a tailnet server timed out before a single statement ran, with
