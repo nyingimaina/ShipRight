@@ -107,6 +107,13 @@ gitPushTimeoutSeconds?: number;
   localCachePruneKeepGb?: number;
   /** Absent/null builds from the project folder as it always has; CleanSnapshot builds a clean copy of the committed code. */
   buildSource?: 'InPlace' | 'CleanSnapshot' | null;
+  /** Where the files come from. Absent on older projects, where gitRepos and wsl are the source. */
+  source?: {
+    kind: 'LocalFolder' | 'GitRepository';
+    location: string;
+    branch?: string | null;
+    pathPrefix?: string | null;
+  } | null;
   createdAt: string;
   modifiedAt: string;
 }

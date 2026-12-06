@@ -10,8 +10,8 @@ describe('navigation', () => {
     expect(ids(menu('cloud'))).toEqual(['projects', 'servers', 'deploy', 'operate', 'workspace', 'settings']);
   });
 
-  it('keeps everything about shipping under Deploy', () => {
-    expect(childrenOf(menu('cloud'), 'deploy')).toEqual(['pipelines', 'watch-branch', 'history', 'bootstrap']);
+  it('keeps everything about shipping under Deploy, with no second way to set up a project', () => {
+    expect(childrenOf(menu('cloud'), 'deploy')).toEqual(['pipelines', 'watch-branch', 'history']);
   });
 
   it('keeps everything about looking after what runs under Operate', () => {

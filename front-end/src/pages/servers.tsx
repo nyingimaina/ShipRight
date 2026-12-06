@@ -9,6 +9,7 @@ import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import OverflowMenu from 'jattac.libs.web.overflow-menu';
 import AppShell from '@/modules/AppShell/AppShell';
 import { api } from '@/shared/ApiService';
+import { useServerMode } from '@/shared/serverInfo';
 import { IServerConfig, IProject, DeployMode } from '@/shared/types/IProject';
 import SshKeySection from '@/modules/ProjectConfig/SshKeySection';
 import BrowsePathField from '@/modules/FilePicker/BrowsePathField';
@@ -189,6 +190,8 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
   const [form, setForm] = useState<ServerInput>(initial);
   const [saving, setSaving] = useState(false);
   const [tailnets, setTailnets] = useState<{ id: string; name: string; online: boolean }[]>([]);
+  // In cloud this machine is not the person's own, so a path picker would browse the wrong disk (and is not offered).
+  const mode = useServerMode();
 
   useEffect(() => {
     api.get<{ id: string; name: string; online: boolean }[]>('/api/tailnets')
@@ -248,7 +251,10 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
       <div className={styles.formRow}>
         <label className={styles.label}>SSH Key Path</label>
         <BrowsePathField value={form.sshKeyPath} onChange={p => set('sshKeyPath', p)}
-          placeholder="/home/nyingi/.../key.pem" storageKey="ssh-key"
+          placeholder={mode === 'cloud' ? 'Leave empty: ShipRight makes its own key' : '/home/nyingi/.../key.pem'}
+          storageKey="ssh-key"
+          browseDisabled={mode === 'cloud'}
+          disabledReason="ShipRight keeps its own key for this server. Leave this empty unless you are adding a key you already have."
           label="Navigate to your .pem key file" />
       </div>
       <div className={styles.formRow}>
@@ -257,8 +263,10 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
           placeholder="/home/ubuntu/jattac-docker"
           sshConfig={{ host: form.host, user: form.username, keyPath: form.sshKeyPath }}
           label={`Browsing ${form.username}@${form.host}`}
-          browseDisabled={!form.host || !form.username || !form.sshKeyPath}
-          disabledReason="Fill in host, username and SSH key first to browse the server." />
+          browseDisabled={mode === 'cloud' || !form.host || !form.username || !form.sshKeyPath}
+          disabledReason={mode === 'cloud'
+            ? 'Type the folder here. Once the server is saved, its own Files tab can browse it.'
+            : 'Fill in host, username and SSH key first to browse the server.'} />
       </div>
       {initial.id && (
         <SshKeySection apiBase={`/api/servers/${initial.id}/ssh-key`} allowSavedKeyFile />

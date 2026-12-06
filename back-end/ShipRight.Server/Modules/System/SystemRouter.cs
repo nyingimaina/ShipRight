@@ -5,7 +5,7 @@ namespace ShipRight.Modules.System;
 
 public static class SystemRouter
 {
-    public static void MapSystemRoutes(this WebApplication app)
+    public static void MapSystemRoutes(this WebApplication app, bool includeShutdown = true)
     {
         app.MapGet("/api/system/stats", (IHostStatsProvider stats, CancellationToken ct) => stats.GetAsync(ct));
 
@@ -18,12 +18,16 @@ public static class SystemRouter
                 : Results.Ok(entry);
         });
 
-        app.MapPost("/api/system/shutdown", async (IHostApplicationLifetime lifetime) =>
+        if (includeShutdown)
         {
-            Log.Information("Shutdown requested via API");
-            await Task.Delay(100);
-            lifetime.StopApplication();
-            return Results.Ok(new { status = "shutting_down" });
-        });
+            // Desktop only: in cloud this machine runs every company's work, so one workspace cannot stop it.
+            app.MapPost("/api/system/shutdown", async (IHostApplicationLifetime lifetime) =>
+            {
+                Log.Information("Shutdown requested via API");
+                await Task.Delay(100);
+                lifetime.StopApplication();
+                return Results.Ok(new { status = "shutting_down" });
+            });
+        }
     }
 }

@@ -223,6 +223,22 @@ export function shortSha(sha?: string | null): string {
   return (sha ?? '').slice(0, 7);
 }
 
+/** "acme/shop" from any clone address, so a folded settings summary stays short and readable. */
+export function repoLabel(url: string): string {
+  const value = (url ?? '').trim().replace(/\.git$/i, '');
+  if (!value) return '';
+
+  const ssh = /^[^@\s]+@[^:\s]+:(.+)$/.exec(value);
+  if (ssh) return ssh[1].replace(/^\/+/, '');
+
+  try {
+    const parsed = new URL(value);
+    return parsed.pathname.replace(/^\/+/, '') || value;
+  } catch {
+    return value;
+  }
+}
+
 /** A diagnostics link that still works when the UI and API are served from different origins in development. */
 export function diagnosticsHref(path: string): string {
   return `${process.env.NEXT_PUBLIC_API_URL ?? ''}${path}`;

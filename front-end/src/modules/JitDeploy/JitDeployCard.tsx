@@ -7,7 +7,8 @@ import StreamLog from '@/shared/components/StreamLog/StreamLog';
 import { api, sseUrl } from '@/shared/ApiService';
 import {
   DEFAULT_JIT_CONFIG, JitConfig, JitConfigResponse, JitDependents, JitDryRun, JitReleases, JitServiceHint,
-  describeAge, diagnosticsHref, diagnosticsViewHref, phaseSummary, setDependentChoice, shortSha, validateJitConfig,
+  describeAge, diagnosticsHref, diagnosticsViewHref, phaseSummary, repoLabel, setDependentChoice, shortSha,
+  validateJitConfig,
 } from './jitDeploy';
 import JitGitAccess from './JitGitAccess';
 import JitCredentialPicker, { isHttps } from './JitCredentialPicker';
@@ -56,6 +57,8 @@ export default function JitDeployCard({ projectId }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [advanced, setAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
+  // The settings are a place you visit, not the page you land on: folded once the project is set up, open until then.
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // What ShipRight already knows (offered instead of asked). All of it is optional: the card works without it.
   const [hints, setHints] = useState<JitHintsResponse | null>(null);
@@ -128,6 +131,11 @@ export default function JitDeployCard({ projectId }: Props) {
   }, [loadConfig, loadServer]);
 
   savedRef.current = saved;
+
+  useEffect(() => {
+    if (!loaded) return;
+    setSettingsOpen(!saved.enabled);
+  }, [loaded, saved.enabled]);
 
   // Only looked up once building on the server is switched on, so a project that is off is left completely alone.
   useEffect(() => {
@@ -332,6 +340,23 @@ export default function JitDeployCard({ projectId }: Props) {
 
   return (
     <div className={styles.card}>
+      <details
+        className={styles.settings}
+        open={settingsOpen}
+        onToggle={e => setSettingsOpen((e.currentTarget as HTMLDetailsElement).open)}
+      >
+        <summary className={styles.settingsSummary}>
+          <span className={styles.settingsTitle}>Deploy settings</span>
+          <span className={styles.settingsLine}>
+            {saved.enabled
+              ? [repoLabel(cfg.repoUrl), cfg.branch, cfg.composeFile].filter(Boolean).join(' · ')
+              : 'Not set up yet'}
+          </span>
+          {dirty && <span className={styles.settingsDirty}>Unsaved changes</span>}
+          <span className={styles.settingsEdit}>{settingsOpen ? 'Hide' : 'Change'}</span>
+        </summary>
+
+        <div className={styles.settingsBody}>
       <label className={styles.toggle}>
         <input
           type="checkbox"
@@ -517,16 +542,18 @@ export default function JitDeployCard({ projectId }: Props) {
         </>
       )}
 
+          <div className={styles.saveRow}>
+            <ZestButton disabled={saving} onClick={save} zest={{ ...NOBUSY, semanticType: 'save' }}>Save settings</ZestButton>
+            {dirty && <span className={styles.muted}>You have unsaved changes.</span>}
+          </div>
+        </div>
+      </details>
+
       {problems.length > 0 && (
         <ul className={styles.warnings}>
           {problems.map(p => <li key={p}>{p}</li>)}
         </ul>
       )}
-
-      <div className={styles.saveRow}>
-        <ZestButton disabled={saving} onClick={save} zest={{ ...NOBUSY, semanticType: 'save' }}>Save settings</ZestButton>
-        {dirty && <span className={styles.muted}>You have unsaved changes.</span>}
-      </div>
 
       {saved.enabled && (
         <div className={styles.section}>

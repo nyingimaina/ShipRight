@@ -13,23 +13,27 @@ import ImportBundleDialog from '@/modules/ProjectTransfer/ImportBundleDialog';
 import ExportProjectDialog from '@/modules/ProjectTransfer/ExportProjectDialog';
 import { exportProject } from '@/modules/ProjectTransfer/exportProject';
 import { api } from '@/shared/ApiService';
+import { useServerMode } from '@/shared/serverInfo';
 import { IProject } from '@/shared/types/IProject';
 import styles from './Styles/ProjectList.module.css';
 
-// undefined = pane closed | null = new project | IProject = editing existing
-type WizardTarget = IProject | null | undefined;
+// undefined = pane closed | IProject = editing an existing project. A new project is its own full page.
+type WizardTarget = IProject | undefined;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** "Pipeline · 3 services · Prod": what kind of project it is, how big it is, and where it deploys. */
+/** "Direct Deploy · Prod", or "Pipeline · 3 services · Prod": what kind of project it is, and where it deploys. */
 const summary = (p: IProject) =>
-  [p.type === 'Freeform' ? 'Freeform' : 'Pipeline', plural(p.services.length, 'service'), p.server?.name || p.server?.host]
-    .filter(Boolean).join(' · ');
+  p.source?.kind === 'GitRepository'
+    ? ['Direct Deploy', p.server?.name || p.server?.host].filter(Boolean).join(' · ')
+    : [p.type === 'Freeform' ? 'Freeform' : 'Pipeline', plural(p.services.length, 'service'), p.server?.name || p.server?.host]
+        .filter(Boolean).join(' · ');
 
 const MAX_CHIPS = 4;
 
 export default function ProjectList() {
   const router = useRouter();
+  const mode = useServerMode();
   const [projects, setProjects] = useState<IProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [wizardTarget, setWizardTarget] = useState<WizardTarget>(undefined);
@@ -44,14 +48,12 @@ export default function ProjectList() {
 
   useEffect(() => { load(); }, []);
 
-  // Auto-open pane when arriving from dashboard with ?new=true
+  // The old ?new=true link opens the one wizard, on its own page, with no history entry left behind.
   useEffect(() => {
-    if (router.query.new === 'true') {
-      setWizardTarget(null);
-      router.replace('/projects/', undefined, { shallow: true });
-    }
+    if (router.query.new === 'true') void router.replace('/projects/new');
   }, [router.query.new]);
 
+  const openNew = () => router.push('/projects/new');
   const closePane = () => setWizardTarget(undefined);
   const openDetail = (id: string) => router.push(`/projects/?detail=${id}`, undefined, { shallow: true });
   const closeDetail = () => router.push('/projects/', undefined, { shallow: true });
@@ -90,11 +92,11 @@ export default function ProjectList() {
           closeOnDesktopOverlayClick
           sidePane={{
             visible: paneOpen,
-            title: wizardTarget ? `Edit: ${wizardTarget.name}` : 'New Project',
+            title: wizardTarget ? `Edit: ${wizardTarget.name}` : '',
             onClose: closePane,
             content: paneOpen ? (
               <ProjectPane
-                existing={wizardTarget ?? undefined}
+                existing={wizardTarget}
                 onSaved={project => {
                   closePane();
                   toast.success(wizardTarget ? `'${project.name}' updated.` : `'${project.name}' created.`);
@@ -118,11 +120,11 @@ export default function ProjectList() {
               </p>
             </div>
             <div className={styles.actions}>
-              <AdoptLauncher onSaved={load} />
+              {mode !== 'cloud' && <AdoptLauncher onSaved={load} />}
               <ZestButton onClick={() => setImportOpen(true)} zest={{ buttonStyle: 'outline', semanticType: 'import' }}>
                 Import
               </ZestButton>
-              <ZestButton onClick={() => setWizardTarget(null)} zest={{ semanticType: 'new' }}>
+              <ZestButton onClick={openNew} zest={{ semanticType: 'new' }}>
                 New Project
               </ZestButton>
             </div>
@@ -176,7 +178,7 @@ export default function ProjectList() {
                 A project tells ShipRight how to build and ship your app. Create one to get started, or bring in one you exported earlier.
               </p>
               <div className={styles.emptyActions}>
-                <ZestButton onClick={() => setWizardTarget(null)} zest={{ semanticType: 'new' }}>New project</ZestButton>
+                <ZestButton onClick={openNew} zest={{ semanticType: 'new' }}>New project</ZestButton>
                 <ZestButton onClick={() => setImportOpen(true)} zest={{ buttonStyle: 'outline', semanticType: 'import' }}>Import</ZestButton>
               </div>
             </section>

@@ -8,7 +8,6 @@ import {
   RiHeartPulseLine,
   RiLinksLine,
   RiListCheck,
-  RiPlayCircleLine,
   RiRobot2Line,
   RiServerLine,
   RiSettings3Line,
@@ -93,9 +92,6 @@ export function visibleMenu({ mode, isAdmin, go }: MenuInput): ISidekickMenuItem
       }),
       leaf('history', 'History', <RiTimeLine size={17} />, '/history', go, {
         searchTerms: 'history builds deploys',
-      }),
-      leaf('bootstrap', 'Bootstrap', <RiPlayCircleLine size={17} />, '/bootstrap', go, {
-        searchTerms: 'bootstrap self deploy staging first deployment from scratch',
       }),
     ]),
     group('operate', 'Operate', <RiHeartPulseLine size={18} />, {

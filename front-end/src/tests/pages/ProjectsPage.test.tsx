@@ -35,6 +35,9 @@ jest.mock('../../modules/ProjectDetail/ProjectDetailPanel', () => ({ __esModule:
 jest.mock('../../modules/ProjectTransfer/ImportBundleDialog', () => ({ __esModule: true, default: () => <div role="dialog">import dialog</div> }));
 jest.mock('../../modules/ProjectTransfer/exportProject', () => ({ exportProject: jest.fn().mockResolvedValue(undefined) }));
 
+let mockMode: 'desktop' | 'cloud' = 'desktop';
+jest.mock('@/shared/serverInfo', () => ({ useServerMode: () => mockMode }));
+
 const mocked = api as jest.Mocked<typeof api>;
 
 const SHOP = {
@@ -47,6 +50,7 @@ const BLOG = { id: 'p2', name: 'Blog', type: 'Freeform', services: [{ name: 'sit
 beforeEach(() => {
   jest.clearAllMocks();
   query = {};
+  mockMode = 'desktop';
   mocked.get.mockImplementation((async (url: string) => (url === '/api/projects' ? [SHOP, BLOG] : [])) as never);
   mocked.delete.mockResolvedValue(undefined as never);
 });
@@ -104,18 +108,50 @@ describe('page actions', () => {
     expect(screen.getByRole('button', { name: 'Import' })).toHaveAttribute('data-semantic', 'import');
   });
 
-  it('New project opens the pane and Import opens its dialog', async () => {
+  it('New project opens the one wizard on its own page, and Import opens its dialog', async () => {
     render(<ProjectList />);
     await screen.findByText('Shop');
     fireEvent.click(screen.getByRole('button', { name: 'New Project' }));
-    expect(await screen.findByLabelText('side pane')).toHaveTextContent('New Project');
+    expect(push).toHaveBeenCalledWith('/projects/new');
+    expect(screen.queryByLabelText('side pane')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('does not offer to adopt a Docker setup in cloud, where there is no folder to look at', async () => {
+    mockMode = 'cloud';
+    render(<ProjectList />);
+    await screen.findByText('Shop');
+
+    expect(screen.queryByText('adopt')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New Project' })).toBeInTheDocument();
+  });
+
+  it('keeps adopting a Docker setup in desktop, where the folder is on this machine', async () => {
+    render(<ProjectList />);
+    await screen.findByText('Shop');
+
+    expect(screen.getByText('adopt')).toBeInTheDocument();
   });
 
   it('says how many projects there are', async () => {
     render(<ProjectList />);
     expect(await screen.findByText('2 projects')).toBeInTheDocument();
+  });
+
+  it('calls a repository project Direct Deploy, not an empty pipeline', async () => {
+    mocked.get.mockImplementation((async (url: string) => (url === '/api/projects'
+      ? [{
+          id: 'p3', name: 'Shop Direct', type: 'Pipeline', services: [],
+          source: { kind: 'GitRepository', location: 'https://github.com/acme/shop', branch: 'main' },
+          server: { host: '1.2.3.4' },
+        }]
+      : [])) as never);
+
+    render(<ProjectList />);
+
+    expect(await screen.findByText('Direct Deploy · 1.2.3.4')).toBeInTheDocument();
+    expect(screen.queryByText(/0 services/)).not.toBeInTheDocument();
   });
 });
 
@@ -128,7 +164,7 @@ describe('when there are no projects', () => {
     const create = screen.getAllByRole('button', { name: /new project/i }).find(b => b.closest('section'))!;
     expect(create).toHaveAttribute('data-semantic', 'new');
     fireEvent.click(create);
-    expect(await screen.findByLabelText('side pane')).toBeInTheDocument();
+    expect(push).toHaveBeenCalledWith('/projects/new');
   });
 
   it('has no inline styles in the empty state either', async () => {

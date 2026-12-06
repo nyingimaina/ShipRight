@@ -1,4 +1,4 @@
-import { withDeployTab } from '../deployTab';
+import { withDeployTab, showsBuildMachineCards } from '../deployTab';
 
 const tabs = (...values: string[]) => values.map(v => ({ label: v, value: v }));
 const project = (serverId?: string, deploy?: boolean) => ({ serverId, features: deploy === undefined ? {} : { deploy } } as any);
@@ -26,13 +26,13 @@ describe('withDeployTab', () => {
     expect(withDeployTab(input, project('srv-1', false))).toEqual(input);
   });
 
-  it('hides the legacy Deploy tab once Fast Deploy is configured for the project', () => {
+  it('hides the legacy Deploy tab once Direct Deploy is configured for the project', () => {
     const input = tabs('overview', 'fast-deploy', 'build', 'logs');
     const result = withDeployTab(input, project('srv-1', true), { hideLegacyDeploy: true });
     expect(result).toEqual(input);
   });
 
-  it('keeps the legacy Deploy tab when Fast Deploy is not configured', () => {
+  it('keeps the legacy Deploy tab when Direct Deploy is not configured', () => {
     const input = tabs('overview', 'fast-deploy', 'build', 'logs');
     const result = withDeployTab(input, project('srv-1', true), { hideLegacyDeploy: false });
     expect(result.map(t => t.value)).toEqual(['overview', 'fast-deploy', 'build', 'deploy', 'logs']);
@@ -47,5 +47,18 @@ describe('withDeployTab', () => {
     const input = tabs('overview', 'build');
     withDeployTab(input, project('srv-1', true));
     expect(input).toHaveLength(2);
+  });
+});
+
+describe('showsBuildMachineCards', () => {
+  it('hides the build-machine cards for a project that deploys Direct from its repository', () => {
+    // Compose repo, clean-copy, image clean-up and space all describe this machine's build folder; a Direct Deploy
+    // project builds on its own server and has none of them here.
+    expect(showsBuildMachineCards('on')).toBe(false);
+  });
+
+  it('keeps them while Direct Deploy is off or still being read', () => {
+    expect(showsBuildMachineCards('off')).toBe(true);
+    expect(showsBuildMachineCards('unknown')).toBe(true);
   });
 });

@@ -414,3 +414,42 @@
   font-weight: 500;
   text-underline-offset: 3px;
 }
+
+/* settings are a place you visit, not the page you land on */
+.settings {
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}
+
+.settingsSummary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+  min-height: var(--touch-target);
+}
+.settingsSummary::-webkit-details-marker { display: none; }
+.settingsSummary::after { content: none; }
+.settingsSummary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+
+.settingsTitle { font-size: 13px; font-weight: 650; color: var(--text-primary); white-space: nowrap; }
+.settingsLine {
+  font-family: var(--font-mono), monospace;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.settingsDirty { font-size: 11.5px; color: var(--warning); white-space: nowrap; }
+.settingsEdit { margin-left: auto; font-size: 12px; color: var(--accent); white-space: nowrap; }
+
+.settingsBody { display: flex; flex-direction: column; gap: 14px; padding: 4px 14px 16px; }
+
+@media (max-width: 560px) {
+  .settingsLine { display: none; }
+}

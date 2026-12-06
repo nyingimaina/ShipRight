@@ -78,12 +78,14 @@ public class ProjectRouterTests : IDisposable
     };
 
     [TestMethod]
-    public async Task Validate_ServerSideProject_DoesNotDemandAWorkstationCheckoutOrWslDirectory()
+    public async Task Validate_ServerSideProject_RefusesAFolderOnTheShipRightMachine()
     {
+        // A hosted project reads its code from a repository. A checkout path would name a folder on the machine
+        // that runs ShipRight, which is one machine for every company, so it is refused rather than ignored.
         var errors = await ProjectRouter.ValidateAsync(ServerSideProject(), _store, isNew: false, serverSide: true);
 
         var messages = string.Join("; ", errors.Select(e => FieldValue<string>(e, "message")));
-        Assert.AreEqual(0, errors.Count, messages);
+        StringAssert.Contains(messages, "not a folder on the ShipRight machine");
     }
 
     [TestMethod]

@@ -8,13 +8,14 @@ const project = (over: Record<string, unknown> = {}) => ({
 } as never);
 
 describe('projectTabs', () => {
-  it('gives a project with a server its own Fast Deploy tab, before the other tabs', () => {
-    const values = projectTabs(project()).map((tab) => tab.value);
+  it('gives a project with a server its own Direct Deploy tab, before the other tabs', () => {
+    const tabs = projectTabs(project());
 
-    expect(values).toEqual(['overview', 'fast-deploy', 'logs', 'terminal']);
+    expect(tabs.map((tab) => tab.value)).toEqual(['overview', 'fast-deploy', 'logs', 'terminal']);
+    expect(tabs.find((tab) => tab.value === 'fast-deploy')?.label).toBe('Direct Deploy');
   });
 
-  it('does not offer Fast Deploy when there is no server to deploy to', () => {
+  it('does not offer Direct Deploy when there is no server to deploy to', () => {
     const values = projectTabs(project({ server: { host: '' } })).map((tab) => tab.value);
 
     expect(values).not.toContain('fast-deploy');

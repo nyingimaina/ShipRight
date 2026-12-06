@@ -116,3 +116,15 @@
   background: rgba(var(--text-muted-rgb, 99,115,137), 0.03);
   transition: border-color 0.3s;
 }
+
+.directSummary {
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 16px 18px;
+  background: var(--bg-card);
+  margin-top: 16px;
+}
+
+.directSummaryText { font-size: 13px; color: var(--text-secondary); margin: 0 0 6px; }
+.directSummaryMuted { font-size: 12px; color: var(--text-muted); margin: 0; }
+.mono { font-family: var(--font-mono), monospace; font-size: 12px; color: var(--text-primary); }

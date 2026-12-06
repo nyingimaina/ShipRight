@@ -52,11 +52,11 @@ public class CloudApiPipelineTests
     [DataRow("POST", "/api/team")]
     [DataRow("GET", "/api/scheduler/history")]
     [DataRow("GET", "/api/watch-branch/history")]
-    [DataRow("GET", "/api/fs/list")]
+    [DataRow("GET", "/api/system/stats")]
+    [DataRow("POST", "/api/bootstrap/plan")]
     [DataRow("GET", "/api/auth/me")]
     [DataRow("POST", "/api/auth/logout")]
     [DataRow("POST", "/api/auth/change-password")]
-    [DataRow("POST", "/api/system/shutdown")]
     public async Task WithoutSignIn_EveryEndpoint_AnswersSignInRequired(string method, string url)
     {
         // R5, API-001

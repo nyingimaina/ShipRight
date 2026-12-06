@@ -36,6 +36,14 @@ describe('serverInfo', () => {
     await expect(loadServerMode()).resolves.toBe('desktop');
   });
 
+  it('answers desktop instead of crashing where the runtime has no fetch', async () => {
+    // Some renderers (a test host, an unusual embedder) have no fetch at all. The shell must still draw.
+    Object.defineProperty(global, 'fetch', { value: undefined, writable: true });
+
+    await expect(loadServerMode()).resolves.toBe('desktop');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('returns desktop mode when the payload has no mode field', async () => {
     jsonMock.mockResolvedValue({ serverVersion: '3.6.5' });
     fetchMock.mockResolvedValue({ ok: true, json: jsonMock });

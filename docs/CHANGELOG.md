@@ -2,6 +2,38 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.16.0 — Direct Deploy, and a cloud host that keeps its own files to itself
+
+**Security.** A signed-in workspace Admin could reach the machine running a hosted ShipRight and read any file it can
+read (the session-signing keys and the database connection among them), write any file it can write, and open SSH to
+any host with any key on it. Every route that acts on that machine is now mounted only in desktop mode: file-system
+browse/read/upload, remote-folder creation, project-from-folder setup and adoption, path refresh, host shutdown,
+system repair, Docker clean-up, disk jobs, WSL disk, host swap and elevation. The route table is pinned by a test that
+builds it from the same function the server uses.
+
+- a cloud project can no longer name a folder on the host (new or moved; an existing one is left as it is so it can
+  still be renamed)
+- a server's file browser now needs Operator, because `.env` and keys are secrets
+- reading and cleaning build images on the host is desktop only
+
+**Direct Deploy** is the name of the deploy method everywhere in the product; the internal id stays `jit`.
+
+- **New project is one full-page wizard**: repository → what we found → server → review → create, then a dry run and
+  Deploy now. It reads the repository without cloning and never asks for a folder.
+- the warehouse of older doors is closed in the product: Smart Mode, the folder-based New Project pane and the
+  Bootstrap menu entry. The side pane now edits an existing project only.
+- a repository with Dockerfiles but no compose file is offered a generated one to copy in, instead of a dead end.
+- the wizard picks an existing server or makes a new one, so a repeated setup no longer creates a duplicate server.
+- the **Direct Deploy tab opens on the deploy action**, not on settings: once a project is set up its configuration folds
+  into a one-line summary (`owner/repo · branch · compose file`) and opens only when asked; an unconfigured project
+  opens it, because there is nothing to deploy yet.
+- Resources uses the shared tab bar, and `?tab=credentials` (or any tab) now opens that tab instead of always landing on
+  Docker Registries. Credentials are grouped by domain, so a saved token has a host and an account name.
+- an access token can be **saved to Resources** from the wizard, with a name and the host it belongs to, so several
+  repositories share one token instead of each project holding a copy. The pasted token leaves the page, the saved
+  value is never returned, and a saved credential is refused on any other host. Reading a repository can use a saved
+  credential (Admin only) without the value ever leaving the server.
+
 ## 4.15.2 — a file picker that can accept a file
 
 The cloud app can only see its own filesystem. Picking `C:\Users\…\002_sync.sql` there found nothing, and the SQL

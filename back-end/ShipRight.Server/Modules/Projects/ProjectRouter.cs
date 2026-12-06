@@ -21,6 +21,11 @@ public static class ProjectRouter
 
         app.MapPost("/api/projects/detect", (DetectRequest req) =>
         {
+            // Reading a folder on the machine running ShipRight is a desktop-only ability: in cloud that machine
+            // holds every company's data. A cloud project reads its files through /api/git instead.
+            if (cloudMode)
+                return Results.NotFound(new { isError = true, message = "Detecting a folder on the ShipRight machine is not available here. Connect a repository instead." });
+
             if (string.IsNullOrWhiteSpace(req.RootPath))
                 return Results.BadRequest(new { isError = true, message = "rootPath is required." });
             if (req.RootPath.Contains("..") || req.RootPath.Contains('\0'))
@@ -209,6 +214,24 @@ public static class ProjectRouter
         void Err(string field, string msg) => errors.Add(Error(msg, field));
         bool IsLinux() => RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
         bool freeform = p.Type == ProjectType.Freeform;
+
+        // A cloud project reads its code from a repository. A path on the machine running ShipRight belongs to no
+        // single company, so a project may not name one - not a checkout, not a WSL folder. A project that already
+        // had one keeps it untouched (so people can still rename or retarget it), but the paths cannot change and
+        // no new project can introduce one. Desktop keeps both, because there the machine is the person's own.
+        if (serverSide)
+        {
+            var stored = isNew ? null : await store.GetByIdAsync(p.Id);
+            var sameCheckout = stored is not null
+                && p.GitRepos.Select(g => g.RepoPath.Trim())
+                    .SequenceEqual(stored.GitRepos.Select(g => g.RepoPath.Trim()), StringComparer.Ordinal)
+                && string.Equals(p.Wsl.WorkingDir ?? string.Empty, stored.Wsl.WorkingDir ?? string.Empty, StringComparison.Ordinal);
+
+            if (!sameCheckout && p.GitRepos.Count > 0)
+                Err("gitRepos", "A cloud project builds from a repository address, not a folder on the ShipRight machine. Remove the folder and connect the repository instead.");
+            if (!sameCheckout && !string.IsNullOrWhiteSpace(p.Wsl.WorkingDir))
+                Err("wsl.workingDir", "A cloud project has no WSL folder. Remove it and connect the repository instead.");
+        }
 
         // For freeform projects, only require what the user opted into.
         // A deployment server is needed when Deploy is selected or a database is configured.

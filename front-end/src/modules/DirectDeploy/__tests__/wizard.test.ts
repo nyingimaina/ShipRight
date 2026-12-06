@@ -1,0 +1,255 @@
+import {
+  branchAfterInspection, branchProblem, buildRequest, buildableServices, composeFromDockerfiles,
+  consequenceSummary, credentialNameProblem, emptyState, hostOf, hostProblem, missingDeployFiles,
+  normaliseHost, parseEnv, repoProblem, serverProblem, stepNumber, suggestCredentialName, suggestFolder,
+  useDeployKey, usableAsSavedCredential,
+} from '../wizard';
+import type { ComposeAnalysis, GitInspection } from '@/shared/types/IBootstrap';
+
+const inspection = (over: Partial<GitInspection> = {}): GitInspection => ({
+  url: 'https://github.com/acme/shop',
+  provider: 'github',
+  owner: 'acme',
+  name: 'shop',
+  defaultBranch: 'main',
+  private: false,
+  repoId: 1,
+  branches: ['main'],
+  composeFiles: ['docker-compose.yml'],
+  dockerfiles: ['Dockerfile'],
+  services: [],
+  suggestedComposeFile: 'docker-compose.yml',
+  notes: [],
+  ...over,
+});
+
+const analysis = (over: Partial<ComposeAnalysis> = {}): ComposeAnalysis => ({
+  path: 'docker-compose.yml',
+  overrideOnly: false,
+  ok: true,
+  services: [],
+  ports: [],
+  variables: [],
+  warnings: [],
+  ...over,
+});
+
+describe('repository step', () => {
+  it('asks for an address when nothing is typed', () => {
+    expect(repoProblem('  ')).toBe('Paste the address of your repository.');
+  });
+
+  it('refuses an address that carries a password or token', () => {
+    expect(repoProblem('https://user:token@github.com/acme/shop.git')).toContain('contains a password or token');
+    expect(repoProblem('ssh://user:pass@github.com/acme/shop.git')).toContain('contains a password or token');
+  });
+
+  it('accepts the addresses people actually clone with', () => {
+    expect(repoProblem('https://github.com/acme/shop')).toBeNull();
+    expect(repoProblem('https://github.com/acme/shop.git')).toBeNull();
+    expect(repoProblem('git@github.com:acme/shop.git')).toBeNull();
+  });
+
+  it('explains what an address must start with', () => {
+    expect(repoProblem('acme/shop')).toContain('Start with https://');
+  });
+
+  it('keeps a branch the person typed, and otherwise takes the repository default', () => {
+    expect(branchAfterInspection(inspection(), 'release/2')).toBe('release/2');
+    expect(branchAfterInspection(inspection({ defaultBranch: 'trunk' }), 'main')).toBe('trunk');
+    expect(branchAfterInspection(inspection({ defaultBranch: 'main' }), '')).toBe('main');
+  });
+
+  it('rejects a branch name that cannot exist', () => {
+    expect(branchProblem('')).toContain('Choose the branch');
+    expect(branchProblem('../main')).toContain('letters, digits');
+    expect(branchProblem('release/2.1')).toBeNull();
+    expect(branchProblem('with space')).toContain('letters, digits');
+  });
+});
+
+describe('what we found', () => {
+  it('takes only the services the compose file says can be built', () => {
+    const found = buildableServices(analysis({
+      services: [
+        { name: 'web', image: '', build: { context: '.', dockerfile: 'web/Dockerfile' }, ports: [], environment: [], mounts: [], privileged: false, networkMode: null },
+        { name: 'db', image: 'mariadb:11', build: null, ports: [], environment: [], mounts: [], privileged: false, networkMode: null },
+      ],
+    }));
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ name: 'web', dockerfile: 'web/Dockerfile', context: '.' });
+  });
+
+  it('offers a compose file when the repository has Dockerfiles but none', () => {
+    const missing = missingDeployFiles(inspection({ composeFiles: [], dockerfiles: ['Dockerfile'] }), null);
+
+    expect(missing?.compose).toContain('services:');
+    expect(missing?.compose).toContain('${APP_TAG:-shop-app:latest}');
+    expect(missing?.reason).toContain('no compose file');
+  });
+
+  it('gives one service per Dockerfile, named after its folder', () => {
+    const compose = composeFromDockerfiles(inspection({
+      name: 'shop',
+      dockerfiles: ['Dockerfile', 'web/Dockerfile', 'api/Dockerfile'],
+    }));
+
+    expect(compose).toContain('  app:');
+    expect(compose).toContain('  web:');
+    expect(compose).toContain('  api:');
+    expect(compose).toContain('      context: web');
+    expect(compose).toContain('${WEB_TAG:-shop-web:latest}');
+  });
+
+  it('explains an empty repository instead of guessing a stack', () => {
+    const missing = missingDeployFiles(inspection({ composeFiles: [], dockerfiles: [] }), null);
+
+    expect(missing?.compose).toBeNull();
+    expect(missing?.reason).toContain('no Dockerfile and no compose file');
+  });
+
+  it('stops when the chosen compose file has nothing to build', () => {
+    const missing = missingDeployFiles(inspection(), analysis({
+      services: [{ name: 'db', image: 'mariadb:11', build: null, ports: [], environment: [], mounts: [], privileged: false, networkMode: null }],
+    }));
+
+    expect(missing?.reason).toContain('nothing to build');
+  });
+
+  it('has nothing missing when the compose file can be built', () => {
+    const missing = missingDeployFiles(inspection(), analysis({
+      services: [{ name: 'web', image: '', build: { context: '.', dockerfile: 'Dockerfile' }, ports: [], environment: [], mounts: [], privileged: false, networkMode: null }],
+    }));
+
+    expect(missing).toBeNull();
+  });
+});
+
+describe('server step', () => {
+  it('needs nothing when an existing server is chosen', () => {
+    expect(serverProblem({ ...emptyState().target, serverId: 'srv-1' })).toBeNull();
+  });
+
+  it('asks for an address and a user for a new server', () => {
+    expect(serverProblem(emptyState().target)).toContain('address of the server');
+    expect(serverProblem({ ...emptyState().target, host: 'ssh://1.2.3.4' })).toContain('without ssh://');
+    expect(serverProblem({ ...emptyState().target, host: '1.2.3.4', username: '' })).toContain('user ShipRight');
+    expect(serverProblem({ ...emptyState().target, host: '1.2.3.4' })).toBeNull();
+  });
+
+  it('suggests a folder that belongs to the user', () => {
+    expect(suggestFolder('ubuntu', 'Online Shop')).toBe('/home/ubuntu/online-shop');
+    expect(suggestFolder('root', 'shop')).toBe('/root/shop');
+    expect(suggestFolder('', 'shop')).toBe('');
+  });
+});
+
+describe('saved tokens', () => {
+  it('reads the host from an https address and refuses anything else', () => {
+    expect(hostOf('https://github.com/acme/shop.git')).toBe('github.com');
+    expect(hostOf('https://user@github.com/acme/shop')).toBe('github.com');
+    expect(hostOf('git@github.com:acme/shop.git')).toBe('');
+    expect(hostOf('not an address')).toBe('');
+  });
+
+  it('only offers to save a token for an https address', () => {
+    expect(usableAsSavedCredential('https://github.com/acme/shop')).toBe(true);
+    expect(usableAsSavedCredential('git@github.com:acme/shop.git')).toBe(false);
+  });
+
+  it('suggests the account as the name, because the domain is its own field', () => {
+    expect(suggestCredentialName(inspection({ owner: 'acme' }))).toBe('acme');
+    expect(suggestCredentialName(null)).toBe('token');
+  });
+
+  it('normalises whatever is pasted into a plain domain', () => {
+    expect(normaliseHost('https://github.com/acme/shop')).toBe('github.com');
+    expect(normaliseHost('https://user@github.com/acme/shop')).toBe('github.com');
+    expect(normaliseHost('git@github.com:acme/shop.git')).toBe('github.com');
+    expect(normaliseHost('ssh://git@github.com/acme/shop')).toBe('github.com');
+    expect(normaliseHost('  GitHub.com  ')).toBe('github.com');
+    expect(normaliseHost('www.github.com')).toBe('github.com');
+    expect(normaliseHost('https://github.com:443/acme')).toBe('github.com');
+    expect(normaliseHost('')).toBe('');
+  });
+
+  it('needs a real domain for the namespace', () => {
+    expect(hostProblem('')).toContain('Enter the domain');
+    expect(hostProblem('github com')).toContain('no spaces');
+    expect(hostProblem('github')).toContain('Use a domain');
+    expect(hostProblem('https://github.com/acme')).toBeNull();
+    expect(hostProblem('git.mycompany.com')).toBeNull();
+  });
+
+  it('needs a name, and a short one', () => {
+    expect(credentialNameProblem('  ')).toContain('Give this token a name');
+    expect(credentialNameProblem('x'.repeat(81))).toContain('80 characters');
+    expect(credentialNameProblem('GitHub — acme')).toBeNull();
+  });
+
+  it('uses a deploy key only for an SSH address that has no saved token', () => {
+    expect(useDeployKey('git@github.com:acme/shop.git', '')).toBe(true);
+    expect(useDeployKey('ssh://git@github.com/acme/shop.git', '')).toBe(true);
+    expect(useDeployKey('https://github.com/acme/shop', '')).toBe(false);
+    expect(useDeployKey('git@github.com:acme/shop.git', 'cred-1')).toBe(false);
+  });
+
+  it('sends the chosen token and turns the deploy key off', () => {
+    const request = buildRequest({
+      ...emptyState(),
+      projectName: 'shop',
+      repo: { url: 'https://github.com/acme/shop', branch: 'main', token: '', credentialResourceId: 'cred-1' },
+      composeFile: 'docker-compose.yml',
+      services: [{ name: 'web', image: 'shop-web', dockerfile: 'Dockerfile', context: '.' }],
+    });
+
+    expect(request.credentialResourceId).toBe('cred-1');
+    expect(request.useDeployKey).toBe(false);
+  });
+
+  it('keeps the deploy key for an SSH repository with no saved token', () => {
+    const request = buildRequest({
+      ...emptyState(),
+      repo: { url: 'git@github.com:acme/shop.git', branch: 'main', token: '', credentialResourceId: '' },
+    });
+
+    expect(request.credentialResourceId).toBeUndefined();
+    expect(request.useDeployKey).toBe(true);
+  });
+});
+
+describe('request and review', () => {
+  it('reads KEY=value lines and ignores comments', () => {
+    expect(parseEnv('# a note\nDB_HOST=db\n\nPORT = 8080\nbad\n')).toEqual({ DB_HOST: 'db', PORT: '8080' });
+  });
+
+  it('reuses the chosen server instead of writing a new one', () => {
+    const state = {
+      ...emptyState(),
+      projectName: 'shop',
+      repo: { url: 'https://github.com/acme/shop', branch: 'main', token: '', credentialResourceId: '' },
+      composeFile: 'docker-compose.yml',
+      services: [{ name: 'web', image: 'shop-web', dockerfile: 'Dockerfile', context: '.' }],
+      target: { ...emptyState().target, serverId: 'srv-1', host: 'shop.example.com', username: 'ubuntu' },
+    };
+
+    const request = buildRequest(state);
+
+    expect(request.serverId).toBe('srv-1');
+    expect(request.services).toEqual(state.services);
+    expect(request.branch).toBe('main');
+  });
+
+  it('says what will happen, including that data is not rolled back', () => {
+    const lines = consequenceSummary({ ...emptyState(), projectName: 'shop' }).join(' ');
+
+    expect(lines).toContain('previous version stays');
+    expect(lines).toContain('database and its data are never rolled back');
+  });
+
+  it('numbers the steps for the progress rail', () => {
+    expect(stepNumber('repo')).toBe(1);
+    expect(stepNumber('review')).toBe(4);
+  });
+});

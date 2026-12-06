@@ -58,6 +58,8 @@ public static class RoleAccessRules
         // Servers: reading is open to every role, changing a server or its keys is Admin only.
         R("GET", @"/api/servers/[^/]+/(ssh/ops|db/ops)/.+/stream", AppRoles.Operator),
         R("GET", @"/api/servers/[^/]+/container-logs/stream", AppRoles.Operator),
+        // Browsing or downloading a server's files can expose its .env and keys, so a read-only role cannot do it.
+        R("GET", @"/api/servers/[^/]+/files(/.*)?", AppRoles.Operator),
         R("GET", @"/api/servers(/.*)?", AppRoles.Viewer),
         R("POST", @"/api/servers/[^/]+/(ssh/exec|db/(backup|restore|query|query-raw))", AppRoles.Operator),
         R("DELETE", @"/api/servers/[^/]+/db/backups", AppRoles.Operator),
@@ -71,6 +73,9 @@ public static class RoleAccessRules
         R("POST", @"/api/projects/[^/]+/(space/clean|local-cleanup-policy)", AppRoles.Admin),
         R("POST", @"/api/projects", AppRoles.Admin),
         R("POST", @"/api/projects/detect", AppRoles.Admin),
+        // Reading a repository can use a saved credential, so it is a settings-level action (Admin), like the
+        // credential list itself. The token is never returned.
+        R("POST", @"/api/git(/.*)?", AppRoles.Admin),
         // Writing a deployment from scratch creates a server and a project, so it carries the same Admin gate.
         R(null, @"/api/bootstrap(/.*)?", AppRoles.Admin),
         // AI settings: keys, status and test calls. Admin only.

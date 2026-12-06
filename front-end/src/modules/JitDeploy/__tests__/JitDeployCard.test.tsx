@@ -437,3 +437,24 @@ describe('JitDeployCard', () => {
   });
 
 });
+
+describe('the shape of the page', () => {
+  it('lands on the deploy action, with the settings folded once the project is set up', async () => {
+    setup({ config: ON });
+    await ready();
+
+    const details = screen.getByText('Deploy settings').closest('details');
+    expect(details).not.toHaveAttribute('open');
+    expect(screen.getByText('o/r · master')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /advanced settings/i })).toBeInTheDocument();
+  });
+
+  it('opens the settings while the project is not set up yet, so there is nothing hidden to miss', async () => {
+    setup();
+    await ready();
+
+    const details = screen.getByText('Deploy settings').closest('details');
+    expect(details).toHaveAttribute('open');
+    expect(screen.getByText('Not set up yet')).toBeInTheDocument();
+  });
+});

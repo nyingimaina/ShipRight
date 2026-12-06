@@ -17,6 +17,9 @@ const healthUrl = () => `${(process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/$/
 
 /** One request per session for everything the shell needs from the health endpoint. */
 export function loadHealth(): Promise<Health> {
+  // A runtime without fetch (a test renderer, an unusual embedder) simply has no health to read; the rest of the
+  // app then behaves as a desktop install rather than crashing while it is still drawing.
+  if (typeof fetch !== 'function') return Promise.resolve({});
   if (!cachedHealth) {
     cachedHealth = fetch(healthUrl())
       .then((res) => {

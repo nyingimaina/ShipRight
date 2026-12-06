@@ -113,11 +113,12 @@ describe('AppShell version', () => {
     expect(await screen.findByText('Utilities')).toBeInTheDocument();
   });
 
-  it('keeps Bootstrap in cloud mode, because the wizard runs there too', async () => {
+  it('has one way to create a project, so Bootstrap is no longer a second door', async () => {
     health({ mode: 'Cloud', serverVersion: '4.11.0' });
     render(<AppShell><p>page</p></AppShell>);
 
-    expect(await screen.findByText('Bootstrap')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Projects')).toBeInTheDocument());
+    expect(screen.queryByText('Bootstrap')).toBeNull();
   });
 
   it('keeps AI under Settings rather than at the top level', async () => {

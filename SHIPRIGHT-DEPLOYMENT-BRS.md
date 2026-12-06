@@ -234,6 +234,11 @@ This table resolves every open question from the design discussion. If a future 
 | 68 | Deployment setup shape | A short wizard — **Source → Server → Review** — not one long form; related fields share a step | Lower cognitive load; each step has one job |
 | 69 | No product preset | The user-facing deployment wizard deploys the user's **own repository**; self-deployment stays an internal API capability, never a visible preset | Random users must not deploy this product without permission |
 | 70 | Notification transport | **`eleza`** (standalone library + CLI, `https://github.com/nyingimaina/eleza`); email notifications are out of scope | One channel, testable from any host, no SMTP dependency |
+| 71 | Deploy method name | **Direct Deploy** in the product; `jit` stays the internal id | One name for one thing; no collision with `AppMode.Cloud` |
+| 72 | Cloud project source | Repository only; a path on the ShipRight host is refused for new and moved projects | One machine, many companies |
+| 73 | Host-scoped routes | Not mounted in cloud at all (see §6.13) | No safe caller exists in a shared install |
+| 74 | New-project surface | One **full-page** Direct Deploy wizard; the side pane edits existing projects only; Bootstrap is no longer an entry point | One door, room for repository, server and review |
+| 75 | Cloud method gate | **Soft for one release**: cloud offers Direct Deploy only; the API still accepts the registry path | Grandfathering without a flag day |
 
 ---
 
@@ -447,6 +452,26 @@ Rules:
 - **Do not** silently fall back to a local folder when the repository is unreachable. Say “reconnect required”.
 - **Do not** treat a provider rename as a new repository; use the provider ID.
 - **Do not** let the AI choose a repository or branch without showing the evidence.
+
+### 6.13 The host boundary (cloud)
+
+The machine running ShipRight is one machine for every company. Routes that act on that machine therefore have no
+safe caller in cloud and **MUST NOT** be mounted there:
+
+- file-system browse, read, upload and remote-folder creation (`/api/fs/**`)
+- project-from-folder setup, adoption and path refresh (`/api/setup/**`, `/api/projects/{id}/refresh-paths`)
+- host maintenance: shutdown, system check and repair, Docker clean-up, disk jobs, WSL disk, host swap, elevation
+- reading or cleaning build images and copies on the host (`/api/projects/{id}/space/clean`, `local-cleanup*`)
+
+Rules:
+
+- A cloud project **MUST NOT** name a path on the ShipRight host: no checkout, no WSL folder. A project that already
+  had one keeps it unchanged (so it can still be renamed), but the path cannot be introduced or moved.
+- A server’s file browser **MUST** come from the stored server (id), never from host, user and key in the request,
+  and **MUST** need Operator, because a server’s `.env` and keys are secrets.
+- The route table **MUST** be provable: a test builds the cloud table from the same mapping function the server uses
+  and asserts every host-scoped route is absent.
+- Host-scoped calls **MUST** be audited once an audit trail exists; until then they stay desktop-only.
 
 ## 7. Deployment methods
 

@@ -11,7 +11,7 @@ import JitDeployCard from '@/modules/JitDeploy/JitDeployCard';
 import LocalCleanupCard from '@/modules/ProjectDetail/LocalCleanupCard';
 import ProjectSpaceCard from '@/modules/ProjectDetail/ProjectSpaceCard';
 import ProjectDeployTab from '@/modules/ProjectDetail/ProjectDeployTab';
-import { withDeployTab } from '@/modules/ProjectDetail/deployTab';
+import { withDeployTab, showsBuildMachineCards } from '@/modules/ProjectDetail/deployTab';
 import { projectTabs, type ProjectTab as Tab } from '@/modules/ProjectDetail/projectTabs';
 import { formatDateTime } from '@/shared/time';
 import { useAuthStore } from '@/shared/auth';
@@ -368,8 +368,10 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
 
         {activeTab === 'overview' && (
           <section className={styles.section}>
-            <h2 className={styles.sectionTitle}>Services</h2>
-            <div className={styles.serviceList}>
+            {project.services.length > 0 && (
+              <>
+                <h2 className={styles.sectionTitle}>Services</h2>
+                <div className={styles.serviceList}>
               {project.services.map(s => {
                 const v = versionMap[s.name];
                 const isError = !!v?.error && !v?.version;
@@ -399,11 +401,31 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
                   </div>
                 );
               })}
-            </div>
-            <ComposeRepoCard projectId={project.id} />
-            <BuildSourceCard projectId={project.id} buildSource={project.buildSource} />
-            <LocalCleanupCard projectId={project.id} services={project.services} />
-            <ProjectSpaceCard projectId={project.id} />
+                </div>
+              </>
+            )}
+            {showsBuildMachineCards(fastDeploy) ? (
+              <>
+                <ComposeRepoCard projectId={project.id} />
+                <BuildSourceCard projectId={project.id} buildSource={project.buildSource} />
+                <LocalCleanupCard projectId={project.id} services={project.services} />
+                <ProjectSpaceCard projectId={project.id} />
+              </>
+            ) : (
+              <div className={styles.directSummary}>
+                <h3 className={styles.sectionTitle}>Direct Deploy</h3>
+                <p className={styles.directSummaryText}>
+                  {project.source?.kind === 'GitRepository'
+                    ? <>Built on its server from <span className={styles.mono}>{project.source.location}</span>
+                        {project.source.branch ? <> on <span className={styles.mono}>{project.source.branch}</span></> : null}.</>
+                    : 'Built on its server from its repository.'}
+                  {' '}The previous version is kept there, so you can go back to it.
+                </p>
+                <p className={styles.directSummaryMuted}>
+                  There is no build folder, compose repo or image store on this machine for this project.
+                </p>
+              </div>
+            )}
           </section>
         )}
 

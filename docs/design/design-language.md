@@ -168,6 +168,12 @@ asset belongs inside the destination that owns it rather than beside it.
 - “Why this?” disclosure with evidence.
 - Never lose a draft.
 - Final review before save/apply.
+- **A project wizard is a full page, not a side pane.** It carries a repository, a server and a review; the narrow
+  pane is for editing one thing. A page also gives the back button, a deep link and room to breathe.
+- **Show evidence, not confidence.** Each detected fact names its source (“`docker-compose.yml` · 2 services ·
+  Next.js in `web/`”). A guess is labelled “likely” and can be corrected in place.
+- **Delight is legibility, not decoration.** Facts resolve as they are found, the review says what will happen in
+  plain words, and success names the outcome. No confetti, no mascots, no badge collecting.
 
 ### 5.2 Status / detail
 

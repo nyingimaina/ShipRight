@@ -1,5 +1,6 @@
 import {
-  DEFAULT_JIT_CONFIG, validateJitConfig, setDependentChoice, describeAge, shortSha, phaseSummary, JitConfig,
+  DEFAULT_JIT_CONFIG, validateJitConfig, setDependentChoice, describeAge, shortSha, phaseSummary,
+  repoLabel, JitConfig,
 } from '../jitDeploy';
 
 const valid = (over: Partial<JitConfig> = {}): JitConfig => ({
@@ -169,5 +170,15 @@ describe('phaseSummary', () => {
   });
   it('copes with a phase it has never heard of', () => {
     expect(phaseSummary('Whatever')).toEqual({ label: 'Unknown', tone: 'warn' });
+  });
+});
+
+describe('repoLabel', () => {
+  it('reads the owner and repository from the addresses people clone with', () => {
+    expect(repoLabel('git@github.com:acme/shop.git')).toBe('acme/shop');
+    expect(repoLabel('https://github.com/acme/shop.git')).toBe('acme/shop');
+    expect(repoLabel('https://github.com/acme/shop')).toBe('acme/shop');
+    expect(repoLabel('  ')).toBe('');
+    expect(repoLabel('not a url')).toBe('not a url');
   });
 });

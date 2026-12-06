@@ -1,11 +1,13 @@
 import Head from 'next/head';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/router';
 import toast from 'react-hot-toast';
 import { ZestResponsiveLayout } from 'jattac.libs.web.zest-responsive-layout';
 import ZestButton from 'jattac.libs.web.zest-button';
 import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import OverflowMenu from 'jattac.libs.web.overflow-menu';
 import AppShell from '@/modules/AppShell/AppShell';
+import AppTabs, { ZestTabItem } from '@/shared/components/AppTabs';
 import { api } from '@/shared/ApiService';
 import { IDockerRegistryResource, IScriptResource, ICredentialResource, IAwsProfileResource, IAwsProfileValidationResult, RegistryAuthType, ScriptPlatform, ExecutionTarget, PipelineScope } from '@/shared/types/IProject';
 import TagsInput from '@/shared/components/TagsInput';
@@ -18,6 +20,10 @@ import KeyFilesPanel from '@/modules/Resources/KeyFilesPanel';
 import styles from './Styles/Resources.module.css';
 
 type Tab = 'registries' | 'scripts' | 'credentials' | 'aws-profiles' | 'key-files' | 'wsl-disk';
+
+const TABS: Tab[] = ['registries', 'scripts', 'credentials', 'aws-profiles', 'key-files', 'wsl-disk'];
+
+const isTab = (value: unknown): value is Tab => typeof value === 'string' && (TABS as string[]).includes(value);
 
 type RegistryInput = {
   id?: string;
@@ -108,7 +114,9 @@ const commonAwsRegions = [
 ];
 
 export default function ResourcesPage() {
-  const [tab, setTab] = useState<Tab>('registries');
+  const router = useRouter();
+  // ?tab=credentials is how the rest of the app points at one part of this page.
+  const [tab, setTab] = useState<Tab>(() => (isTab(router.query.tab) ? router.query.tab : 'registries'));
   const [registries, setRegistries] = useState<IDockerRegistryResource[]>([]);
   const [scripts, setScripts] = useState<IScriptResource[]>([]);
   const [credentials, setCredentials] = useState<ICredentialResource[]>([]);
@@ -138,6 +146,16 @@ export default function ResourcesPage() {
   };
 
   useEffect(() => { load(); }, []);
+
+  // A link may arrive after the first render (a client-side push), so follow the query too.
+  useEffect(() => {
+    if (isTab(router.query.tab)) setTab(router.query.tab);
+  }, [router.query.tab]);
+
+  const changeTab = (next: Tab) => {
+    setTab(next);
+    void router.replace(`/resources/?tab=${next}`, undefined, { shallow: true });
+  };
 
   useEffect(() => {
     if (tab === 'wsl-disk') refreshWslReport();
@@ -399,44 +417,20 @@ export default function ResourcesPage() {
             </div>
           </header>
 
-          <div className={styles.tabs}>
-            <button
-              className={`${styles.tab} ${tab === 'registries' ? styles.tabActive : ''}`}
-              onClick={() => setTab('registries')}
-            >
-              Docker Registries ({registries.length})
-            </button>
-            <button
-              className={`${styles.tab} ${tab === 'scripts' ? styles.tabActive : ''}`}
-              onClick={() => setTab('scripts')}
-            >
-              Scripts ({scripts.length})
-            </button>
-            <button
-              className={`${styles.tab} ${tab === 'credentials' ? styles.tabActive : ''}`}
-              onClick={() => setTab('credentials')}
-            >
-              Credentials ({credentials.length})
-            </button>
-            <button
-              className={`${styles.tab} ${tab === 'aws-profiles' ? styles.tabActive : ''}`}
-              onClick={() => setTab('aws-profiles')}
-            >
-              AWS Profiles ({awsProfiles.length})
-            </button>
-            <button
-              className={`${styles.tab} ${tab === 'key-files' ? styles.tabActive : ''}`}
-              onClick={() => setTab('key-files')}
-            >
-              Key Files
-            </button>
-            <button
-              className={`${styles.tab} ${tab === 'wsl-disk' ? styles.tabActive : ''}`}
-              onClick={() => setTab('wsl-disk')}
-            >
-              WSL Disk
-            </button>
-          </div>
+          <AppTabs
+            id="resources"
+            className={styles.resourceTabs}
+            activeValue={tab}
+            onChange={changeTab}
+            items={[
+              { label: `Docker Registries (${registries.length})`, value: 'registries' },
+              { label: `Scripts (${scripts.length})`, value: 'scripts' },
+              { label: `Credentials (${credentials.length})`, value: 'credentials' },
+              { label: `AWS Profiles (${awsProfiles.length})`, value: 'aws-profiles' },
+              { label: 'Key Files', value: 'key-files' },
+              { label: 'WSL Disk', value: 'wsl-disk' },
+            ] as ZestTabItem<Tab>[]}
+          />
 
           {tab === 'registries' && (
             <div className={styles.grid}>

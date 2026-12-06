@@ -14,6 +14,10 @@ jest.mock('react-hot-toast', () => ({
 
 jest.mock('next/head', () => ({ __esModule: true, default: ({ children }: any) => <>{children}</> }));
 
+jest.mock('next/router', () => ({
+  useRouter: () => ({ query: {}, replace: jest.fn(), push: jest.fn() }),
+}));
+
 jest.mock('@/modules/AppShell/AppShell', () => ({ __esModule: true, default: ({ children }: any) => <div>{children}</div> }));
 
 jest.mock('jattac.libs.web.zest-responsive-layout', () => ({

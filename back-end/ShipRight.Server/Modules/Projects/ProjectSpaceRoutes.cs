@@ -7,10 +7,18 @@ public record PolicyRequest(bool? DeleteAfterPush);
 
 public static class ProjectSpaceRoutes
 {
-    public static void MapProjectSpaceRoutes(this WebApplication app)
+    public static void MapProjectSpaceRoutes(this WebApplication app, bool cloudMode = false)
     {
+        // Measuring is read-only and explains itself when Docker is not on this machine, so it is always mounted.
         app.MapGet("/api/projects/{id}/space", async (string id, ProjectSpaceService space, CancellationToken ct) =>
             await space.ReportOrExplainAsync(id, ct) is { } report ? Results.Ok(report) : Results.NotFound(ProjectRouter.Error($"Project '{id}' not found.")));
+
+        if (cloudMode)
+        {
+            // Cleaning deletes images and build copies on the machine running ShipRight, which in cloud belongs to
+            // every company. The image clean-up lives on the project's own server instead.
+            return;
+        }
 
         app.MapPost("/api/projects/{id}/space/clean", async (string id, ProjectSpaceService space, CancellationToken ct) =>
         {
