@@ -3,6 +3,30 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.17.0 — Azure DevOps repositories in Direct Deploy
+
+Result — deployed 2026-12-06 17:37 UTC as `r44-127eefc` (commit `127eefc`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.17.0` / `4.17.0`, `Cloud`, healthy (`startedAt` 17:37:29Z) |
+| Container | `shipright/app:r44-127eefc`; previous `r43-c626321` |
+| `/version.json`, `/sw.js` | `4.17.0`, `shipright-4.17.0` |
+| Migrations / data | unchanged |
+| Release state | current `r44-127eefc`, previous `r43-c626321`, no attention |
+| Smoke test | an Azure clone address now answers "Azure DevOps asked for sign-in" without a token, instead of "That does not look like a repository address" |
+
+What changed:
+
+- Azure DevOps is a repository provider beside GitHub: `dev.azure.com/{org}/{project}/_git/{repo}`,
+  `{org}.visualstudio.com/DefaultCollection/{project}/_git/{repo}` (collection optional) and
+  `git@ssh.dev.azure.com:v3/{org}/{project}/{repo}` are understood.
+- Repository, branches, tree and file are read through the Azure REST API; the PAT is sent as HTTP Basic with an
+  empty user. Azure's 203 sign-in page is reported as a token problem instead of being parsed as JSON.
+- Saved tokens are grouped by the address's own domain (`dev.azure.com` or `{org}.visualstudio.com`).
+
+Rollback: `r43-c626321`. No schema change.
+
 ## 4.16.0 — Direct Deploy, and a cloud host that keeps its own files
 
 Result — deployed 2026-12-06 11:25 UTC as `r43-c626321` (commit `c626321`):
