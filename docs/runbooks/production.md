@@ -3,6 +3,35 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.16.0 — Direct Deploy, and a cloud host that keeps its own files
+
+Result — deployed 2026-12-06 11:25 UTC as `r43-c626321` (commit `c626321`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.16.0` / `4.16.0`, `Cloud`, healthy (`startedAt` 11:25:17Z) |
+| Container | `shipright/app:r43-c626321`; previous `r42-2c75329` |
+| `/version.json`, `/sw.js` | `4.16.0`, `shipright-4.16.0` |
+| Migrations / data | unchanged (no schema change in this release) |
+| Release state | current `r43-c626321`, previous `r42-2c75329`, no attention |
+| Smoke test | `/` 200 · `/api/companies` 401 · bad login 401 · `/api/fs/list` answers the SPA, not JSON (route absent) |
+
+What changed:
+
+- **Host boundary.** `/api/fs/**`, `/api/setup/**`, adoption, path refresh, host maintenance, WSL disk, disk jobs,
+  host swap, elevation and `/api/system/shutdown` are not mounted in cloud at all. The table is built by
+  `ApplicationRoutes.Map` and pinned by `HostScopedRouteTests`, so the route the server serves and the route the test
+  checks cannot drift. A cloud project cannot name a folder on the ShipRight machine; a server's file browser needs
+  Operator.
+- **Direct Deploy.** One full-page wizard (`/projects/new`) creates a project from a repository: what we found, where
+  it runs (an existing server or a new one), review, create, then dry run and Deploy. Tokens can be saved to
+  Resources by domain and account; the token never leaves the server.
+- **Focus.** The Direct Deploy tab opens on the deploy action; settings fold into one line once the project is set up.
+  Resources uses the shared tab bar and honours `?tab=`.
+
+Rollback: `r42-2c75329` (image still on the server). Nothing in this release changes the database, so a rollback is
+image-only.
+
 ## 4.15.0 — one place for each job
 
 Result — deployed as `r40-afd78aa` (commit `afd78aa`):
