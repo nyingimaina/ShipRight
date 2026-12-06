@@ -164,7 +164,7 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers, IGitProbe 
             GitProbeOutcome.Reachable =>
                 "This is a git repository, but ShipRight can only read GitHub and Azure DevOps today. Use a GitHub or Azure DevOps repository, or import a project bundle.",
             GitProbeOutcome.NeedsAuth =>
-                "This is a private git repository, and ShipRight could not read it with the token given. Check the token, or use a GitHub or Azure DevOps repository.",
+                "That repository asked for a sign-in that the token did not satisfy. It may be private, or the address may be wrong. Check the token and the address, or use a GitHub or Azure DevOps repository.",
             GitProbeOutcome.NotFound =>
                 "That address answered, but no git repository was found there. Check the address you paste.",
             GitProbeOutcome.Unreachable =>

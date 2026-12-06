@@ -59,7 +59,8 @@ public sealed class GitProbe(HttpClient http) : IGitProbe
                 request.Headers.Authorization = new AuthenticationHeaderValue("Basic", basic);
             }
 
-            using var response = await http.SendAsync(request, ct);
+            using var response = await http.SendAsync(
+                request, HttpCompletionOption.ResponseHeadersRead, ct);
 
             return response.StatusCode switch
             {
@@ -90,6 +91,8 @@ public sealed class GitProbe(HttpClient http) : IGitProbe
         var type = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
         if (type.Contains("git-upload-pack", StringComparison.OrdinalIgnoreCase)) return true;
 
+        // Only the first line matters. A big repository's advertisement can be many megabytes, so the response is
+        // opened with ResponseHeadersRead and only this small prefix is read; the rest is never downloaded.
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         var buffer = new byte[64];
         var read = await stream.ReadAsync(buffer, ct);

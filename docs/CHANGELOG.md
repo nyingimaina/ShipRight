@@ -2,6 +2,13 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.18.1 — the probe reads one line, not the whole advertisement
+
+The probe from 4.18.0 buffered the entire ref advertisement before looking at it. A large repository
+(`gitlab-org/gitlab` has thousands of refs) took longer than the 8-second budget, so a perfectly reachable host was
+reported as "could not reach". It now opens the response with `ResponseHeadersRead` and reads only the first 64 bytes,
+which is all it needs. A regression test uses a stream that refuses to give a second byte.
+
 ## 4.18.0 — probe an unknown repository instead of guessing
 
 A GitLab, Bitbucket or self-hosted address got "That does not look like a repository address", which was both wrong

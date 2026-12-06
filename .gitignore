@@ -60,3 +60,7 @@ TestResults/
 
 # Staging scratch folder (never commit)
 .scratch/
+
+# Local test output, never source
+/front-end/jest-full.out
+/back-end-test.out

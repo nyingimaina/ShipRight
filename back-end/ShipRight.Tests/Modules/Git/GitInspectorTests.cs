@@ -160,7 +160,7 @@ public class GitInspectorTests
         var error = await Assert.ThrowsExceptionAsync<ArgumentException>(
             () => inspector.InspectAsync("https://gitlab.com/group/sub/shop", null));
 
-        StringAssert.Contains(error.Message, "private git repository");
+        StringAssert.Contains(error.Message, "asked for a sign-in");
     }
 
     [TestMethod]
