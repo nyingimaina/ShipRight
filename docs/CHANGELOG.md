@@ -2,6 +2,20 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.18.0 — probe an unknown repository instead of guessing
+
+A GitLab, Bitbucket or self-hosted address got "That does not look like a repository address", which was both wrong
+and a dead end. ShipRight now asks the address itself before saying anything.
+
+- when ShipRight has no provider for an address, it makes **one read-only request** to git's smart-HTTP discovery
+  endpoint (`/info/refs?service=git-upload-pack`), with the token if one was given. No clone, no `git` binary.
+- the message now names what is actually true: *this is a git repository, but only GitHub and Azure DevOps can be
+  read today* / *this is a private repository and the token could not read it* / *no git repository was found there* /
+  *ShipRight could not reach `<host>`*.
+- a string that is not an address at all still gets the plain "paste the address you use with git clone".
+- an SSH address is never probed (there is nothing to ask over HTTP); the message says to use the https address.
+- GitHub and Azure DevOps never probe: their provider call already answers, so a supported repository pays nothing.
+
 ## 4.17.0 — Azure DevOps repositories in Direct Deploy
 
 The wizard refused a Visual Studio / Azure DevOps clone address with "That does not look like a repository address".

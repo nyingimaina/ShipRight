@@ -47,7 +47,7 @@ public class GitInspectorTests
             ],
         };
 
-        var result = await new GitInspector([provider]).InspectAsync("https://github.com/acme/shop", null);
+        var result = await new GitInspector([provider], new NoGitProbe()).InspectAsync("https://github.com/acme/shop", null);
 
         Assert.AreEqual("main", result.DefaultBranch);
         Assert.AreEqual("docker-compose.yml", result.SuggestedComposeFile);
@@ -71,7 +71,7 @@ public class GitInspectorTests
             ],
         };
 
-        var result = await new GitInspector([provider]).InspectAsync("https://github.com/acme/shop", null);
+        var result = await new GitInspector([provider], new NoGitProbe()).InspectAsync("https://github.com/acme/shop", null);
 
         var notes = string.Join(" ", result.Notes).ToLowerInvariant();
         StringAssert.Contains(notes, "more than one compose");
@@ -83,7 +83,7 @@ public class GitInspectorTests
     {
         var provider = new FakeProvider { Tree = [Blob("README.md")] };
 
-        var result = await new GitInspector([provider]).InspectAsync("https://github.com/acme/shop", null);
+        var result = await new GitInspector([provider], new NoGitProbe()).InspectAsync("https://github.com/acme/shop", null);
 
         Assert.IsNull(result.SuggestedComposeFile);
         StringAssert.Contains(string.Join(" ", result.Notes).ToLowerInvariant(), "no compose file");
@@ -105,7 +105,7 @@ public class GitInspectorTests
                 """,
         };
 
-        var result = await new GitInspector([provider]).InspectAsync("https://github.com/nyingi/shop", null);
+        var result = await new GitInspector([provider], new NoGitProbe()).InspectAsync("https://github.com/nyingi/shop", null);
 
         var app = result.Services.Single();
         Assert.AreEqual("app", app.Name);
@@ -131,7 +131,7 @@ public class GitInspectorTests
                 """,
         };
 
-        var result = await new GitInspector([provider]).InspectAsync("https://github.com/acme/shop", null);
+        var result = await new GitInspector([provider], new NoGitProbe()).InspectAsync("https://github.com/acme/shop", null);
 
         var api = result.Services.Single();
         Assert.AreEqual("api", api.Name);
@@ -141,20 +141,53 @@ public class GitInspectorTests
     }
 
     [TestMethod]
-    public async Task RefusesAnotherHost()
+    public async Task RefusesAnotherHost_ButSaysItIsARealRepository()
     {
-        var inspector = new GitInspector([new FakeProvider()]);
+        var inspector = new GitInspector([new FakeProvider()], new FakeProbe(GitProbeOutcome.Reachable));
 
-        await Assert.ThrowsExceptionAsync<NotSupportedException>(
+        var error = await Assert.ThrowsExceptionAsync<NotSupportedException>(
             () => inspector.InspectAsync("https://gitlab.com/acme/shop", null));
+
+        StringAssert.Contains(error.Message, "This is a git repository");
+        StringAssert.Contains(error.Message, "GitHub and Azure DevOps");
+    }
+
+    [TestMethod]
+    public async Task RefusesAnUnreadableAddressWithTheRealReason()
+    {
+        var inspector = new GitInspector([new FakeProvider()], new FakeProbe(GitProbeOutcome.NeedsAuth));
+
+        var error = await Assert.ThrowsExceptionAsync<ArgumentException>(
+            () => inspector.InspectAsync("https://gitlab.com/group/sub/shop", null));
+
+        StringAssert.Contains(error.Message, "private git repository");
+    }
+
+    [TestMethod]
+    public async Task RefusesAnUnreachableHostByName()
+    {
+        var inspector = new GitInspector([new FakeProvider()], new FakeProbe(GitProbeOutcome.Unreachable, "git.example.test"));
+
+        var error = await Assert.ThrowsExceptionAsync<ArgumentException>(
+            () => inspector.InspectAsync("https://git.example.test/group/sub/shop", null));
+
+        StringAssert.Contains(error.Message, "could not reach git.example.test");
     }
 
     [TestMethod]
     public async Task RefusesGarbage()
     {
-        var inspector = new GitInspector([new FakeProvider()]);
+        var inspector = new GitInspector([new FakeProvider()], new FakeProbe(GitProbeOutcome.Reachable));
 
-        await Assert.ThrowsExceptionAsync<ArgumentException>(
+        var error = await Assert.ThrowsExceptionAsync<ArgumentException>(
             () => inspector.InspectAsync("not a repository", null));
+
+        StringAssert.Contains(error.Message, "does not look like an address");
+    }
+
+    private sealed class FakeProbe(GitProbeOutcome outcome, string host = "gitlab.com") : IGitProbe
+    {
+        public Task<GitProbeResult> ProbeAsync(string url, string? token, CancellationToken ct = default) =>
+            Task.FromResult(new GitProbeResult(outcome, host));
     }
 }

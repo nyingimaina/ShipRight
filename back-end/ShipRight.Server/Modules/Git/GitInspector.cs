@@ -38,19 +38,24 @@ public interface IGitInspector
 
 /// <summary>
 /// Reads a repository's shape without cloning it: the default branch, branches, compose files and Dockerfiles. It
-/// never writes and never returns the token it was given.
+/// never writes and never returns the token it was given. When the address is not one of the supported providers it
+/// probes it first, so the person is told what is actually wrong (unreachable, private, or a provider ShipRight
+/// cannot read yet) instead of "that does not look like an address".
 /// </summary>
-public sealed class GitInspector(IEnumerable<IGitProvider> providers) : IGitInspector
+public sealed class GitInspector(IEnumerable<IGitProvider> providers, IGitProbe probe) : IGitInspector
 {
+    private static readonly Regex LooksLikeAddress = new(
+        @"^(https?://|ssh://|[\w.-]+@[\w.-]+:)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     public async Task<GitInspection> InspectAsync(string url, string? token, CancellationToken ct = default)
     {
-        var parsed = GitUrl.Parse(url)
-            ?? throw new ArgumentException(
-                "That does not look like a repository address. Paste the address you clone, for example https://github.com/owner/repo.");
+        var parsed = GitUrl.Parse(url);
+        if (parsed is null)
+            throw new ArgumentException(await ExplainAsync(url, token, ct));
 
-        var provider = providers.FirstOrDefault(candidate => candidate.CanHandle(parsed))
-            ?? throw new NotSupportedException(
-                "Only GitHub and Azure DevOps repositories are supported in this step. Paste the address you clone.");
+        var provider = providers.FirstOrDefault(candidate => candidate.CanHandle(parsed));
+        if (provider is null)
+            throw new NotSupportedException(await ExplainAsync(url, token, ct));
 
         var repo = await provider.GetRepoAsync(parsed, token, ct);
         var branches = await provider.GetBranchesAsync(parsed, token, ct);
@@ -126,12 +131,13 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers) : IGitInsp
     public async Task<ComposeAnalysis> AnalyseComposeAsync(
         string url, string path, string? branch, string? token, CancellationToken ct = default)
     {
-        var parsed = GitUrl.Parse(url)
-            ?? throw new ArgumentException("That does not look like a repository address.");
+        var parsed = GitUrl.Parse(url);
+        if (parsed is null)
+            throw new ArgumentException(await ExplainAsync(url, token, ct));
 
-        var provider = providers.FirstOrDefault(candidate => candidate.CanHandle(parsed))
-            ?? throw new NotSupportedException(
-                "Only GitHub and Azure DevOps repositories are supported in this step. Paste the address you clone.");
+        var provider = providers.FirstOrDefault(candidate => candidate.CanHandle(parsed));
+        if (provider is null)
+            throw new NotSupportedException(await ExplainAsync(url, token, ct));
 
         var clean = (path ?? string.Empty).Trim().TrimStart('/');
         if (clean.Length == 0 || clean.Contains("..", StringComparison.Ordinal))
@@ -143,6 +149,29 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers) : IGitInsp
             ?? throw new FileNotFoundException($"'{clean}' was not found in {repo.Owner}/{repo.Name}.");
 
         return ComposeAudit.Analyse(clean, text, repo.Name);
+    }
+
+    /// <summary>Why an address could not be read, in words that say what the person can do next.</summary>
+    internal async Task<string> ExplainAsync(string url, string? token, CancellationToken ct)
+    {
+        var value = (url ?? string.Empty).Trim();
+        if (!LooksLikeAddress.IsMatch(value))
+            return "That does not look like an address you clone. Paste the address you use with git clone, for example https://github.com/owner/repo.";
+
+        var result = await probe.ProbeAsync(value, token, ct);
+        return result.Outcome switch
+        {
+            GitProbeOutcome.Reachable =>
+                "This is a git repository, but ShipRight can only read GitHub and Azure DevOps today. Use a GitHub or Azure DevOps repository, or import a project bundle.",
+            GitProbeOutcome.NeedsAuth =>
+                "This is a private git repository, and ShipRight could not read it with the token given. Check the token, or use a GitHub or Azure DevOps repository.",
+            GitProbeOutcome.NotFound =>
+                "That address answered, but no git repository was found there. Check the address you paste.",
+            GitProbeOutcome.Unreachable =>
+                $"ShipRight could not reach {(string.IsNullOrEmpty(result.Host) ? "that address" : result.Host)}. Check the address and the network, then try again.",
+            _ =>
+                "ShipRight can only read GitHub and Azure DevOps repositories. For an SSH address, use the https address instead.",
+        };
     }
 
     private static string ImageFor(ComposeServiceInfo service, string repoName)

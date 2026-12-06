@@ -130,6 +130,13 @@ public static class GitRegistration
         });
         services.AddSingleton<IGitProvider>(sp => sp.GetRequiredService<AzureDevOpsProvider>());
 
+        services.AddHttpClient<IGitProbe, GitProbe>(client =>
+        {
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("ShipRight");
+            // A probe answers a person standing in front of a screen; it must not hang the wizard.
+            client.Timeout = TimeSpan.FromSeconds(8);
+        });
+
         services.AddSingleton<IGitInspector, GitInspector>();
         return services;
     }
