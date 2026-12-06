@@ -3,6 +3,27 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.18.1 — the probe reads one line, not the whole advertisement
+
+Result — deployed 2026-12-06 18:37 UTC as `r46-97f7cfd` (commit `97f7cfd`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.18.1` / `4.18.1`, `Cloud`, healthy (`startedAt` 18:37:05Z) |
+| Container | `shipright/app:r46-97f7cfd`; previous `r45-f6ebf2c` |
+| `/version.json`, `/sw.js` | `4.18.1`, `shipright-4.18.1` |
+| Release state | current `r46-97f7cfd`, previous `r45-f6ebf2c`, no attention |
+| Smoke test | a large public GitLab repository answers "This is a git repository, but ShipRight can only read GitHub and Azure DevOps today"; an unreachable host is named |
+
+The probe from 4.18.0 buffered the whole ref advertisement, so `gitlab-org/gitlab` exceeded the 8s budget and a
+reachable host was reported unreachable. It now reads only the first 64 bytes. A regression test uses a stream that
+refuses a second read.
+
+`4.18.0` (the probe and the honest messages) was deployed earlier the same evening as `r45-f6ebf2c` (health
+`4.18.0`, `startedAt` 18:11:33Z) and is replaced by 4.18.1.
+
+Rollback: `r45-f6ebf2c`. No schema change.
+
 ## 4.17.0 — Azure DevOps repositories in Direct Deploy
 
 Result — deployed 2026-12-06 17:37 UTC as `r44-127eefc` (commit `127eefc`):
