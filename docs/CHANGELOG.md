@@ -2,6 +2,23 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.17.0 — Azure DevOps repositories in Direct Deploy
+
+The wizard refused a Visual Studio / Azure DevOps clone address with "That does not look like a repository address".
+Azure is now a first-class repository provider beside GitHub, so an organisation's Azure repository can be set up the
+same way as a GitHub one.
+
+- understood addresses: `https://dev.azure.com/{org}/{project}/_git/{repo}`,
+  `https://{org}.visualstudio.com/DefaultCollection/{project}/_git/{repo}` (the `DefaultCollection` part is optional)
+  and `git@ssh.dev.azure.com:v3/{org}/{project}/{repo}`
+- the repository, its branches, its file tree and a single file are read through the Azure DevOps REST API; the
+  token is sent as HTTP Basic with an empty user, which is what Azure expects, and is never stored or returned
+- Azure answers a missing or expired token with a sign-in page and **203**, which is a 2xx: that is now reported as
+  "Azure DevOps asked for sign-in" instead of crashing while parsing HTML as JSON
+- the saved-token domain is the address's own host (`dev.azure.com` or `{org}.visualstudio.com`), so an Azure PAT is
+  offered only for Azure repositories
+- the inspector's unsupported-address message now names both providers
+
 ## 4.16.0 — Direct Deploy, and a cloud host that keeps its own files to itself
 
 **Security.** A signed-in workspace Admin could reach the machine running a hosted ShipRight and read any file it can

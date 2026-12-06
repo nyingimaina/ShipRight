@@ -122,6 +122,14 @@ public static class GitRegistration
         });
 
         services.AddSingleton<IGitProvider>(sp => sp.GetRequiredService<GitHubProvider>());
+
+        services.AddHttpClient<AzureDevOpsProvider>(client =>
+        {
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("ShipRight");
+            client.Timeout = TimeSpan.FromSeconds(20);
+        });
+        services.AddSingleton<IGitProvider>(sp => sp.GetRequiredService<AzureDevOpsProvider>());
+
         services.AddSingleton<IGitInspector, GitInspector>();
         return services;
     }

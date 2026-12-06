@@ -3,7 +3,7 @@ import { useRouter } from 'next/router';
 import toast from 'react-hot-toast';
 import ZestButton from 'jattac.libs.web.zest-button';
 import { ZestResponsiveLayout } from 'jattac.libs.web.zest-responsive-layout';
-import { RiArrowLeftLine, RiCheckLine, RiExternalLinkLine, RiGithubFill } from 'react-icons/ri';
+import { RiArrowLeftLine, RiCheckLine, RiExternalLinkLine, RiGithubFill, RiGitRepositoryLine } from 'react-icons/ri';
 import { api } from '@/shared/ApiService';
 import { ICredentialResource, IServerConfig } from '@/shared/types/IProject';
 import {
@@ -447,7 +447,9 @@ export default function DirectDeployWizard() {
                 patchRepo({ url, ...(keep ? {} : { credentialResourceId: '' }) });
               }}
               onKeyDown={e => { if (e.key === 'Enter') void inspect(); }} />
-            <p className={styles.hint}>This is the address you would clone. It is read, never changed.</p>
+            <p className={styles.hint}>
+              This is the address you would clone. GitHub and Azure DevOps are read directly; it is never changed.
+            </p>
 
             <div className={styles.row}>
               <div className={styles.grow}>
@@ -520,7 +522,9 @@ export default function DirectDeployWizard() {
         {phase === 'found' && state.inspection && (
           <>
             <div className={styles.repoLine}>
-              <RiGithubFill aria-hidden="true" />
+              {state.inspection.provider === 'github'
+                ? <RiGithubFill aria-hidden="true" />
+                : <RiGitRepositoryLine aria-hidden="true" />}
               <span className={styles.repoName}>{state.inspection.owner}/{state.inspection.name}</span>
               <span className={styles.badge}>{state.inspection.private ? 'Private' : 'Public'}</span>
               <span className={styles.meta}>{state.repo.branch}</span>

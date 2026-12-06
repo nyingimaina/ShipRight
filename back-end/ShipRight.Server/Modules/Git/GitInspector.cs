@@ -49,7 +49,8 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers) : IGitInsp
                 "That does not look like a repository address. Paste the address you clone, for example https://github.com/owner/repo.");
 
         var provider = providers.FirstOrDefault(candidate => candidate.CanHandle(parsed))
-            ?? throw new NotSupportedException("Only GitHub repositories are supported in this step.");
+            ?? throw new NotSupportedException(
+                "Only GitHub and Azure DevOps repositories are supported in this step. Paste the address you clone.");
 
         var repo = await provider.GetRepoAsync(parsed, token, ct);
         var branches = await provider.GetBranchesAsync(parsed, token, ct);
@@ -129,7 +130,8 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers) : IGitInsp
             ?? throw new ArgumentException("That does not look like a repository address.");
 
         var provider = providers.FirstOrDefault(candidate => candidate.CanHandle(parsed))
-            ?? throw new NotSupportedException("Only GitHub repositories are supported in this step.");
+            ?? throw new NotSupportedException(
+                "Only GitHub and Azure DevOps repositories are supported in this step. Paste the address you clone.");
 
         var clean = (path ?? string.Empty).Trim().TrimStart('/');
         if (clean.Length == 0 || clean.Contains("..", StringComparison.Ordinal))
