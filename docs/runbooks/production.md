@@ -3,6 +3,28 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.20.0 — add a server while setting up a database, and reuse it
+
+Result — deployed 2026-12-07 14:58 UTC as `r48-621e606` (commit `621e606`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.20.0` / `4.20.0`, `Cloud`, healthy (`startedAt` 14:58:56Z) |
+| Container | `shipright/app:r48-621e606`; previous `r47-79222f1` |
+| Migrations / data | unchanged (no schema change in this release) |
+| Release state | current `r48-621e606`, previous `r47-79222f1`, no attention |
+| Rollback | `r47-79222f1` |
+
+What changed:
+
+- The Database flow can record a **new server in a side pane**: name, address, user and folder. It saves the server and
+  makes ShipRight's own key — nothing is connected, installed or deployed — shows the public key to add later, then
+  uses the server. No server has to exist first.
+- The same pane is wired into the Direct Deploy target step ("Set up a new server"), so one server record serves both
+  apps and databases.
+- Setting up a second project against a server whose managed key is already authorized no longer clears that flag when
+  the same key path is sent.
+
 ## 4.19.0 — project groups, and a home for a database
 
 Result — deployed 2026-12-07 14:27 UTC as `r47-79222f1` (commit `79222f1`):
