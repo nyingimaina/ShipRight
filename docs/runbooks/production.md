@@ -3,6 +3,40 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.21.0 — a real terminal, and Direct Deploy first
+
+Result — deployed 2026-12-07 16:48 UTC as `r50-8d557ed` (commit `8d557ed`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.21.0` / `4.21.0`, `Cloud`, healthy (`startedAt` 16:48:41Z) |
+| Container | `shipright/app:r50-8d557ed`; previous `r49-2e21130` |
+| Migrations / data | unchanged; 4 existing projects loaded at startup |
+| Release state | current `r50-8d557ed`, previous `r49-2e21130`, no attention |
+| Rollback | `r49-2e21130` |
+
+What changed:
+
+- **A real terminal.** Servers and projects now open an xterm.js screen over one SSH pseudo-terminal (WebSocket:
+  binary frames for terminal bytes, a small text frame for resize). Prompts, colours, curses, Tab completion, Ctrl-C
+  and resizing are the server's own; quick commands run in that same shell. Reconnect keeps the scrollback; Copy,
+  Download and Clear work on the screen.
+- **Direct Deploy first, nothing removed.** Server settings fold Tailscale until it is used and put Remote deploy
+  (EC2) under an “Optional” disclosure. Project settings fold services/git/watch/timeouts under “Build settings”; a
+  Direct Deploy project hides the legacy Build & Deploy tab behind one “Advanced” link. The legacy Deploy tab was
+  already hidden in that case.
+- **Fixes carried in this release:** group styles now live in the CSS module the page imports (with a guard test);
+  group collapse is a drawn chevron on a full-row target; cloud project creation uses a GUID id (the "Unrecognized
+  Guid format" 500); saving a project whose embedded server has no key fills it from the server record instead of
+  refusing with "SSH key path is required".
+
+Smoke before promotion, on a local 4.21.0 build against the real data: `/projects`, `/projects/new`,
+`/servers/{id}` and `/terminal` rendered `200`; the shell route answered `400` without an upgrade; a WebSocket shell
+to the production server ran `echo SHIPRIGHT_SHELL_$((1+1))` and returned `SHIPRIGHT_SHELL_2`.
+
+Remaining check: open a Terminal tab while signed in (the harness cannot sign in), and retry saving the affected
+database project.
+
 ## 4.20.1 — the key comes as a command you can paste, and cloud projects save
 
 Result — deployed 2026-12-07 15:51 UTC as `r49-2e21130` (commit `2e21130`):
