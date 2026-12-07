@@ -3,6 +3,32 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.19.0 — project groups, and a home for a database
+
+Result — deployed 2026-12-07 14:27 UTC as `r47-79222f1` (commit `79222f1`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.19.0` / `4.19.0`, `Cloud`, healthy (`startedAt` 14:27:11Z) |
+| Container | `shipright/app:r47-79222f1`; previous `r46-97f7cfd` |
+| Migrations | `0009_project_groups` applied at startup; additive only (one new table) |
+| Data | unchanged; no project moved and no group created in production |
+| Release state | current `r47-79222f1`, previous `r46-97f7cfd`, no attention |
+| Smoke test | `/api/project-groups` answers 401 (route exists, sign-in required); an unknown `/api` route serves the SPA; create/list/delete of a group exercised on a local 4.19.0 build against the real data before promotion |
+| Rollback | `r46-97f7cfd` |
+
+The first attempt was interrupted when the local app was shut down mid-build. Production stayed on `r46-97f7cfd`
+(healthy); `recover` cleaned the interrupted state and the retry deployed cleanly.
+
+What changed:
+
+- **Project groups**: one optional group per project, one level of nesting, collapsible sections with a count and a
+  stable colour. Groups are navigation only. Deleting needs a destination; a dangling group id shows under Ungrouped;
+  a save that omits the group keeps the one the project had.
+- **New Project starts with the outcome**: deploy an app, or adopt a database already running on a server. The database
+  flow records the container, provider and backup retention and creates a code-free project (no Direct Deploy tab).
+- **Direct Deploy review** lists what the project gets, including a Database tab when the compose file has a database.
+
 ## 4.18.1 — the probe reads one line, not the whole advertisement
 
 Result — deployed 2026-12-06 18:37 UTC as `r46-97f7cfd` (commit `97f7cfd`):
