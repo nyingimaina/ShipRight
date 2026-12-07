@@ -35,5 +35,14 @@
   word-break: break-all;
   white-space: pre-wrap;
 }
+.details { margin-top: 8px; }
+.details summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 4px 0;
+}
+.details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.details .key { margin-top: 6px; }
 .error { font-size: 12.5px; color: var(--error); white-space: pre-line; margin: 0; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }

@@ -53,8 +53,27 @@ public class ProjectRouterTests : IDisposable
         return (T)prop.GetValue(error)!;
     }
 
-    // ── Happy path ──────────────────────────────────────────────────────────
+    // ── Ids ─────────────────────────────────────────────────────────────────
 
+    [TestMethod]
+    public async Task NewProjectId_InCloud_IsAGuid()
+    {
+        // The cloud stores key on a CHAR(36) Project.Id and parse it (CompanyScopedProjectStore.SaveAsync). A
+        // readable slug there throws "Unrecognized Guid format" and turns project creation into a 500.
+        var id = await ProjectRouter.NewProjectIdAsync(cloudMode: true, "Lucent Ledger Database", _store);
+
+        Assert.IsTrue(Guid.TryParse(id, out _), $"a cloud project id must be a GUID, got '{id}'");
+    }
+
+    [TestMethod]
+    public async Task NewProjectId_OnADesktop_StaysAReadableSlug()
+    {
+        var id = await ProjectRouter.NewProjectIdAsync(cloudMode: false, "Lucent Ledger Database", _store);
+
+        Assert.AreEqual("lucent-ledger-database", id);
+    }
+
+    // ── Happy path ──────────────────────────────────────────────────────────
     /// <summary>A project deployed from the server has no workstation checkout and no WSL: both were left empty by import.</summary>
     private static ProjectConfig ServerSideProject() => new()
     {

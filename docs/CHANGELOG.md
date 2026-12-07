@@ -2,6 +2,17 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.20.1 — the key comes as a command you can paste, and cloud projects save
+
+The New server pane used to show the public key and tell you to add it on the server. That assumes you know where
+`authorized_keys` lives. It now shows the whole one-line command — makes `~/.ssh`, adds the key once, fixes permissions
+— with a **Copy the command** button, so the next step is paste-into-a-terminal and Enter. The bare key is still there
+under "Just the key".
+
+Creating the first project in a cloud install failed with a server error. Project ids were readable slugs there, but
+the company-scoped store keys on a GUID and threw "Unrecognized Guid format" while saving. Cloud projects now get a
+GUID id; desktop keeps its readable slug.
+
 ## 4.20.0 — add a server while setting up a database, and reuse it
 
 The Database flow no longer needs a server to exist first. A **New server** side pane records the server (name,

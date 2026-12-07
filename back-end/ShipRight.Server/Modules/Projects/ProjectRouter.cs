@@ -59,7 +59,7 @@ public static class ProjectRouter
                 return Results.BadRequest(errors);
             }
 
-            var id = await GenerateUniqueIdAsync(input.Name, store);
+            var id = await NewProjectIdAsync(cloudMode, input.Name, store);
             var project = input with { Id = id, CreatedAt = DateTime.UtcNow, ModifiedAt = DateTime.UtcNow };
             await store.SaveAsync(project);
             Log.Information("Project created: {ProjectId} ({ProjectName})", project.Id, project.Name);
@@ -205,6 +205,14 @@ public static class ProjectRouter
             ? "That group no longer exists. Pick another one, or leave this project ungrouped."
             : null;
     }
+
+    /// <summary>
+    /// A new project's id. Cloud projects are keyed by GUID because the company-scoped store writes Project.Id as a
+    /// CHAR(36) and parses it; a readable slug there fails project creation with "Unrecognized Guid format". Desktop
+    /// keeps the readable slug, which is friendlier in folders and links.
+    /// </summary>
+    internal static async Task<string> NewProjectIdAsync(bool cloudMode, string name, IProjectStore store) =>
+        cloudMode ? Guid.NewGuid().ToString("N") : await GenerateUniqueIdAsync(name, store);
 
     internal static async Task<string> GenerateUniqueIdAsync(string name, IProjectStore store)
     {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import ZestButton from 'jattac.libs.web.zest-button';
 import { api } from '@/shared/ApiService';
 import { IServerConfig } from '@/shared/types/IProject';
+import { authorizedKeysCommand } from './wizardLogic';
 import styles from './NewServerPane.module.css';
 
 interface Props {
@@ -84,6 +85,10 @@ export default function NewServerPane({ onCreated, onCancel }: Props) {
   };
 
   if (created && publicKey) {
+    // The whole line, not just the key: a novice has a terminal (or a provider console) and nothing else to do.
+    let command = publicKey;
+    try { command = authorizedKeysCommand(publicKey); } catch { /* keep the key if the line cannot be built */ }
+
     return (
       <div className={styles.body}>
         <p className={styles.lead}>
@@ -92,18 +97,26 @@ export default function NewServerPane({ onCreated, onCancel }: Props) {
         </p>
 
         <div>
-          <span className={styles.label}>Add this key on the server when you are ready</span>
-          <pre className={styles.key}>{publicKey}</pre>
+          <span className={styles.label}>Give ShipRight access</span>
+          <p className={styles.hint}>
+            Copy this line, paste it into a terminal on the server (or your provider's web console), and press Enter.
+            It adds ShipRight's key once; running it twice is safe.
+          </p>
+          <pre className={styles.key}>{command}</pre>
           <div className={styles.actions}>
             <ZestButton
               zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' }, semanticType: 'copy' }}
-              onClick={() => { navigator.clipboard?.writeText(publicKey); }}>
-              Copy the key
+              onClick={() => { navigator.clipboard?.writeText(command); }}>
+              Copy the command
             </ZestButton>
           </div>
+          <details className={styles.details}>
+            <summary>Just the key</summary>
+            <pre className={styles.key}>{publicKey}</pre>
+          </details>
           <p className={styles.hint}>
-            Until it is added, checks and deploys will say the server is not reachable. You can add it from the
-            server's page, which also tests the connection.
+            Until you run it, checks and deploys will say the server is not reachable. The server's own page can test
+            the connection afterwards.
           </p>
         </div>
 
