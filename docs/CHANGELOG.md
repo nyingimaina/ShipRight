@@ -2,6 +2,19 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.20.0 — add a server while setting up a database, and reuse it
+
+The Database flow no longer needs a server to exist first. A **New server** side pane records the server (name,
+address, user, folder) and makes ShipRight's own key for it — nothing is connected, installed or deployed. It then
+shows the public key to add to the server when the person is next on it, and uses the server.
+
+- The same pane is available from the Direct Deploy target step ("Set up a new server"), so one server record serves
+  both apps and databases instead of the app flow quietly creating its own.
+- The pane is honest about the missing step: until the key is authorized, checks and deploys say the server is not
+  reachable, and the server's own page offers the connection test.
+- Setting up a second project against a server whose managed key is already authorized no longer clears that flag when
+  the same key path is sent.
+
 ## 4.19.0 — project groups, and a home for a database
 
 Projects can now be listed in **groups**: one optional group per project, one level of nesting in the model, shown as

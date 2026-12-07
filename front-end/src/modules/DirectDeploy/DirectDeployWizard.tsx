@@ -10,6 +10,7 @@ import {
   BootstrapApplyResponse, BootstrapPlan, ComposeAnalysis, GitInspection,
 } from '@/shared/types/IBootstrap';
 import type { JitDryRun } from '@/modules/JitDeploy/jitDeploy';
+import NewServerPane from '@/modules/ServerWizard/NewServerPane';
 import {
   branchAfterInspection, branchProblem, buildRequest, buildableServices, consequenceSummary,
   credentialNameProblem, detectsDatabase, emptyState, hostOf, hostProblem, missingDeployFiles, normaliseHost,
@@ -40,6 +41,7 @@ export default function DirectDeployWizard() {
   const [servers, setServers] = useState<IServerConfig[]>([]);
   const [credentials, setCredentials] = useState<ICredentialResource[]>([]);
   const [saveOpen, setSaveOpen] = useState(false);
+  const [serverPaneOpen, setServerPaneOpen] = useState(false);
   const [saveName, setSaveName] = useState('');
   const [saveHost, setSaveHost] = useState('');
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -403,10 +405,25 @@ export default function DirectDeployWizard() {
       enableBounceAnimation
       closeOnDesktopOverlayClick
       sidePane={{
-        visible: saveOpen,
-        title: 'Save this token',
-        onClose: () => setSaveOpen(false),
-        content: saveOpen ? savePane : undefined,
+        visible: saveOpen || serverPaneOpen,
+        title: serverPaneOpen ? 'New server' : 'Save this token',
+        onClose: () => { setSaveOpen(false); setServerPaneOpen(false); },
+        content: serverPaneOpen ? (
+          <NewServerPane
+            onCancel={() => setServerPaneOpen(false)}
+            onCreated={server => {
+              patchTarget({
+                serverId: server.id ?? '',
+                serverName: server.name ?? '',
+                host: server.host,
+                username: server.username,
+                sshKeyPath: server.sshKeyPath,
+                remoteWorkingDir: server.remoteWorkingDir,
+              });
+              setServerPaneOpen(false);
+            }}
+          />
+        ) : saveOpen ? savePane : undefined,
       }}
     >
       <main className={styles.page}>
@@ -664,6 +681,17 @@ export default function DirectDeployWizard() {
                 </button>
               </div>
             </div>
+
+            {!state.target.serverId && (
+              <div className={styles.serverSetup}>
+                <p className={styles.muted}>
+                  Set the server up now and the same one can run apps and databases, with ShipRight's own key.
+                </p>
+                <ZestButton onClick={() => setServerPaneOpen(true)} zest={{ buttonStyle: 'outline', semanticType: 'add' }}>
+                  Set up a new server
+                </ZestButton>
+              </div>
+            )}
 
             {!state.target.serverId && (
               <div className={styles.grid2}>

@@ -348,3 +348,16 @@
   border-right: 1px solid var(--border-subtle);
 }
 .chipOn .chipHost { color: var(--accent); border-color: var(--accent); }
+
+/* a reusable server can be recorded before either an app or a database points at it */
+.serverSetup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--bg-elevated);
+}
+.serverSetup p { margin: 0; flex: 1 1 220px; }

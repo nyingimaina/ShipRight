@@ -87,13 +87,17 @@ public sealed class BootstrapApplier(
         }
 
         // Keep what the existing record already learned (an authorized managed key, a manually chosen path) unless
-        // this plan explicitly points somewhere else.
+        // this plan explicitly points somewhere else. Sending the same key path is not a new key, so authorization
+        // survives a second project being set up against the same server.
+        var sameKey = string.IsNullOrWhiteSpace(planned.SshKeyPath)
+            || string.Equals(planned.SshKeyPath, existing.SshKeyPath, StringComparison.Ordinal);
+
         return planned with
         {
             Id = existing.Id,
             SshKeyPath = string.IsNullOrWhiteSpace(planned.SshKeyPath) ? existing.SshKeyPath : planned.SshKeyPath,
             ManagedSshKey = planned.ManagedSshKey || existing.ManagedSshKey,
-            ManagedSshKeyAuthorized = string.IsNullOrWhiteSpace(planned.SshKeyPath) && existing.ManagedSshKeyAuthorized,
+            ManagedSshKeyAuthorized = sameKey && existing.ManagedSshKeyAuthorized,
         };
     }
 

@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import toast from 'react-hot-toast';
 import ZestButton from 'jattac.libs.web.zest-button';
+import { ZestResponsiveLayout } from 'jattac.libs.web.zest-responsive-layout';
 import { api } from '@/shared/ApiService';
 import { getBrowserTimeZone } from '@/shared/timeZone';
 import { IDatabaseConfig, IProject, IServerConfig } from '@/shared/types/IProject';
+import NewServerPane from '@/modules/ServerWizard/NewServerPane';
 import styles from './Styles/DirectDeploy.module.css';
 
 interface Container { name: string; image: string }
@@ -31,6 +33,7 @@ export default function DatabaseProjectWizard() {
   const router = useRouter();
   const [servers, setServers] = useState<IServerConfig[]>([]);
   const [serverId, setServerId] = useState('');
+  const [serverPaneOpen, setServerPaneOpen] = useState(false);
   const [containers, setContainers] = useState<Container[] | null>(null);
   const [looking, setLooking] = useState(false);
   const [container, setContainer] = useState('');
@@ -85,8 +88,7 @@ export default function DatabaseProjectWizard() {
     if (found) setDatabaseName(prev => prev || name.replace(/[^A-Za-z0-9_]/g, '_'));
   };
 
-  const create = async () => {
-    if (!selectedServer) { setError('Choose the server the database runs on.'); return; }
+  const create = async () => {    if (!selectedServer) { setError('Choose the server the database runs on.'); return; }
     if (!projectName.trim()) { setError('Give this database a name.'); return; }
     if (!container.trim()) { setError('Choose the database container.'); return; }
 
@@ -135,6 +137,29 @@ export default function DatabaseProjectWizard() {
   };
 
   return (
+    <ZestResponsiveLayout
+      sidePaneWidth="460px"
+      mobileBreakpointPx={720}
+      enableBounceAnimation
+      closeOnDesktopOverlayClick
+      sidePane={{
+        visible: serverPaneOpen,
+        title: 'New server',
+        onClose: () => setServerPaneOpen(false),
+        content: serverPaneOpen ? (
+          <NewServerPane
+            onCancel={() => setServerPaneOpen(false)}
+            onCreated={server => {
+              setServers(prev => [...prev, server]);
+              setServerId(server.id ?? '');
+              setContainers(null);
+              setContainer('');
+              setServerPaneOpen(false);
+            }}
+          />
+        ) : undefined,
+      }}
+    >
     <main className={styles.page}>
       <header className={styles.header}>
         <div>
@@ -152,7 +177,7 @@ export default function DatabaseProjectWizard() {
           <>
             <p className={styles.muted}>There is no server yet. A database project needs one.</p>
             <div className={styles.footer}>
-              <ZestButton onClick={() => router.push('/servers')} zest={{ visualOptions: { variant: 'standard' } }}>
+              <ZestButton onClick={() => setServerPaneOpen(true)} zest={{ visualOptions: { variant: 'standard' }, semanticType: 'add' }}>
                 Add a server
               </ZestButton>
               <ZestButton onClick={() => router.push('/projects')} zest={{ buttonStyle: 'outline', semanticType: 'cancel' }}>
@@ -172,6 +197,9 @@ export default function DatabaseProjectWizard() {
                   </option>
                 ))}
               </select>
+              <button type="button" className={styles.linkButton} onClick={() => setServerPaneOpen(true)}>
+                Add a new server instead
+              </button>
             </div>
 
             <div>
@@ -239,5 +267,6 @@ export default function DatabaseProjectWizard() {
         )}
       </section>
     </main>
+    </ZestResponsiveLayout>
   );
 }

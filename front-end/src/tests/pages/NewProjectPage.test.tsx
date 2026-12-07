@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import NewProjectPage from '../../pages/projects/new';
 import { api } from '@/shared/ApiService';
@@ -24,7 +24,12 @@ jest.mock('jattac.libs.web.zest-button', () => ({
   }) => <button type="button" onClick={onClick} disabled={disabled} data-semantic={zest?.semanticType}>{children}</button>,
 }));
 jest.mock('jattac.libs.web.zest-responsive-layout', () => ({
-  ZestResponsiveLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  ZestResponsiveLayout: ({ children, sidePane }: {
+    children: React.ReactNode;
+    sidePane?: { visible: boolean; title: string; content?: React.ReactNode };
+  }) => (
+    <div>{children}{sidePane?.visible && <aside aria-label="side pane">{sidePane.title}{sidePane.content}</aside>}</div>
+  ),
 }));
 
 const mocked = api as jest.Mocked<typeof api>;
@@ -96,5 +101,41 @@ describe('new project', () => {
     fireEvent.click(screen.getByRole('button', { name: /Database/ }));
 
     expect(await screen.findByText(/There is no server yet/)).toBeInTheDocument();
+  });
+});
+
+describe('a new server while setting up a database', () => {
+  it('records the server and its key in the side pane, then uses it', async () => {
+    mocked.get.mockImplementation((async () => []) as never);
+    mocked.post.mockImplementation((async (url: string) => {
+      if (url === '/api/servers') {
+        return {
+          id: 's-new', name: 'Prod', host: '203.0.113.10', username: 'ubuntu',
+          sshKeyPath: '', remoteWorkingDir: '/home/ubuntu/db',
+          rebuildScript: 'rebuild.sh', deployMode: 'GitScript',
+        };
+      }
+      if (url === '/api/servers/s-new/ssh-key/generate') {
+        return { publicKey: 'ssh-ed25519 AAAAC3NzaC1 test', keyPath: '/root/.shipright/ssh/server-s-new' };
+      }
+      return {};
+    }) as never);
+
+    render(<NewProjectPage />);
+    fireEvent.click(screen.getByRole('button', { name: /Database/ }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a server' }));
+    const pane = await screen.findByLabelText('side pane');
+    fireEvent.change(within(pane).getByLabelText('Name'), { target: { value: 'Prod' } });
+    fireEvent.change(within(pane).getByLabelText('Address'), { target: { value: '203.0.113.10' } });
+    fireEvent.click(within(pane).getByRole('button', { name: 'Save and make the key' }));
+
+    expect(await within(pane).findByText(/ShipRight has its own key/)).toBeInTheDocument();
+    expect(mocked.post).toHaveBeenCalledWith('/api/servers/s-new/ssh-key/generate', {});
+
+    fireEvent.click(within(pane).getByRole('button', { name: 'Use this server' }));
+
+    expect(await screen.findByRole('option', { name: /Prod/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add a new server instead' })).toBeInTheDocument();
   });
 });
