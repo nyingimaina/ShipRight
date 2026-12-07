@@ -3,6 +3,38 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.21.1 — a terminal that says it is opening, and keeps itself alive
+
+Result — deployed 2026-12-07 17:28 UTC as `r51-a1bae5a` (commit `a1bae5a`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.21.1` / `4.21.1`, `Cloud`, healthy (`startedAt` 17:27:58Z) |
+| Container | `shipright/app:r51-a1bae5a`; previous `r50-8d557ed` |
+| Migrations / data | unchanged; 4 existing projects loaded at startup |
+| Release state | current `r51-a1bae5a`, previous `r50-8d557ed`, no attention |
+| Rollback | `r50-8d557ed` |
+
+What changed:
+
+- **Opening is visible.** The terminal shows a spinner and “Opening a terminal on …” until the server has actually
+  opened the shell and sent its ready frame (previously the socket opening alone looked like success). Reconnecting
+  uses the same overlay with a countdown and “Reconnect now”.
+- **Kept alive.** SSH keepalive every 30 s and a ping every 25 s; 70 s with no frame at all is treated as a dead
+  (half-open) socket. Unexpected drops reconnect immediately, then at 2/5/10/20 s, five attempts, keeping scrollback.
+  Disconnect stops it; Reconnect starts a fresh one. A server that states why it cannot start (no key/host) is not
+  retried in a loop.
+- **Quick commands are stack-agnostic.** What is running; logs from the newest container; logs from the last stopped
+  container; why a container stopped (name, exit code, OOM); memory/disk; listening ports; and compose services/images
+  when the folder is known. Containers are chosen with `docker ps -lq` / `status=exited`; no `shipright-db`/`-app`.
+
+Verified on a local 4.21.1 build against the real server: a WebSocket answered the ping with `pong` and ran
+`echo SHELL_ALIVE_$((2+2))` → `SHELL_ALIVE_4`; the loading overlay and the new quick-command labels were checked in the
+in-app browser.
+
+Remaining check: watch a real drop recover (the harness can close a socket but not the server's network), and use the
+Terminal tab while signed in.
+
 ## 4.21.0 — a real terminal, and Direct Deploy first
 
 Result — deployed 2026-12-07 16:48 UTC as `r50-8d557ed` (commit `8d557ed`):
