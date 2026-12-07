@@ -3,6 +3,32 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.20.1 — the key comes as a command you can paste, and cloud projects save
+
+Result — deployed 2026-12-07 15:51 UTC as `r49-2e21130` (commit `2e21130`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.20.1` / `4.20.1`, `Cloud`, healthy (`startedAt` 15:51:20Z) |
+| Container | `shipright/app:r49-2e21130`; previous `r48-621e606` |
+| Migrations / data | unchanged; 3 existing projects loaded at startup |
+| Release state | current `r49-2e21130`, previous `r48-621e606`, no attention |
+| Rollback | `r48-621e606` |
+
+What changed:
+
+- **Cloud project creation no longer 500s.** The first project created in production failed with
+  `System.FormatException: Unrecognized Guid format` in `CompanyScopedProjectStore.SaveAsync`. New projects were
+  given readable slugs, but the cloud store keys `Project.Id` as a `CHAR(36)` and parses it. Cloud projects now get a
+  GUID id; desktop keeps its slug. Two regression tests cover both, and the same payload was posted to a local 4.20.1
+  build (201, then deleted).
+- **The New server pane gives a paste-ready command**, not a bare key: one line that makes `~/.ssh`, adds the key
+  once, fixes permissions, with **Copy the command**. The bare key remains under "Just the key". A component test
+  covers the command, the copy and the disclosure.
+
+Remaining check: retry the database project in the signed-in UI; the server error should be gone. The log also showed
+`Permission denied (publickey)` for that server's container list until the generated key command is run on the server.
+
 ## 4.20.0 — add a server while setting up a database, and reuse it
 
 Result — deployed 2026-12-07 14:58 UTC as `r48-621e606` (commit `621e606`):
