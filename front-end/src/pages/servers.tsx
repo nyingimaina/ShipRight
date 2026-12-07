@@ -224,9 +224,30 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
           placeholder="3.130.65.46" zest={{ stretch: true }} />
       </div>
       <div className={styles.formRow}>
-        <label className={styles.label}>Network</label>
-        {tailnets.length > 0 ? (
-          <>
+        <label className={styles.label}>Username</label>
+        <ZestTextbox value={form.username} onChange={e => set('username', e.target.value)}
+          placeholder="ubuntu" zest={{ stretch: true }} />
+      </div>
+      {tailnets.length > 0 && (form.tailnetId ? (
+        <div className={styles.formRow}>
+          <label className={styles.label}>Network</label>
+          <select
+            value={form.tailnetId ?? ''}
+            onChange={e => set('tailnetId', e.target.value)}
+            style={{ width: '100%', minHeight: 44, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border-medium)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+          >
+            <option value="">Direct network</option>
+            {tailnets.map(t => <option key={t.id} value={t.id}>{t.name}{t.online ? '' : ' (offline)'}</option>)}
+          </select>
+          <Link href="/tailnets#tailscale-setup" style={{ fontSize: 12 }}>Tailscale setup help</Link>
+        </div>
+      ) : (
+        <details style={{ marginTop: 4 }}>
+          <summary style={{ cursor: 'pointer', fontSize: 12.5, color: 'var(--text-muted)' }}>
+            Using a private network (Tailscale)?
+          </summary>
+          <div className={styles.formRow} style={{ marginTop: 10 }}>
+            <label className={styles.label}>Network</label>
             <select
               value={form.tailnetId ?? ''}
               onChange={e => set('tailnetId', e.target.value)}
@@ -236,18 +257,9 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
               {tailnets.map(t => <option key={t.id} value={t.id}>{t.name}{t.online ? '' : ' (offline)'}</option>)}
             </select>
             <Link href="/tailnets#tailscale-setup" style={{ fontSize: 12 }}>Tailscale setup help</Link>
-          </>
-        ) : (
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
-            Direct network. <Link href="/tailnets#tailscale-setup">Set up Tailscale</Link> if this server is private.
-          </p>
-        )}
-      </div>
-      <div className={styles.formRow}>
-        <label className={styles.label}>Username</label>
-        <ZestTextbox value={form.username} onChange={e => set('username', e.target.value)}
-          placeholder="ubuntu" zest={{ stretch: true }} />
-      </div>
+          </div>
+        </details>
+      ))}
       <div className={styles.formRow}>
         <label className={styles.label}>SSH Key Path</label>
         <BrowsePathField value={form.sshKeyPath} onChange={p => set('sshKeyPath', p)}

@@ -370,6 +370,16 @@ export default function ProjectSetupWizard({ existing, onSaved, onCancel }: Prop
             </div>
           )}
 
+          <details className={styles.buildDetails} open={
+            Object.keys(errors).some(k => k.startsWith('gitRepos') || k.startsWith('services')
+              || k.startsWith('wsl') || k.startsWith('gitPush'))
+          }>
+            <summary className={styles.buildSummary}>
+              <span>Build settings</span>
+              <span className={styles.buildHint}>Services, git, watch and timeouts</span>
+              <span className={styles.buildChevron} aria-hidden="true">›</span>
+            </summary>
+
           <GitReposAtom
             repos={draft.gitRepos}
             credentials={credentials}
@@ -405,6 +415,7 @@ export default function ProjectSetupWizard({ existing, onSaved, onCancel }: Prop
             gitPushTimeoutSeconds={draft.gitPushTimeoutSeconds}
             onGitPushTimeoutChange={value => patch({ gitPushTimeoutSeconds: value })}
           />
+          </details>
 
           <div className={styles.footer}>
             {!existing && (

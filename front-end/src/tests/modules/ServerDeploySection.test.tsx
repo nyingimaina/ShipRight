@@ -48,6 +48,14 @@ const values = {
 };
 
 describe('ServerDeploySection', () => {
+  it('keeps the remote deploy settings folded away until they are wanted', () => {
+    render(<ServerDeploySection serverId="s1" values={values} onChange={jest.fn()} />);
+
+    const section = screen.getByText('Remote deploy (EC2)').closest('details');
+    expect(section).not.toBeNull();
+    expect(section).not.toHaveAttribute('open');
+  });
+
   it('renders the remote deploy fields', () => {
     render(<ServerDeploySection serverId="s1" values={values} onChange={jest.fn()} />);
     expect(screen.getByPlaceholderText(/github\.com/i)).toBeTruthy();

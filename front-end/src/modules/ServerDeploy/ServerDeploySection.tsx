@@ -88,8 +88,13 @@ export default function ServerDeploySection({ serverId, values, onChange, showAc
   const envWarnings = envFileWarnings(values.envFile ?? '');
 
   return (
-    <div className={styles.section}>
-      <h4 className={styles.title}>Remote deploy (EC2)</h4>
+    <details className={styles.section}>
+      <summary className={styles.summary}>
+        <span className={styles.title}>Remote deploy (EC2)</span>
+        <span className={styles.optional}>Optional</span>
+        <span className={styles.chevron} aria-hidden="true">›</span>
+      </summary>
+
       <p className={styles.hint}>
         Attach an IAM instance role with ECR read access to the server, then use
         “Prepare server” once and “Deploy now” for every release.
@@ -162,6 +167,6 @@ export default function ServerDeploySection({ serverId, values, onChange, showAc
           <div ref={endRef} />
         </div>
       )}
-    </div>
+    </details>
   );
 }

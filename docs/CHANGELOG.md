@@ -2,6 +2,39 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.21.0 — a real terminal, and Direct Deploy first
+
+**Terminals are real terminals now.** The one-command-at-a-time box is replaced by an xterm.js screen over a single SSH
+pseudo-terminal, on both servers and projects. Prompts, colours, curses, Tab completion, Ctrl-C and resizing behave as
+they do in ssh; a `cd`, an exported variable or a running process is still there for the next thing typed. Quick
+commands type into that same shell instead of starting a new one. A dropped connection keeps its scrollback and offers
+Reconnect; Copy, Download and Clear work on what is on screen.
+
+**Direct Deploy is the front door, without removing anything.**
+
+- Server settings lead with what is needed to connect: name, address, user, folder and key. Tailscale appears only when
+  a private network is in use. Remote deploy (EC2) is collapsed under an “Optional” disclosure.
+- Project settings put the hand-written build surface — services, git, watch, timeouts — behind one “Build settings”
+  disclosure. A project that uses Direct Deploy hides the legacy “Build & Deploy” tab behind a single “Advanced” link;
+  the legacy Deploy tab was already hidden in that case. Every field and every screen is still there.
+- The Projects page groups render correctly now: their styles live with the page instead of in an unimported copy,
+  and the collapse control is a drawn chevron on a full-row target with a soft hover and a gentle reveal.
+
+### Groups, and saving older projects
+
+The group styles were written into a second, unimported `ProjectList.module.css`, so every group and its side pane
+rendered with no classes at all. They live with the page now, and a test compares the classes the page asks for with
+the ones its CSS module defines, so that cannot happen silently again.
+
+The collapse control is rebuilt rather than restyled: one drawn chevron that turns a quarter turn, a full-row hit area
+with a soft hover, the project count kept quiet on the right, and a gentle reveal when a group opens. Nested groups sit
+behind a hairline. The group pane matches the other side panes — roomy fields, a real focus ring and actions that line
+up.
+
+Saving an older project no longer fails with "SSH key path is required" when the project points at a server whose record
+already has the key. The project picks up the blank connection details from that record; details it already carries are
+never overwritten.
+
 ## 4.20.1 — the key comes as a command you can paste, and cloud projects save
 
 The New server pane used to show the public key and tell you to add it on the server. That assumes you know where

@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Serilog;
 using ShipRight.Modules.Builds;
 using ShipRight.Modules.Identity;
+using ShipRight.Modules.Servers;
 using ShipRight.Modules.Transfer;
 using ShipRight.Modules.VersionFiles;
 
@@ -46,36 +47,42 @@ public static class ProjectRouter
                 : Results.Ok(RedactCredentialsFor(user, project));
         });
 
-        app.MapPost("/api/projects", async (ProjectConfig input, IProjectStore store, IProjectGroupStore groups) =>
+        app.MapPost("/api/projects", async (ProjectConfig input, IProjectStore store, IProjectGroupStore groups,
+            IServerStore servers) =>
         {
-            if (await GroupProblemAsync(input.GroupId, groups) is { } groupProblem)
+            var prepared = await WithServerFromStoreAsync(input, servers);
+
+            if (await GroupProblemAsync(prepared.GroupId, groups) is { } groupProblem)
                 return Results.BadRequest(Error(groupProblem, "groupId"));
 
-            var errors = await ValidateAsync(input, store, isNew: true, serverSide: cloudMode);
+            var errors = await ValidateAsync(prepared, store, isNew: true, serverSide: cloudMode);
             if (errors.Count > 0)
             {
                 Log.Warning("Project creation validation failed for '{ProjectName}': {Errors}",
-                    input.Name, Newtonsoft.Json.JsonConvert.SerializeObject(errors));
+                    prepared.Name, Newtonsoft.Json.JsonConvert.SerializeObject(errors));
                 return Results.BadRequest(errors);
             }
 
-            var id = await NewProjectIdAsync(cloudMode, input.Name, store);
-            var project = input with { Id = id, CreatedAt = DateTime.UtcNow, ModifiedAt = DateTime.UtcNow };
+            var id = await NewProjectIdAsync(cloudMode, prepared.Name, store);
+            var project = prepared with { Id = id, CreatedAt = DateTime.UtcNow, ModifiedAt = DateTime.UtcNow };
             await store.SaveAsync(project);
             Log.Information("Project created: {ProjectId} ({ProjectName})", project.Id, project.Name);
             return Results.Created($"/api/projects/{project.Id}", project);
         });
 
-        app.MapPut("/api/projects/{id}", async (string id, ProjectConfig input, IProjectStore store, IProjectGroupStore groups) =>
+        app.MapPut("/api/projects/{id}", async (string id, ProjectConfig input, IProjectStore store,
+            IProjectGroupStore groups, IServerStore servers) =>
         {
-            if (await GroupProblemAsync(input.GroupId, groups) is { } groupProblem)
+            var prepared = await WithServerFromStoreAsync(input, servers);
+
+            if (await GroupProblemAsync(prepared.GroupId, groups) is { } groupProblem)
                 return Results.BadRequest(Error(groupProblem, "groupId"));
 
             var existing = await store.GetByIdAsync(id);
             if (existing is null)
                 return Results.NotFound(Error($"Project '{id}' not found."));
 
-            var errors = await ValidateAsync(input with { Id = id }, store, isNew: false, serverSide: cloudMode);
+            var errors = await ValidateAsync(prepared with { Id = id }, store, isNew: false, serverSide: cloudMode);
             if (errors.Count > 0)
             {
                 Log.Warning("Project update validation failed for '{ProjectId}': {Errors}",
@@ -83,7 +90,7 @@ public static class ProjectRouter
                 return Results.BadRequest(errors);
             }
 
-            var updated = input with { Id = id, CreatedAt = existing.CreatedAt, ModifiedAt = DateTime.UtcNow };
+            var updated = prepared with { Id = id, CreatedAt = existing.CreatedAt, ModifiedAt = DateTime.UtcNow };
             await store.SaveAsync(updated);
             Log.Information("Project updated: {ProjectId}", id);
             return Results.Ok(updated);
@@ -204,6 +211,44 @@ public static class ProjectRouter
         return await groups.GetByIdAsync(groupId.Trim()) is null
             ? "That group no longer exists. Pick another one, or leave this project ungrouped."
             : null;
+    }
+
+    /// <summary>
+    /// Fills the connection details a project leaves blank from the server record it points at. Older projects (and
+    /// database-only ones) kept no SSH key of their own; the key lives on the server record. Without this, editing
+    /// such a project is refused with "SSH key path is required" even though the key is one lookup away. Details the
+    /// project already carries are never overwritten.
+    /// </summary>
+    internal static async Task<ProjectConfig> WithServerFromStoreAsync(ProjectConfig project, IServerStore? servers)
+    {
+        if (servers is null) return project;
+
+        var serverId = string.IsNullOrWhiteSpace(project.Server.Id) ? project.ServerId : project.Server.Id;
+        if (string.IsNullOrWhiteSpace(serverId)) return project;
+
+        if (await servers.GetByIdAsync(serverId) is not { } stored) return project;
+
+        var local = project.Server;
+        static string Pick(string localValue, string storedValue) =>
+            string.IsNullOrWhiteSpace(localValue) ? storedValue : localValue;
+
+        return project with
+        {
+            ServerId = string.IsNullOrWhiteSpace(project.ServerId) ? serverId : project.ServerId,
+            Server = local with
+            {
+                Id = string.IsNullOrWhiteSpace(local.Id) ? serverId : local.Id,
+                Name = Pick(local.Name, stored.Name),
+                Host = Pick(local.Host, stored.Host),
+                Username = Pick(local.Username, stored.Username),
+                SshKeyPath = Pick(local.SshKeyPath, stored.SshKeyPath),
+                TailnetId = Pick(local.TailnetId, stored.TailnetId),
+                RemoteWorkingDir = Pick(local.RemoteWorkingDir, stored.RemoteWorkingDir),
+                RebuildScript = Pick(local.RebuildScript, stored.RebuildScript),
+                ManagedSshKey = local.ManagedSshKey || stored.ManagedSshKey,
+                ManagedSshKeyAuthorized = local.ManagedSshKeyAuthorized || stored.ManagedSshKeyAuthorized,
+            },
+        };
     }
 
     /// <summary>

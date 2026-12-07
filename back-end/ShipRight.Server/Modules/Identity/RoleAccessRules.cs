@@ -56,6 +56,7 @@ public static class RoleAccessRules
         R(null, @"/api/resources(/.*)?", AppRoles.Admin),
 
         // Servers: reading is open to every role, changing a server or its keys is Admin only.
+        R("GET", @"/api/servers/[^/]+/ssh/shell", AppRoles.Operator),
         R("GET", @"/api/servers/[^/]+/(ssh/ops|db/ops)/.+/stream", AppRoles.Operator),
         R("GET", @"/api/servers/[^/]+/container-logs/stream", AppRoles.Operator),
         // Browsing or downloading a server's files can expose its .env and keys, so a read-only role cannot do it.
@@ -87,6 +88,7 @@ public static class RoleAccessRules
         R("DELETE", @"/api/projects/[^/]+", AppRoles.Admin),
 
         // Operations that stream output of work somebody started: not for read-only people.
+        R("GET", @"/api/projects/[^/]+/ssh/shell", AppRoles.Operator),
         R("GET", @"/api/projects/[^/]+/(ssh/ops|db/ops)/.+/stream", AppRoles.Operator),
         R("GET", @"/api/projects/[^/]+/container-logs/stream", AppRoles.Operator),
         R("GET", @"/api/projects/[^/]+/db/backups/(download)", AppRoles.Operator),

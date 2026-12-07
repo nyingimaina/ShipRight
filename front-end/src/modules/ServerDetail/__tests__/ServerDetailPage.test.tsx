@@ -76,15 +76,15 @@ describe('Server detail page', () => {
     render(<ServerDetailPage />);
     await screen.findByRole('heading', { name: 'Prod' });
     fireEvent.click(screen.getByRole('button', { name: 'Terminal' }));
-    expect(await screen.findByLabelText('Command')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Images to deploy' }));
-    expect((screen.getByLabelText('Command') as HTMLInputElement).value).toBe("cd '/srv/app' && docker compose config --images");
+    expect(await screen.findByLabelText('Terminal input')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Images to deploy' }).getAttribute('title'))
+      .toContain("cd '/srv/app' && docker compose config --images");
   });
 
   it('honours ?tab=terminal', async () => {
     router.query = { id: 's1', tab: 'terminal' };
     render(<ServerDetailPage />);
-    expect(await screen.findByLabelText('Command')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Terminal input')).toBeInTheDocument();
   });
 
   it('Actions tab is the default and offers Prepare and Deploy', async () => {

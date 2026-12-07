@@ -7,6 +7,7 @@ import AuthGuard from '@/shared/auth/AuthGuard';
 import RootLayout from '@/shared/layout/RootLayout';
 import UpdateBanner from '@/shared/pwa/UpdateBanner';
 import '@/styles/globals.css';
+import '@xterm/xterm/css/xterm.css';
 
 export default function App({ Component, pageProps }: AppProps) {
   useEffect(() => {

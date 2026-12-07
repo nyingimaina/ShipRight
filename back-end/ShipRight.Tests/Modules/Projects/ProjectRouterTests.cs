@@ -1,5 +1,6 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ShipRight.Modules.Projects;
+using ShipRight.Modules.Servers;
 
 namespace ShipRight.Tests.Modules.Projects;
 
@@ -53,8 +54,87 @@ public class ProjectRouterTests : IDisposable
         return (T)prop.GetValue(error)!;
     }
 
-    // ── Ids ─────────────────────────────────────────────────────────────────
+    // ── Server details ──────────────────────────────────────────────────────
 
+    private sealed class MemoryServers : IServerStore
+    {
+        public Dictionary<string, ServerConfig> Items { get; } = [];
+        public Task<List<ServerConfig>> GetAllAsync() => Task.FromResult(Items.Values.ToList());
+        public Task<ServerConfig?> GetByIdAsync(string id) => Task.FromResult(Items.GetValueOrDefault(id));
+        public Task SaveAsync(ServerConfig s) { Items[s.Id] = s; return Task.CompletedTask; }
+        public Task DeleteAsync(string id) { Items.Remove(id); return Task.CompletedTask; }
+    }
+
+    private static ProjectConfig DatabaseOnlyProject() => new()
+    {
+        Id = "db-only",
+        Name = "Lattice Database Only",
+        Type = ProjectType.Pipeline,
+        ServerId = "s1",
+        Server = new ServerConfig
+        {
+            Id = "s1",
+            Host = "18.188.252.153",
+            Username = "ubuntu",
+            SshKeyPath = "",
+            RemoteWorkingDir = "/home/ubuntu/lattice-database-docker",
+        },
+    };
+
+    [TestMethod]
+    public async Task WithServerFromStore_BlankKey_FillsItFromTheServerRecord()
+    {
+        // Older database-only projects kept no key of their own. The key lives on the server record they point at,
+        // so saving one must not be refused with "SSH key path is required" while that record has the key.
+        var servers = new MemoryServers();
+        servers.Items["s1"] = new ServerConfig
+        {
+            Id = "s1", Name = "Lattice Database Server", Host = "18.188.252.153", Username = "ubuntu",
+            SshKeyPath = "/root/.shipright/ssh/server-s1.pem", ManagedSshKey = true,
+        };
+
+        var project = await ProjectRouter.WithServerFromStoreAsync(DatabaseOnlyProject(), servers);
+
+        Assert.AreEqual("/root/.shipright/ssh/server-s1.pem", project.Server.SshKeyPath);
+        Assert.IsTrue(project.Server.ManagedSshKey);
+        Assert.AreEqual("Lattice Database Server", project.Server.Name);
+        Assert.AreEqual("/home/ubuntu/lattice-database-docker", project.Server.RemoteWorkingDir,
+            "the project's own folder is not replaced");
+    }
+
+    [TestMethod]
+    public async Task WithServerFromStore_ProjectDetails_AreNotOverwritten()
+    {
+        var servers = new MemoryServers();
+        servers.Items["s1"] = new ServerConfig
+        {
+            Id = "s1", Host = "10.0.0.9", Username = "root", SshKeyPath = "/keys/server.pem",
+        };
+        var project = DatabaseOnlyProject() with
+        {
+            Server = DatabaseOnlyProject().Server with
+            {
+                Host = "18.188.252.153", SshKeyPath = "/keys/own.pem",
+            },
+        };
+
+        var filled = await ProjectRouter.WithServerFromStoreAsync(project, servers);
+
+        Assert.AreEqual("18.188.252.153", filled.Server.Host);
+        Assert.AreEqual("/keys/own.pem", filled.Server.SshKeyPath);
+    }
+
+    [TestMethod]
+    public async Task WithServerFromStore_NoServerRecord_LeavesTheProjectAlone()
+    {
+        var project = DatabaseOnlyProject();
+        var input = project with { ServerId = "", Server = project.Server with { Id = "" } };
+        var filled = await ProjectRouter.WithServerFromStoreAsync(input, new MemoryServers());
+
+        Assert.AreEqual(input, filled);
+    }
+
+    // ── Ids ─────────────────────────────────────────────────────────────────
     [TestMethod]
     public async Task NewProjectId_InCloud_IsAGuid()
     {

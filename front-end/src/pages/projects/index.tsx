@@ -147,6 +147,15 @@ export default function ProjectList() {
     </article>
   );
 
+  const groupChevron = (open: boolean) => (
+    <span className={styles.groupChevron} data-open={open} aria-hidden="true">
+      <svg viewBox="0 0 12 12" width="12" height="12" fill="none">
+        <path d="M4.4 2.6 7.8 6l-3.4 3.4" stroke="currentColor" strokeWidth="1.7"
+          strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+
   const renderNode = (node: ProjectGroupNode, depth = 0) => (
     <section key={node.group.id} className={depth === 0 ? styles.group : styles.groupNested}>
       <div className={styles.groupHeader}>
@@ -156,7 +165,7 @@ export default function ProjectList() {
           <span className={styles.groupDot} data-colour={groupColour(node.group.id)} aria-hidden="true" />
           <span className={styles.groupName}>{node.group.name}</span>
           <span className={styles.groupCount}>{plural(projectCount(node), 'project')}</span>
-          <span className={styles.groupChevron} aria-hidden="true">{isCollapsed(node.group.id) ? '›' : '⌄'}</span>
+          {groupChevron(!isCollapsed(node.group.id))}
         </button>
         <div className={styles.menu}>
           <OverflowMenu items={[
@@ -166,10 +175,10 @@ export default function ProjectList() {
         </div>
       </div>
       {!isCollapsed(node.group.id) && (
-        <>
+        <div className={styles.groupBody}>
           {node.projects.length > 0 && <div className={styles.grid}>{node.projects.map(renderCard)}</div>}
           {node.children.map(child => renderNode(child, depth + 1))}
-        </>
+        </div>
       )}
     </section>
   );
@@ -283,10 +292,14 @@ export default function ProjectList() {
                         <span className={styles.groupDot} data-colour="none" aria-hidden="true" />
                         <span className={styles.groupName}>Ungrouped</span>
                         <span className={styles.groupCount}>{plural(tree.ungrouped.length, 'project')}</span>
-                        <span className={styles.groupChevron} aria-hidden="true">{isCollapsed(UNGROUPED) ? '›' : '⌄'}</span>
+                        {groupChevron(!isCollapsed(UNGROUPED))}
                       </button>
                     </div>
-                    {!isCollapsed(UNGROUPED) && <div className={styles.grid}>{tree.ungrouped.map(renderCard)}</div>}
+                    {!isCollapsed(UNGROUPED) && (
+                      <div className={styles.groupBody}>
+                        <div className={styles.grid}>{tree.ungrouped.map(renderCard)}</div>
+                      </div>
+                    )}
                   </section>
                 )}
               </>

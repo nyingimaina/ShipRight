@@ -1,6 +1,6 @@
 {
   "name": "front-end",
-  "version": "4.20.1",
+  "version": "4.21.0",
   "private": true,
   "overrides": {
     "postcss": "8.5.26"
@@ -19,6 +19,8 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@microsoft/signalr": "^10.0.0",
     "@types/react-syntax-highlighter": "^15.5.13",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "canvas-confetti": "^1.9.4",
     "framer-motion": "^12.40.0",
     "jattac-web-poller": "^1.0.0",

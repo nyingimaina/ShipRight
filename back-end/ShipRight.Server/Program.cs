@@ -214,6 +214,9 @@ try
 
     // ─── Routes ────────────────────────────────────────────────────
 
+    // Interactive SSH terminals ride a WebSocket; the handshake is authenticated like any other API call.
+    app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
+
     ApplicationRoutes.Map(app, cloudMode, profile);
 
     // Public: the web app's own page; its data only ever comes through the guarded /api routes.

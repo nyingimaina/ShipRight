@@ -137,6 +137,20 @@ Rules:
 
 ---
 
+### Progressive disclosure
+
+Direct Deploy is the default path. Anything that belongs to another way of deploying (hand-written build settings,
+the legacy build/deploy tabs, Remote deploy (EC2), a private network) is available but folded away behind a
+`<details>`/`<summary>` disclosure, collapsed by default.
+
+- The summary says what is inside in plain words, plus “Optional” where it is.
+- The summary row is at least 44 px tall, keyboard reachable, with a drawn chevron that turns when open.
+- Opening a disclosure must reveal the same fields and actions as before; nothing is removed, only deferred.
+- Errors in hidden fields open the disclosure that contains them and still show inline.
+- Never hide the screen's one primary action inside a disclosure.
+
+---
+
 ## 4a. Navigation
 
 Six destinations, each owning one question. Nothing is listed twice, and anything that is configuration or a shared

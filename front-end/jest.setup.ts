@@ -1,5 +1,12 @@
 import '@testing-library/jest-dom';
 
+// jsdom has no TextEncoder/TextDecoder; the terminal sends and receives UTF-8 bytes.
+import { TextDecoder, TextEncoder } from 'util';
+if (typeof globalThis.TextEncoder === 'undefined') {
+  Object.defineProperty(globalThis, 'TextEncoder', { writable: true, value: TextEncoder });
+  Object.defineProperty(globalThis, 'TextDecoder', { writable: true, value: TextDecoder });
+}
+
 // jsdom has no ResizeObserver. The Zest split button uses one to size its menu, so every card that renders it would
 // crash without this. A plain class (not jest.fn()) survives tests that call jest.resetAllMocks().
 if (typeof window !== 'undefined' && !('ResizeObserver' in window)) {

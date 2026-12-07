@@ -68,6 +68,8 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
   // Whether Fast Deploy owns deploying for this project. 'unknown' until the config answers, so the legacy Deploy tab
   // never flashes on screen and then disappears under the pointer.
   const [fastDeploy, setFastDeploy] = useState<'unknown' | 'on' | 'off'>('unknown');
+  // Direct Deploy owns deploying. The hand-built "Build & Deploy" surface is still there, one quiet click away.
+  const [showBuildSettings, setShowBuildSettings] = useState(false);
 
   // Deployment history + rollback
   const [deployments, setDeployments] = useState<IDeployment[]>([]);
@@ -115,21 +117,32 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
     return () => { cancelled = true; };
   }, [projectId]);
 
+  // Direct Deploy is the front door. A project that uses it keeps the hand-built Build & Deploy surface, but behind
+  // one quiet "Advanced" click rather than beside the main workflow.
+  const visibleTabs = (p: IProject) => {
+    const base = projectTabs(p);
+    const tabs = fastDeploy === 'on' && !showBuildSettings
+      ? base.filter(t => t.value !== 'build')
+      : base;
+    return withDeployTab(tabs, p, { hideLegacyDeploy: fastDeploy !== 'off' });
+  };
+
   // Keep the open tab valid: hiding the legacy Deploy tab must never leave the person looking at nothing.
   useEffect(() => {
     if (!project) return;
-    const shown = withDeployTab(projectTabs(project), project, { hideLegacyDeploy: fastDeploy !== 'off' });
+    const shown = visibleTabs(project);
     if (shown.some(t => t.value === activeTab)) return;
     setActiveTab(activeTab === 'deploy' && project.server.host ? 'fast-deploy' : 'overview');
-  }, [project?.id, project?.database?.databaseName, project?.server?.host, activeTab, fastDeploy]);
+  }, [project?.id, project?.database?.databaseName, project?.server?.host, activeTab, fastDeploy, showBuildSettings]);
 
   // Deep links from the Backups control room: /projects/?detail=<id>&tab=database
   useEffect(() => {
     if (!project) return;
     const requested = router.query.tab;
     if (typeof requested !== 'string') return;
+    if (requested === 'build' && fastDeploy === 'on') setShowBuildSettings(true);
     if (projectTabs(project).some(t => t.value === requested)) setActiveTab(requested as Tab);
-  }, [router.query.tab, project?.id]);
+  }, [router.query.tab, project?.id, fastDeploy]);
 
   // Cleanup EventSource on unmount
   useEffect(() => {
@@ -143,7 +156,7 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
   if (!project) return <AppShell><p className={styles.notFound}>Project not found.</p></AppShell>;
 
   const versionMap = Object.fromEntries(versions.map(v => [v.serviceName, v]));
-  const tabItems = withDeployTab(projectTabs(project), project, { hideLegacyDeploy: fastDeploy !== 'off' });
+  const tabItems = visibleTabs(project);
   // A database-only project has a server but no code: no build, no deploy, just the database and its backups.
   const databaseOnly = !!project.database && project.services.length === 0 && project.gitRepos.length === 0;
 
@@ -361,6 +374,13 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
           activeValue={activeTab}
           onChange={setActiveTab}
         />
+
+        {fastDeploy === 'on' && !showBuildSettings && project.services.length > 0 && (
+          <button type="button" className={styles.advancedLink}
+            onClick={() => { setShowBuildSettings(true); setActiveTab('build'); }}>
+            Advanced: build &amp; deploy by hand
+          </button>
+        )}
 
         {activeTab === 'deploy' && (
           <section className={styles.section}>

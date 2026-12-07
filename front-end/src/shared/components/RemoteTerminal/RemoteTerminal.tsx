@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, KeyboardEvent, ClipboardEvent } from 'react';
-import { api, sseUrl } from '@/shared/ApiService';
-import { useElapsedTimer, fmtElapsed } from '@/shared/hooks/useElapsedTimer';
-import StreamLog, { StreamLine } from '@/shared/components/StreamLog/StreamLog';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Terminal } from '@xterm/xterm';
+import { FitAddon } from '@xterm/addon-fit';
 import { presetsFor } from './presets';
+import { shellPath, shellUrl } from './shellUrl';
 import styles from './RemoteTerminal.module.css';
 
 interface Props {
@@ -11,170 +11,212 @@ interface Props {
   /** Run on a registered server. */
   serverId?: string;
   serverLabel: string;
-  /** Compose folder on the server; enables folder-based quick commands. */
+  /** Compose folder on the server; enables folder-based quick commands and is where the shell opens. */
   startDir?: string;
 }
 
-const HISTORY_KEY = 'shipright.terminal.history';
-const MAX_LINES = 5000;
+type Status = 'connecting' | 'live' | 'closed' | 'error';
 
-function apiBase(projectId?: string, serverId?: string): string | null {
-  if (serverId) return `/api/servers/${serverId}`;
-  if (projectId) return `/api/projects/${projectId}`;
-  return null;
-}
+const STATUS_TEXT: Record<Status, string> = {
+  connecting: 'Connecting…',
+  live: 'Live',
+  closed: 'Connection closed',
+  error: 'Not connected',
+};
 
-function loadHistory(): string[] {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
-    return Array.isArray(parsed) ? parsed.filter(x => typeof x === 'string').slice(0, 50) : [];
-  } catch { return []; }
-}
-
-function saveHistory(h: string[]) {
-  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); } catch { /* storage unavailable */ }
+function token(name: string, fallback: string): string {
+  if (typeof window === 'undefined') return fallback;
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value || fallback;
 }
 
 /**
- * The one SSH terminal used for both servers and projects: one-command-at-a-time with a remembered working
- * directory, quick commands for common checks, persisted history, and the shared log toolbar for the output.
+ * A real SSH terminal: an xterm.js screen over one shell channel on the server. It behaves like ssh — prompts,
+ * colours, curses, Tab completion, Ctrl-C — instead of running one command per request. Quick commands type into
+ * that same shell, so what they leave behind (a directory, an env var) is still there for the next thing typed.
  */
 export default function RemoteTerminal({ projectId, serverId, serverLabel, startDir }: Props) {
-  const base = apiBase(projectId, serverId);
+  const path = shellPath(projectId, serverId);
   const presets = presetsFor(startDir);
 
-  const [command, setCommand] = useState('');
-  const [lines, setLines]     = useState<StreamLine[]>([]);
-  const [running, setRunning] = useState(false);
-  const [cwd, setCwd]         = useState('~');
-  const [history, setHistory] = useState<string[]>(loadHistory);
-  const [histIdx, setHistIdx] = useState(-1);
-  const esRef     = useRef<EventSource | null>(null);
-  const inputRef  = useRef<HTMLInputElement>(null);
-  const lineId    = useRef(0);
-  const busyRef   = useRef(false);
-  const elapsed   = useElapsedTimer(running);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const termRef = useRef<Terminal | null>(null);
+  const socketRef = useRef<WebSocket | null>(null);
+  const attemptRef = useRef(0);
 
-  useEffect(() => () => { esRef.current?.close(); }, []);
+  const [status, setStatus] = useState<Status>('connecting');
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
-  const push = (text: string, kind?: StreamLine['kind']) =>
-    setLines(prev => [...prev, { id: lineId.current++, text, kind }].slice(-MAX_LINES));
+  const sendControl = useCallback((cols: number, rows: number) => {
+    const ws = socketRef.current;
+    if (ws?.readyState === WebSocket.OPEN)
+      ws.send(JSON.stringify({ type: 'resize', cols, rows }));
+  }, []);
 
-  const finish = () => { busyRef.current = false; setRunning(false); };
+  // The screen. Created once; reconnects reuse it, so scrollback survives a network blip.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
 
-  const fill = (text: string) => { setCommand(text); setHistIdx(-1); inputRef.current?.focus(); };
+    const term = new Terminal({
+      cursorBlink: true,
+      fontFamily: "'Cascadia Code', 'Fira Code', 'SF Mono', Consolas, monospace",
+      fontSize: 13,
+      lineHeight: 1.25,
+      scrollback: 5000,
+      theme: {
+        background: token('--bg-input', '#0F1825'),
+        foreground: token('--text-primary', '#F0F2F5'),
+        cursor: token('--accent', '#C9A84C'),
+        cursorAccent: token('--bg-input', '#0F1825'),
+        selectionBackground: token('--accent-dim', 'rgba(201, 168, 76, 0.28)'),
+      },
+    });
+    const fit = new FitAddon();
+    term.loadAddon(fit);
+    term.open(host);
+    term.textarea?.setAttribute('aria-label', 'Terminal input');
+    termRef.current = term;
 
-  const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
-    const pasted = e.clipboardData.getData('text');
-    if (!pasted.includes('\n')) return;
-    e.preventDefault();
-    const joined = pasted.trim().split(/\r?\n/).map(s => s.trim()).filter(Boolean).join(' && ');
-    if (joined) setCommand(joined);
-  };
+    const resize = () => {
+      try { fit.fit(); } catch { /* the pane may be hidden while it measures */ }
+    };
+    resize();
 
-  const run = async () => {
-    const cmd = command.trim();
-    if (!cmd || busyRef.current || !base) return;
-    busyRef.current = true;
-    setRunning(true);
-    setCommand('');
-    setHistIdx(-1);
-    const nextHistory = [cmd, ...history.filter(h => h !== cmd)].slice(0, 50);
-    setHistory(nextHistory);
-    saveHistory(nextHistory);
-    push(`$ ${cmd}`);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    observer?.observe(host);
 
-    try {
-      const { opId } = await api.post<{ opId: string }>(`${base}/ssh/exec`, { command: cmd });
-      const es = new EventSource(sseUrl(`${base}/ssh/ops/${opId}/stream`));
-      esRef.current = es;
+    const data = term.onData(text => {
+      const ws = socketRef.current;
+      if (ws?.readyState === WebSocket.OPEN) ws.send(new TextEncoder().encode(text));
+    });
+    const sized = term.onResize(({ cols, rows }) => sendControl(cols, rows));
 
-      es.onmessage = (event) => {
+    return () => {
+      observer?.disconnect();
+      data.dispose();
+      sized.dispose();
+      term.dispose();
+      termRef.current = null;
+    };
+  }, [sendControl]);
+
+  // The wire. One socket per attempt; the terminal itself is untouched.
+  useEffect(() => {
+    if (!path) return;
+    let cancelled = false;
+    setStatus('connecting');
+    setError(null);
+
+    const ws = new WebSocket(shellUrl(path, window.location.protocol, window.location.host));
+    ws.binaryType = 'arraybuffer';
+    socketRef.current = ws;
+
+    ws.onopen = () => {
+      if (cancelled) return;
+      setStatus('live');
+      const term = termRef.current;
+      if (term) sendControl(term.cols, term.rows);
+      termRef.current?.focus();
+    };
+    ws.onmessage = (event) => {
+      if (cancelled) return;
+      if (typeof event.data === 'string') {
         try {
-          const msg = JSON.parse(event.data);
-          if (msg.type === 'cwd') {
-            setCwd(msg.data?.cwd ?? '~');
-          } else if (msg.type === 'log') {
-            push(msg.data?.line ?? '');
-          } else if (msg.type === 'done') {
-            const code = msg.data?.exitCode ?? 0;
-            if (msg.data?.cwd) setCwd(msg.data.cwd);
-            push(code === 0 ? '✓ exit 0' : `✗ exit ${code}`, code === 0 ? 'ok' : 'error');
-            finish();
-            es.close();
-          } else if (msg.type === 'error') {
-            push(`✗ ${msg.data?.message ?? 'SSH error'}`, 'error');
-            finish();
-            es.close();
+          const message = JSON.parse(event.data);
+          if (message.type === 'ready') setStatus('live');
+          else if (message.type === 'error') {
+            setError(message.message ?? 'The terminal could not start.');
+            setStatus('error');
+            termRef.current?.writeln(`\r\n\x1b[31m${message.message ?? 'The terminal could not start.'}\x1b[0m`);
           }
-        } catch { /* ignore malformed */ }
-      };
-      es.onerror = () => {
-        push('✗ Connection lost', 'error');
-        finish();
-        es.close();
-      };
-    } catch (e: unknown) {
-      push(`✗ ${(e as { message?: string })?.message ?? 'Failed to start'}`, 'error');
-      finish();
-    }
+        } catch { /* ignore malformed control text */ }
+        return;
+      }
+      termRef.current?.write(new Uint8Array(event.data as ArrayBuffer));
+    };
+    ws.onerror = () => { if (!cancelled) setStatus('error'); };
+    ws.onclose = () => {
+      if (cancelled) return;
+      setStatus(current => current === 'error' ? 'error' : 'closed');
+    };
+
+    return () => {
+      cancelled = true;
+      ws.close();
+      if (socketRef.current === ws) socketRef.current = null;
+    };
+  }, [path, attempt, sendControl]);
+
+  const run = (command: string) => {
+    const ws = socketRef.current;
+    if (ws?.readyState !== WebSocket.OPEN) return;
+    ws.send(new TextEncoder().encode(`${command}\r`));
+    termRef.current?.focus();
   };
 
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') { run(); return; }
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      const next = Math.min(histIdx + 1, history.length - 1);
-      setHistIdx(next);
-      setCommand(history[next] ?? '');
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      const next = Math.max(histIdx - 1, -1);
-      setHistIdx(next);
-      setCommand(next === -1 ? '' : history[next]);
-    }
+  const copyOutput = () => {
+    const term = termRef.current;
+    if (!term) return;
+    term.selectAll();
+    const text = term.getSelection();
+    term.clearSelection();
+    void navigator.clipboard?.writeText(text);
+  };
+
+  const downloadOutput = () => {
+    const term = termRef.current;
+    if (!term) return;
+    const buffer = term.buffer.active;
+    const lines: string[] = [];
+    for (let i = 0; i < buffer.length; i++) lines.push(buffer.getLine(i)?.translateToString(true) ?? '');
+    const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'terminal-output.log';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const reconnect = () => {
+    attemptRef.current += 1;
+    setAttempt(attemptRef.current);
   };
 
   return (
     <div className={styles.terminal}>
+      <div className={styles.bar}>
+        <span className={styles.target}>{serverLabel}</span>
+        <span className={`${styles.status} ${styles[status]}`}>{STATUS_TEXT[status]}</span>
+        <span className={styles.barActions}>
+          {status !== 'live' && (
+            <button type="button" className={styles.action} onClick={reconnect}>Reconnect</button>
+          )}
+          <button type="button" className={styles.action} onClick={copyOutput}>Copy</button>
+          <button type="button" className={styles.action} onClick={downloadOutput}>Download</button>
+          <button type="button" className={styles.action} onClick={() => termRef.current?.clear()}>Clear</button>
+        </span>
+      </div>
+
       <div className={styles.presets} aria-label="Quick commands">
         <span className={styles.presetsLabel}>Quick commands</span>
         {presets.map(p => (
           <button key={p.label} type="button" className={styles.chip} title={`${p.hint}\n\n${p.resolved}`}
-            onClick={() => fill(p.resolved)} disabled={running}>
+            onClick={() => run(p.resolved)} disabled={status !== 'live'}>
             {p.label}
           </button>
         ))}
       </div>
 
-      <div className={styles.output}>
-        <StreamLog lines={lines} isLive={running} filename="terminal-output.log"
-          emptyText={`Connected to ${serverLabel}. Type a command and press Enter, or pick a quick command above.`}
-          onClear={() => setLines([])} />
-      </div>
+      <div ref={hostRef} className={styles.screen} data-status={status} />
 
-      <div className={styles.inputRow}>
-        <span className={styles.prompt}>$</span>
-        <input ref={inputRef} className={styles.input} aria-label="Command" value={command}
-          onChange={e => setCommand(e.target.value)} onKeyDown={onKey} onPaste={onPaste}
-          disabled={running} autoComplete="off" spellCheck={false}
-          placeholder={running ? `running… ${fmtElapsed(elapsed)}` : 'enter command, e.g. docker ps'} />
-        <button type="button" className={styles.runBtn} onClick={run} disabled={!command.trim() || running}>Run</button>
-      </div>
+      {error && <p className={styles.error} role="alert">{error}</p>}
 
-      <div className={styles.statusBar}>
-        <span className={`${styles.dot} ${running ? styles.dotRunning : ''}`} />
-        <span>{running ? `Running… ${fmtElapsed(elapsed)}` : 'Ready'}</span>
-        <span className={styles.cwd}>{cwd}</span>
-      </div>
-
-      {history.length > 0 && (
-        <div className={styles.history} aria-label="Recent commands">
-          {history.slice(0, 8).map(h => (
-            <button key={h} type="button" className={styles.historyChip} onClick={() => fill(h)} disabled={running} title={h}>{h}</button>
-          ))}
-        </div>
-      )}
+      <p className={styles.hint}>
+        Type directly in the terminal. It is a live shell on the server, so the prompt, colours and keys behave as
+        they would in ssh.
+      </p>
     </div>
   );
 }

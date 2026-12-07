@@ -90,6 +90,7 @@ public static class ApplicationRoutes
         app.MapBackupToolRoutes();
         app.MapBackupCoverageRoutes();
         app.MapSshTerminalRoutes();
+        app.MapSshShellRoutes();
         app.MapContainerLogRoutes();
         app.MapRepoMaintenanceRoutes();
         app.MapComposeRepoRoutes();
