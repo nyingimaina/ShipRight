@@ -204,6 +204,8 @@ public record ProjectConfig
     public string Name { get; init; } = string.Empty;
     public int Version { get; init; } = 2;
     public string ServerId { get; init; } = string.Empty;
+    /// <summary>The group this project is listed in. Null means ungrouped; "not sent" is kept by the store.</summary>
+    public string? GroupId { get; init; }
     public ProjectType Type { get; init; } = ProjectType.Pipeline;
     /// <summary>
     /// Where the files come from. Null keeps the legacy fields (GitRepos / Wsl) authoritative, so an existing project

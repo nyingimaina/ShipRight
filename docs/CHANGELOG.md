@@ -2,6 +2,22 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.19.0 — project groups, and a home for a database
+
+Projects can now be listed in **groups**: one optional group per project, one level of nesting in the model, shown as
+collapsible sections with a count and a stable colour. Groups are navigation only — no settings, secrets or
+permissions move with a project. Deleting a group needs a destination (move its projects, or ungroup them); a project
+pointing at a group that no longer exists appears under Ungrouped rather than disappearing. A save that does not
+mention a group keeps the one the project had, so the older edit screen cannot pull a project out by accident.
+
+**New Project** starts with the outcome:
+
+- **Deploy an app** — the Direct Deploy wizard as before, whose review now lists what the project gets (builds and
+  rollback, logs and a terminal, a Database tab when the compose file has a database, monitoring).
+- **Database** — adopts a database that is already running on one of your servers. It records the container, provider
+  and backup retention, and creates a project with no code: no Direct Deploy tab, and an overview that says so. It
+  does not install or change the database.
+
 ## 4.18.1 — the probe reads one line, not the whole advertisement
 
 The probe from 4.18.0 buffered the entire ref advertisement before looking at it. A large repository

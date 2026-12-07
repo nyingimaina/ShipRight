@@ -53,6 +53,9 @@ public class RoleAccessRulesTests
     [DataRow("POST", "/api/servers/abc/ssh/exec", AppRoles.Operator)]
     // Admin: settings and servers
     [DataRow("POST", "/api/projects", AppRoles.Admin)]
+    [DataRow("GET", "/api/project-groups", AppRoles.Viewer)]
+    [DataRow("POST", "/api/project-groups", AppRoles.Admin)]
+    [DataRow("DELETE", "/api/project-groups/abc", AppRoles.Admin)]
     [DataRow("POST", "/api/bootstrap/plan", AppRoles.Admin)]
     [DataRow("POST", "/api/bootstrap/apply", AppRoles.Admin)]
     [DataRow("GET", "/api/ai/keys", AppRoles.Admin)]
@@ -157,6 +160,7 @@ public class RoleAccessRulesTests
         app.MapWslDiskRoutes();
         app.MapFsRoutes();
         app.MapProjectRoutes();
+        app.MapProjectGroupRoutes();
         app.MapProjectSummaryRoutes();
         app.MapBuildRoutes();
         app.MapDatabaseRoutes();

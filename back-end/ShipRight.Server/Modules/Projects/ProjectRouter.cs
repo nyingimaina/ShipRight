@@ -46,8 +46,11 @@ public static class ProjectRouter
                 : Results.Ok(RedactCredentialsFor(user, project));
         });
 
-        app.MapPost("/api/projects", async (ProjectConfig input, IProjectStore store) =>
+        app.MapPost("/api/projects", async (ProjectConfig input, IProjectStore store, IProjectGroupStore groups) =>
         {
+            if (await GroupProblemAsync(input.GroupId, groups) is { } groupProblem)
+                return Results.BadRequest(Error(groupProblem, "groupId"));
+
             var errors = await ValidateAsync(input, store, isNew: true, serverSide: cloudMode);
             if (errors.Count > 0)
             {
@@ -63,8 +66,11 @@ public static class ProjectRouter
             return Results.Created($"/api/projects/{project.Id}", project);
         });
 
-        app.MapPut("/api/projects/{id}", async (string id, ProjectConfig input, IProjectStore store) =>
+        app.MapPut("/api/projects/{id}", async (string id, ProjectConfig input, IProjectStore store, IProjectGroupStore groups) =>
         {
+            if (await GroupProblemAsync(input.GroupId, groups) is { } groupProblem)
+                return Results.BadRequest(Error(groupProblem, "groupId"));
+
             var existing = await store.GetByIdAsync(id);
             if (existing is null)
                 return Results.NotFound(Error($"Project '{id}' not found."));
@@ -191,6 +197,15 @@ public static class ProjectRouter
             ? new { isError = true, message }
             : new { isError = true, message, field };
 
+    /// <summary>A project may point at a group that exists in this company, or at nothing. Never at a stranger's group.</summary>
+    internal static async Task<string?> GroupProblemAsync(string? groupId, IProjectGroupStore groups)
+    {
+        if (string.IsNullOrWhiteSpace(groupId)) return null;
+        return await groups.GetByIdAsync(groupId.Trim()) is null
+            ? "That group no longer exists. Pick another one, or leave this project ungrouped."
+            : null;
+    }
+
     internal static async Task<string> GenerateUniqueIdAsync(string name, IProjectStore store)
     {
         var slug = new string(name.ToLowerInvariant()
@@ -208,8 +223,7 @@ public static class ProjectRouter
         return Guid.NewGuid().ToString("N")[..8];
     }
 
-    internal static async Task<List<object>> ValidateAsync(ProjectConfig p, IProjectStore store, bool isNew, bool serverSide = false)
-    {
+    internal static async Task<List<object>> ValidateAsync(ProjectConfig p, IProjectStore store, bool isNew, bool serverSide = false)    {
         var errors = new List<object>();
         void Err(string field, string msg) => errors.Add(Error(msg, field));
         bool IsLinux() => RuntimeInformation.IsOSPlatform(OSPlatform.Linux);

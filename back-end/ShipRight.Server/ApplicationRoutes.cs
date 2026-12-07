@@ -48,6 +48,7 @@ public static class ApplicationRoutes
         app.MapTailnetRoutes();
         app.MapBuildForceAbortRoutes();
         app.MapProjectRoutes(cloudMode);
+        app.MapProjectGroupRoutes();
         app.MapPlatformRoutes();
         app.MapGitRoutes();
         app.MapNotificationRoutes();

@@ -277,9 +277,11 @@ static void RegisterDesktopServices(IServiceCollection services, string dataDir)
 {
     services.AddSingleton<SqliteProjectStore>(_ => new SqliteProjectStore(dataDir));
     services.AddSingleton<IProjectStore>(sp =>
-        new ServiceSettingsPreservingProjectStore(
-            new BuildSourcePreservingProjectStore(
-                new DockerCredentialPreservingProjectStore(sp.GetRequiredService<SqliteProjectStore>()))));
+        new GroupPreservingProjectStore(
+            new ServiceSettingsPreservingProjectStore(
+                new BuildSourcePreservingProjectStore(
+                    new DockerCredentialPreservingProjectStore(sp.GetRequiredService<SqliteProjectStore>())))));
+    services.AddSingleton<IProjectGroupStore>(_ => new SqliteProjectGroupStore(dataDir));
     services.AddSingleton<IBuildStore>(_ => new SqliteBuildStore(dataDir));
     services.AddSingleton<BuildEventBus>();
     services.AddSingleton<PushLedger>();

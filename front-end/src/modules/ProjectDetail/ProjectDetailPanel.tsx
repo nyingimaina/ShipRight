@@ -144,6 +144,8 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
 
   const versionMap = Object.fromEntries(versions.map(v => [v.serviceName, v]));
   const tabItems = withDeployTab(projectTabs(project), project, { hideLegacyDeploy: fastDeploy !== 'off' });
+  // A database-only project has a server but no code: no build, no deploy, just the database and its backups.
+  const databaseOnly = !!project.database && project.services.length === 0 && project.gitRepos.length === 0;
 
   const startRollback = async (buildId: string) => {
     rollbackEsRef.current?.close();
@@ -404,13 +406,25 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
                 </div>
               </>
             )}
-            {showsBuildMachineCards(fastDeploy) ? (
+            {showsBuildMachineCards(fastDeploy) && !databaseOnly ? (
               <>
                 <ComposeRepoCard projectId={project.id} />
                 <BuildSourceCard projectId={project.id} buildSource={project.buildSource} />
                 <LocalCleanupCard projectId={project.id} services={project.services} />
                 <ProjectSpaceCard projectId={project.id} />
               </>
+            ) : databaseOnly ? (
+              <div className={styles.directSummary}>
+                <h3 className={styles.sectionTitle}>Database</h3>
+                <p className={styles.directSummaryText}>
+                  The database {project.database?.containerName
+                    ? <>container <span className={styles.mono}>{project.database.containerName}</span></>
+                    : 'runs'} on {project.server.name || project.server.host}. Backups and queries are in the Database tab.
+                </p>
+                <p className={styles.directSummaryMuted}>
+                  This project has no code, so nothing is built or deployed for it.
+                </p>
+              </div>
             ) : (
               <div className={styles.directSummary}>
                 <h3 className={styles.sectionTitle}>Direct Deploy</h3>

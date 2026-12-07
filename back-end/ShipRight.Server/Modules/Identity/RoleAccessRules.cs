@@ -73,6 +73,9 @@ public static class RoleAccessRules
         R("POST", @"/api/projects/[^/]+/(space/clean|local-cleanup-policy)", AppRoles.Admin),
         R("POST", @"/api/projects", AppRoles.Admin),
         R("POST", @"/api/projects/detect", AppRoles.Admin),
+        // Groups are project settings: anyone may see them, changing them is Admin.
+        R("GET", @"/api/project-groups(/.*)?", AppRoles.Viewer),
+        R(null, @"/api/project-groups(/.*)?", AppRoles.Admin),
         // Reading a repository can use a saved credential, so it is a settings-level action (Admin), like the
         // credential list itself. The token is never returned.
         R("POST", @"/api/git(/.*)?", AppRoles.Admin),

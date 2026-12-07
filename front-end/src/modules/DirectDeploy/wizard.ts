@@ -315,6 +315,14 @@ export function buildRequest(state: WizardState): BootstrapRequest {
   };
 }
 
+/** A compose file that runs a database: named like one, or built from an image that is one. */
+export function detectsDatabase(analysis: ComposeAnalysis | null): boolean {
+  if (!analysis) return false;
+  return analysis.services.some(service =>
+    /(mariadb|mysql|postgres|mssql|sqlserver)/i.test(service.image ?? '')
+    || /(^|[-_])db($|[-_])|database/i.test(service.name));
+}
+
 /** A warning about what will happen, in plain words, before anything is created. */
 export function consequenceSummary(state: WizardState): string[] {
   const lines: string[] = [];

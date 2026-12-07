@@ -21,6 +21,19 @@ describe('projectTabs', () => {
     expect(values).not.toContain('fast-deploy');
   });
 
+  it('does not offer Direct Deploy for a database-only project, which has a server but nothing to build', () => {
+    const values = projectTabs(project({
+      server: { host: '203.0.113.10' },
+      services: [],
+      database: { containerName: 'shop-db' },
+      gitRepos: [],
+      source: null,
+      type: 'Freeform',
+    })).map((tab) => tab.value);
+
+    expect(values).toEqual(['overview', 'database', 'logs', 'terminal']);
+  });
+
   it('keeps the build and database tabs where they belong', () => {
     const values = projectTabs(project({
       services: [{ name: 'web' }],

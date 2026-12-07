@@ -79,7 +79,7 @@ CREATE TABLE SchemaMigration (
     AppliedAt DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
-INSERT INTO SchemaMigration (Id) VALUES ('0001_identity'), ('0002_drop_legacy_auth'), ('0003_key_files'), ('0004_company_memberships'), ('0005_user_time_zone'), ('0006_platform_state'), ('0007_ai_provider_keys'), ('0008_ai_settings');
+INSERT INTO SchemaMigration (Id) VALUES ('0001_identity'), ('0002_drop_legacy_auth'), ('0003_key_files'), ('0004_company_memberships'), ('0005_user_time_zone'), ('0006_platform_state'), ('0007_ai_provider_keys'), ('0008_ai_settings'), ('0009_project_groups');
 
 -- ============================================================================
 -- Domain Tables (JSON-based for flexibility, matching existing SQLite pattern)
@@ -95,6 +95,20 @@ CREATE TABLE Project (
     Deleted     BOOLEAN      NOT NULL DEFAULT FALSE,
     KEY idx_project_company (CompanyId),
     CONSTRAINT fk_project_company FOREIGN KEY (CompanyId) REFERENCES Company(Id)
+) ENGINE=InnoDB;
+
+CREATE TABLE ProjectGroup (
+    Id          CHAR(36)     NOT NULL PRIMARY KEY,
+    CompanyId   CHAR(36)     NOT NULL,
+    ParentId    CHAR(36)     NULL,
+    Name        VARCHAR(80)  NOT NULL,
+    Data        LONGTEXT     NOT NULL,
+    Created     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    Modified    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    Deleted     BOOLEAN      NOT NULL DEFAULT FALSE,
+    KEY idx_project_group_company (CompanyId, Deleted),
+    CONSTRAINT fk_project_group_company FOREIGN KEY (CompanyId) REFERENCES Company(Id),
+    CONSTRAINT fk_project_group_parent FOREIGN KEY (ParentId) REFERENCES ProjectGroup(Id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE Server (

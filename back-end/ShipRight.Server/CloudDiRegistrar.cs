@@ -86,7 +86,10 @@ public static class CloudDiRegistrar
 
         // MariaDB-backed stores, each limited to the signed-in person's company
         services.AddSingleton<CompanyMoveService>();
-        services.AddSingleton<IProjectStore, CompanyScopedProjectStore>();
+        services.AddSingleton<CompanyScopedProjectStore>();
+        services.AddSingleton<IProjectStore>(sp =>
+            new GroupPreservingProjectStore(sp.GetRequiredService<CompanyScopedProjectStore>()));
+        services.AddSingleton<IProjectGroupStore, CompanyScopedProjectGroupStore>();
         services.AddSingleton<IServerStore, CompanyScopedServerStore>();
         services.AddSingleton<IBuildStore, CompanyScopedBuildStore>();
         services.AddSingleton<IDockerRegistryResourceStore, CompanyScopedDockerRegistryResourceStore>();

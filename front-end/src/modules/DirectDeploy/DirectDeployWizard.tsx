@@ -12,9 +12,9 @@ import {
 import type { JitDryRun } from '@/modules/JitDeploy/jitDeploy';
 import {
   branchAfterInspection, branchProblem, buildRequest, buildableServices, consequenceSummary,
-  credentialNameProblem, emptyState, hostOf, hostProblem, missingDeployFiles, normaliseHost, repoProblem,
-  serverProblem, StepId, STEPS, stepNumber, suggestCredentialName, suggestFolder, suggestProjectName,
-  usableAsSavedCredential, WizardState,
+  credentialNameProblem, detectsDatabase, emptyState, hostOf, hostProblem, missingDeployFiles, normaliseHost,
+  repoProblem, serverProblem, StepId, STEPS, stepNumber, suggestCredentialName, suggestFolder,
+  suggestProjectName, usableAsSavedCredential, WizardState,
 } from './wizard';
 import styles from './Styles/DirectDeploy.module.css';
 
@@ -728,6 +728,18 @@ export default function DirectDeployWizard() {
 
         {phase === 'review' && (
           <>
+            <div className={styles.summary}>
+              <span className={styles.fieldLabel}>What this project gets</span>
+              <ul className={styles.list}>
+                <li>It builds and runs on its server, and the previous version is kept for rollback.</li>
+                <li>Logs and a terminal for that server.</li>
+                {detectsDatabase(state.analysis) && (
+                  <li>A Database tab for the database in your compose file, where backups can be turned on.</li>
+                )}
+                <li>Monitoring for the server.</li>
+              </ul>
+            </div>
+
             <div className={styles.summary}>
               <span className={styles.fieldLabel}>What will happen</span>
               <ul className={styles.list}>

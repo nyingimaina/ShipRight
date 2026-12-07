@@ -83,7 +83,7 @@ public class HostScopedRouteTests
                  {
                      "/api/git/inspect", "/api/git/compose", "/api/bootstrap/plan", "/api/bootstrap/apply",
                      "/api/jit/{id}/config", "/api/jit/{id}/dry-run", "/api/jit/{id}/deploy",
-                     "/api/servers", "/api/projects",
+                     "/api/servers", "/api/projects", "/api/project-groups",
                  })
         {
             Assert.IsTrue(routes.Any(pattern => pattern.Equals(required, StringComparison.OrdinalIgnoreCase)),

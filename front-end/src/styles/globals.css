@@ -273,3 +273,13 @@ html body [class*="SidekickMenu-module_container"] { font-family: inherit; }
   animation: alive-pulse 1.4s ease-in-out infinite;
   flex-shrink: 0;
 }
+
+/* Project groups: a quiet, fixed palette. Colour is never the only signal (there is a name and a count). */
+:root {
+  --group-1: #C9A84C;
+  --group-2: #5B9BD5;
+  --group-3: #3D9970;
+  --group-4: #9B7BD4;
+  --group-5: #4FB3B3;
+  --group-6: #C97B84;
+}

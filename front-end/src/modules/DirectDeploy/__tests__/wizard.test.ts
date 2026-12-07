@@ -1,8 +1,8 @@
 import {
   branchAfterInspection, branchProblem, buildRequest, buildableServices, composeFromDockerfiles,
-  consequenceSummary, credentialNameProblem, emptyState, hostOf, hostProblem, missingDeployFiles,
-  normaliseHost, parseEnv, repoProblem, serverProblem, stepNumber, suggestCredentialName, suggestFolder,
-  useDeployKey, usableAsSavedCredential,
+  consequenceSummary, credentialNameProblem, detectsDatabase, emptyState, hostOf, hostProblem,
+  missingDeployFiles, normaliseHost, parseEnv, repoProblem, serverProblem, stepNumber,
+  suggestCredentialName, suggestFolder, useDeployKey, usableAsSavedCredential,
 } from '../wizard';
 import type { ComposeAnalysis, GitInspection } from '@/shared/types/IBootstrap';
 
@@ -145,8 +145,7 @@ describe('server step', () => {
   });
 });
 
-describe('saved tokens', () => {
-  it('reads the host from an https address and refuses anything else', () => {
+describe('saved tokens', () => {  it('reads the host from an https address and refuses anything else', () => {
     expect(hostOf('https://github.com/acme/shop.git')).toBe('github.com');
     expect(hostOf('https://user@github.com/acme/shop')).toBe('github.com');
     expect(hostOf('git@github.com:acme/shop.git')).toBe('');
@@ -251,5 +250,21 @@ describe('request and review', () => {
   it('numbers the steps for the progress rail', () => {
     expect(stepNumber('repo')).toBe(1);
     expect(stepNumber('review')).toBe(4);
+  });
+});
+
+describe('database detection', () => {
+  it('notices a database service by its image or its name', () => {
+    const byImage = analysis({
+      services: [{ name: 'store', image: 'mariadb:11', build: null, ports: [], environment: [], mounts: [], privileged: false, networkMode: null }],
+    });
+    const byName = analysis({
+      services: [{ name: 'postgres-db', image: 'custom:1', build: null, ports: [], environment: [], mounts: [], privileged: false, networkMode: null }],
+    });
+
+    expect(detectsDatabase(byImage)).toBe(true);
+    expect(detectsDatabase(byName)).toBe(true);
+    expect(detectsDatabase(analysis())).toBe(false);
+    expect(detectsDatabase(null)).toBe(false);
   });
 });

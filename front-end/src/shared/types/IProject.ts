@@ -92,6 +92,8 @@ export interface IProject {
   name: string;
   version?: number;
   serverId?: string;
+  /** The group this project is listed in; undefined/null means ungrouped. */
+  groupId?: string | null;
   type?: ProjectType;
   features?: IFreeformFeatures;
   services: IServiceConfig[];
@@ -186,6 +188,15 @@ export interface IScriptResource {
   projectId?: string;
   workingDirectory?: string;
   variables?: Record<string, string>;
+  createdAt: string;
+  modifiedAt: string;
+}
+
+export interface IProjectGroup {
+  id: string;
+  /** One level at most: a group with a parent is shown inside it. */
+  parentId?: string | null;
+  name: string;
   createdAt: string;
   modifiedAt: string;
 }

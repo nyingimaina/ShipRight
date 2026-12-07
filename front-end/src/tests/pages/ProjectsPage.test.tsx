@@ -24,8 +24,11 @@ jest.mock('jattac.libs.web.overflow-menu', () => ({
   ),
 }));
 jest.mock('jattac.libs.web.zest-responsive-layout', () => ({
-  ZestResponsiveLayout: ({ children, sidePane }: { children: React.ReactNode; sidePane?: { visible: boolean; title: string } }) => (
-    <div>{children}{sidePane?.visible && <aside aria-label="side pane">{sidePane.title}</aside>}</div>
+  ZestResponsiveLayout: ({ children, sidePane }: {
+    children: React.ReactNode;
+    sidePane?: { visible: boolean; title: string; content?: React.ReactNode };
+  }) => (
+    <div>{children}{sidePane?.visible && <aside aria-label="side pane">{sidePane.title}{sidePane.content}</aside>}</div>
   ),
 }));
 jest.mock('../../modules/AppShell/AppShell', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
@@ -51,6 +54,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   query = {};
   mockMode = 'desktop';
+  window.localStorage.clear();
   mocked.get.mockImplementation((async (url: string) => (url === '/api/projects' ? [SHOP, BLOG] : [])) as never);
   mocked.delete.mockResolvedValue(undefined as never);
 });
@@ -179,5 +183,56 @@ describe('opening a project by address', () => {
     query = { detail: 'p9' };
     render(<ProjectList />);
     expect(screen.getByText('detail of p9')).toBeInTheDocument();
+  });
+});
+
+describe('project groups', () => {
+  const ACME = { id: 'acme', name: 'Acme', parentId: null, createdAt: '', modifiedAt: '' };
+  const BETA = { id: 'beta', name: 'Beta', parentId: null, createdAt: '', modifiedAt: '' };
+
+  const withGroups = (projects: unknown[], groups: unknown[]) => {
+    mocked.get.mockImplementation((async (url: string) =>
+      url === '/api/projects' ? projects : url === '/api/project-groups' ? groups : []) as never);
+  };
+
+  it('lists projects under their group with a count, and folds it', async () => {
+    withGroups([{ ...SHOP, groupId: 'acme' }, { ...BLOG, groupId: 'acme' }], [ACME]);
+    render(<ProjectList />);
+
+    const header = await screen.findByRole('button', { name: /Acme/ });
+    expect(within(header).getByText('2 projects')).toBeInTheDocument();
+    expect(header).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Shop')).toBeInTheDocument();
+
+    fireEvent.click(header);
+    expect(header).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Shop')).not.toBeInTheDocument();
+  });
+
+  it('moves a project into another group from its menu', async () => {
+    withGroups([{ ...SHOP, groupId: 'acme' }], [ACME, BETA]);
+    mocked.put.mockResolvedValue({} as never);
+    render(<ProjectList />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to group…' }));
+    const pane = await screen.findByLabelText('side pane');
+    fireEvent.change(within(pane).getByLabelText('Group'), { target: { value: 'beta' } });
+    fireEvent.click(within(pane).getByRole('button', { name: 'Move' }));
+
+    await waitFor(() => expect(mocked.put).toHaveBeenCalledWith(
+      '/api/projects/p1', expect.objectContaining({ id: 'p1', groupId: 'beta' })));
+  });
+
+  it('creates a group from the side pane', async () => {
+    mocked.post.mockResolvedValue({} as never);
+    render(<ProjectList />);
+    await screen.findByText('Shop');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    const pane = await screen.findByLabelText('side pane');
+    fireEvent.change(within(pane).getByLabelText('Name'), { target: { value: 'Acme' } });
+    fireEvent.click(within(pane).getByRole('button', { name: 'Create group' }));
+
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/api/project-groups', { name: 'Acme' }));
   });
 });
