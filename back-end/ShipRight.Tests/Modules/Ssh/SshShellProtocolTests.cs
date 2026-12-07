@@ -38,6 +38,15 @@ public class SshShellProtocolTests
     }
 
     [TestMethod]
+    public void Ping_IsRecognised_AndNothingElseIs()
+    {
+        Assert.IsTrue(SshShellProtocol.IsPing("""{"type":"ping"}"""));
+        Assert.IsFalse(SshShellProtocol.IsPing("""{"type":"pong"}"""));
+        Assert.IsFalse(SshShellProtocol.IsPing("not json"));
+        Assert.IsFalse(SshShellProtocol.TryParseControl("""{"type":"ping"}""", out _));
+    }
+
+    [TestMethod]
     public void AStartFolder_IsQuotedForTheShell()
     {
         Assert.AreEqual("'/srv/app'", SshShellProtocol.Quote("/srv/app"));

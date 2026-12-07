@@ -78,6 +78,7 @@ public static class SshShellRouter
             using var keyFile = await SshKeyLoader.LoadAsync(keyPath);
             client = new SshClient(host, username, keyFile);
             client.ConnectionInfo.Timeout = TimeSpan.FromSeconds(30);
+            client.KeepAliveInterval = TimeSpan.FromSeconds(30);
             client.HostKeyReceived += (_, e) =>
             {
                 var fingerprint = BitConverter.ToString(e.FingerPrint).Replace("-", ":").ToLowerInvariant();
@@ -97,7 +98,7 @@ public static class SshShellRouter
             // ShellStream.Read blocks, so both pumps run on their own work item; awaiting the first one inline would
             // never reach the input pump.
             var output = Task.Run(() => PumpOutputAsync(socket, shell, sendLock, sessionKey, cts.Token), cts.Token);
-            var input = Task.Run(() => PumpInputAsync(socket, shell, cts.Token), cts.Token);
+            var input = Task.Run(() => PumpInputAsync(socket, shell, sendLock, cts.Token), cts.Token);
             await Task.WhenAny(output, input);
 
             cts.Cancel();
@@ -155,7 +156,7 @@ public static class SshShellRouter
         }
     }
 
-    private static async Task PumpInputAsync(WebSocket socket, ShellStream shell, CancellationToken ct)
+    private static async Task PumpInputAsync(WebSocket socket, ShellStream shell, SemaphoreSlim sendLock, CancellationToken ct)
     {
         var buffer = new byte[BufferSize];
         using var message = new MemoryStream();
@@ -177,9 +178,19 @@ public static class SshShellRouter
                 {
                     if (payload.Length > 0) { shell.Write(payload, 0, payload.Length); shell.Flush(); }
                 }
-                else if (SshShellProtocol.TryParseControl(Encoding.UTF8.GetString(payload), out var resize))
+                else
                 {
-                    shell.ChangeWindowSize((uint)resize.Columns, (uint)resize.Rows, 0, 0);
+                    var text = Encoding.UTF8.GetString(payload);
+                    if (SshShellProtocol.IsPing(text))
+                    {
+                        await sendLock.WaitAsync(ct);
+                        try { await SendTextAsync(socket, """{"type":"pong"}""", ct); }
+                        finally { sendLock.Release(); }
+                    }
+                    else if (SshShellProtocol.TryParseControl(text, out var resize))
+                    {
+                        shell.ChangeWindowSize((uint)resize.Columns, (uint)resize.Rows, 0, 0);
+                    }
                 }
             }
         }

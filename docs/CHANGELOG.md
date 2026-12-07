@@ -2,6 +2,24 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.21.1 — a terminal that says it is opening, and keeps itself alive
+
+Opening a shell can take a few seconds while SSH signs in, so the terminal now shows a spinner and “Opening a terminal
+on …” instead of a blank rectangle, then gets out of the way. A reconnect shows the same overlay with the countdown and
+a “Reconnect now” button.
+
+- **Kept alive, not quietly dropped.** SSH keepalives every 30 s, plus a small ping every 25 s. If nothing at all
+  arrives for 70 s the socket is treated as dead, which catches half-open connections that never fire `onclose`.
+- **Reconnects on its own**, immediately first and then 2 s, 5 s, 10 s and 20 s (five attempts), keeping the scrollback
+  on screen. **Disconnect** is there when you want it to stop; **Reconnect** starts a fresh one.
+- A server that explains why it cannot start (no key, no host) is not retried in a loop — the reason stays on screen.
+
+**Quick commands no longer know what ShipRight runs.** They now describe what a server is doing: what is running, logs
+from the newest container, logs from the last stopped container, why a container stopped (name, exit code, OOM),
+memory and disk, listening ports, and — when a project folder is known — `docker compose ps` and the images to deploy.
+Where a container is needed the shell picks it (`docker ps -lq`, `status=exited`) instead of naming `shipright-db` or
+`shipright-app`.
+
 ## 4.21.0 — a real terminal, and Direct Deploy first
 
 **Terminals are real terminals now.** The one-command-at-a-time box is replaced by an xterm.js screen over a single SSH

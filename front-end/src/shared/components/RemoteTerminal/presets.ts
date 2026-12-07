@@ -6,34 +6,43 @@ export interface TerminalPreset {
   command: string;
 }
 
+/**
+ * Quick commands describe what a server or a stack is doing, not what ShipRight happens to run. Nothing here names a
+ * container or an image: where a container is needed, the shell picks the newest, or the one that stopped last, so it
+ * works for any compose project, database or app.
+ */
 export const TERMINAL_PRESETS: TerminalPreset[] = [
   {
-    label: 'Why is the database down?',
-    hint: 'Shows the database’s last messages, whether it crashed or ran out of memory, and how much memory is free.',
-    command: "docker logs --tail 40 shipright-db; docker inspect shipright-db -f '{{.State.ExitCode}} oom={{.State.OOMKilled}}'; free -m",
-  },
-  { label: 'Database logs', hint: 'The last 40 lines the database printed.', command: 'docker logs --tail 40 shipright-db' },
-  {
-    label: 'Database crash reason',
-    hint: 'Exit code of the database container (0 = clean) and whether the server killed it for using too much memory.',
-    command: "docker inspect shipright-db -f '{{.State.ExitCode}} oom={{.State.OOMKilled}}'",
-  },
-  { label: 'App logs', hint: 'The last 40 lines the ShipRight app printed.', command: 'docker logs --tail 40 shipright-app' },
-  {
-    label: 'Running containers',
-    hint: 'Every container with the image version it runs and whether it is healthy.',
+    label: 'What is running?',
+    hint: 'Every container on this server, with the image it runs and whether it is healthy.',
     command: "docker ps -a --format 'table {{.Names}}\\t{{.Image}}\\t{{.Status}}'",
   },
-  { label: 'Memory and disk', hint: 'Free memory and free disk space on this server.', command: 'free -m; df -h /' },
   {
-    label: 'Images to deploy',
-    hint: 'The image versions the compose file would pull right now.',
-    command: "cd '{dir}' && docker compose config --images",
+    label: 'Logs from the newest container',
+    hint: 'The last 40 lines from the container that started most recently — whichever stack it belongs to.',
+    command: `id=$(docker ps -lq); [ -n "$id" ] && docker logs --tail 40 "$id" || echo 'No running containers.'`,
   },
   {
-    label: 'Deploy history',
-    hint: 'The last entries of the log ShipRight keeps on the server for Prepare and Deploy.',
-    command: 'tail -n 30 ~/.shipright/checkpoints.log',
+    label: 'Logs from the last stopped container',
+    hint: 'The last 40 lines from the container that stopped most recently. Useful when something died.',
+    command: `id=$(docker ps -aq --filter status=exited | head -1); [ -n "$id" ] && docker logs --tail 40 "$id" || echo 'No stopped containers.'`,
+  },
+  {
+    label: 'Why did it stop?',
+    hint: 'Each container’s name, exit code (0 = clean) and whether the server killed it for using too much memory.',
+    command: `ids=$(docker ps -aq); [ -n "$ids" ] && docker inspect -f '{{.Name}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' $ids || echo 'No containers.'`,
+  },
+  { label: 'Memory and disk', hint: 'Free memory and free disk space on this server.', command: 'free -m; df -h /' },
+  { label: 'Listening ports', hint: 'The TCP and UDP ports this server is listening on.', command: 'ss -tuln' },
+  {
+    label: 'Compose services',
+    hint: 'The services in the compose file in this project folder, with their state and ports.',
+    command: `cd '{dir}' && docker compose ps`,
+  },
+  {
+    label: 'Images to deploy',
+    hint: 'The image versions this project’s compose file would pull right now.',
+    command: `cd '{dir}' && docker compose config --images`,
   },
 ];
 

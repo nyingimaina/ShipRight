@@ -70,6 +70,12 @@ const written = () => term().written;
 const sentText = (socket = FakeSocket.last) =>
   socket.sent.map(item => typeof item === 'string' ? item : new TextDecoder().decode(item));
 
+/** The server opens the shell, then says it is ready; only then is the terminal usable. */
+const connect = (socket = FakeSocket.last) => {
+  socket.open();
+  socket.deliver(JSON.stringify({ type: 'ready' }));
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   FakeSocket.all = [];
@@ -78,6 +84,8 @@ beforeEach(() => {
     value: { writeText: jest.fn().mockResolvedValue(undefined) },
   });
 });
+
+afterEach(() => jest.useRealTimers());
 
 describe('RemoteTerminal', () => {
   it('opens the server socket or the project socket, upgraded from the page scheme', async () => {
@@ -89,11 +97,27 @@ describe('RemoteTerminal', () => {
     await waitFor(() => expect(FakeSocket.last.url).toBe('ws://localhost/api/projects/p1/ssh/shell'));
   });
 
+  it('shows that a terminal is opening, then gets out of the way', async () => {
+    render(<RemoteTerminal serverId="s1" serverLabel="u@h" />);
+    await waitFor(() => expect(FakeSocket.last).toBeDefined());
+
+    expect(screen.getByText(/Opening a terminal on u@h/)).toBeInTheDocument();
+    expect(screen.getByText(/usually takes a few seconds/i)).toBeInTheDocument();
+
+    act(() => FakeSocket.last.open());
+
+    expect(screen.getByText(/Opening a terminal on u@h/)).toBeInTheDocument();
+
+    act(() => FakeSocket.last.deliver(JSON.stringify({ type: 'ready' })));
+
+    expect(screen.queryByText(/Opening a terminal on u@h/)).not.toBeInTheDocument();
+  });
+
   it('is a real screen: it reports live, sends its size, and writes binary output as it arrives', async () => {
     render(<RemoteTerminal serverId="s1" serverLabel="u@h" />);
     await waitFor(() => expect(FakeSocket.last).toBeDefined());
 
-    act(() => FakeSocket.last.open());
+    act(() => connect());
 
     expect(screen.getByText('Live')).toBeInTheDocument();
     expect(JSON.parse(sentText()[0])).toEqual({ type: 'resize', cols: 100, rows: 30 });
@@ -127,24 +151,65 @@ describe('RemoteTerminal', () => {
     await waitFor(() => expect(FakeSocket.last).toBeDefined());
 
     expect(screen.getByRole('button', { name: 'Images to deploy' })).toBeDisabled();
-    act(() => FakeSocket.last.open());
+    act(() => connect());
 
     fireEvent.click(screen.getByRole('button', { name: 'Images to deploy' }));
 
     expect(sentText().filter(t => !t.startsWith('{')).join('')).toBe("cd '/srv/app' && docker compose config --images\r");
   });
 
-  it('says when the connection closed and offers a reconnect', async () => {
+  it('reconnects on its own after an unexpected drop, keeping the screen', async () => {
     render(<RemoteTerminal serverId="s1" serverLabel="u@h" />);
     await waitFor(() => expect(FakeSocket.last).toBeDefined());
-    act(() => FakeSocket.last.open());
+    act(() => connect());
+    act(() => FakeSocket.last.deliver(new TextEncoder().encode('kept\r\n').buffer));
 
     act(() => FakeSocket.last.close());
-    expect(screen.getByText('Connection closed')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
-    await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
-    expect(FakeSocket.last.url).toBe('ws://localhost/api/servers/s1/ssh/shell');
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(screen.getByText(/Opening a terminal on u@h/)).toBeInTheDocument();
+    expect(written()).toContain('kept');
+
+    act(() => connect());
+    expect(screen.getByText('Live')).toBeInTheDocument();
+  });
+
+  it('stays disconnected when the person asks it to', async () => {
+    render(<RemoteTerminal serverId="s1" serverLabel="u@h" />);
+    await waitFor(() => expect(FakeSocket.last).toBeDefined());
+    act(() => connect());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+
+    expect(screen.getByText('Connection closed')).toBeInTheDocument();
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeInTheDocument();
+  });
+
+  it('does not retry forever when the server says why it cannot start', async () => {
+    render(<RemoteTerminal serverId="s1" serverLabel="u@h" />);
+    await waitFor(() => expect(FakeSocket.last).toBeDefined());
+    act(() => connect());
+
+    act(() => FakeSocket.last.deliver(JSON.stringify({ type: 'error', message: 'No key for this server.' })));
+    act(() => FakeSocket.last.close());
+
+    expect(screen.getByRole('alert')).toHaveTextContent('No key for this server.');
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it('sends a heartbeat while idle, and reconnects if the link goes quiet', async () => {
+    jest.useFakeTimers();
+    render(<RemoteTerminal serverId="s1" serverLabel="u@h" />);
+    act(() => FakeSocket.last.open());
+
+    act(() => jest.advanceTimersByTime(25_000));
+    expect(sentText().some(item => item.includes('"type":"ping"'))).toBe(true);
+
+    act(() => jest.advanceTimersByTime(50_000));
+    expect(FakeSocket.all).toHaveLength(2);
+
+    jest.useRealTimers();
   });
 
   it('shows the reason the shell could not start', async () => {

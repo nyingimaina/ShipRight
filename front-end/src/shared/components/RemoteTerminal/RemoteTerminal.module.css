@@ -33,6 +33,8 @@
 .live { color: var(--text-secondary); }
 .live::before { background: var(--success); box-shadow: 0 0 0 3px rgba(61, 153, 112, 0.15); }
 .connecting::before { background: var(--accent); animation: terminalPulse 1.1s ease-in-out infinite; }
+.reconnecting { color: var(--text-secondary); }
+.reconnecting::before { background: var(--accent); animation: terminalPulse 1.1s ease-in-out infinite; }
 .status.error { color: var(--error); }
 .status.error::before { background: var(--error); }
 
@@ -68,6 +70,8 @@
 .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chip:disabled { opacity: 0.5; cursor: not-allowed; }
 
+.screenWrap { position: relative; }
+
 .screen {
   height: 460px;
   max-height: 64vh;
@@ -94,7 +98,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .action, .chip { transition: none; }
-  .connecting::before { animation: none; }
+  .connecting::before, .reconnecting::before { animation: none; }
+  .spinner { animation: none; }
 }
 
 @media (max-width: 560px) {
@@ -102,3 +107,44 @@
   .barActions { margin-left: 0; width: 100%; }
   .screen { height: 52vh; }
 }
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  border-radius: 12px;
+  background: var(--bg-input);
+  color: var(--text-secondary);
+}
+.spinner {
+  width: 22px;
+  height: 22px;
+  margin-bottom: 4px;
+  border: 2px solid var(--border-medium);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: terminalSpin 0.9s linear infinite;
+}
+.overlayTitle { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+.overlayHint { margin: 0; font-size: 12px; color: var(--text-muted); }
+.overlayAction {
+  margin-top: 4px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-medium);
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.overlayAction:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@keyframes terminalSpin { to { transform: rotate(360deg); } }

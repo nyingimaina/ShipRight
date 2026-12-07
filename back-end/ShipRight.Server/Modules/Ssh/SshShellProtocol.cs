@@ -43,6 +43,19 @@ public static class SshShellProtocol
     public static string? ChangeDirectory(string? folder) =>
         string.IsNullOrWhiteSpace(folder) ? null : $"cd {Quote(folder.Trim())} 2>/dev/null";
 
+    /// <summary>The browser's liveness check. It is the only text the server answers with a pong.</summary>
+    public static bool IsPing(string payload)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(payload);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("type", out var type)
+                && type.GetString() == "ping";
+        }
+        catch (JsonException) { return false; }
+    }
+
     /// <summary>
     /// A browser always sends Origin on a WebSocket handshake. Refusing a foreign origin stops another site from
     /// opening a terminal with the person's cookie. A missing Origin is not a browser, and no worse than the
