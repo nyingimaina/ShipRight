@@ -3,6 +3,39 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.22.0 — the branch you choose is the branch it reads, and a managed HTTPS option
+
+Result — deployed 2026-12-08 07:41 UTC as `r53-a2890e0` (commit `a2890e0`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.22.0` / `4.22.0`, `Cloud`, healthy (`startedAt` 07:41:41Z) |
+| Container | `shipright/app:r53-a2890e0`; previous `r51-a1bae5a` |
+| Migrations / data | unchanged; 4 existing projects loaded at startup |
+| Release state | current `r53-a2890e0`, previous `r51-a1bae5a`, no attention |
+| Rollback | `r51-a1bae5a` |
+
+Two earlier attempts failed on lost SSH contact (`SocketError 10053`) and a local app shutdown mid-deploy; recover rolled
+back to `r51` and removed the unfinished release, then a clean deploy produced `r53` (the unused `r52` tag was consumed
+by the failed attempt).
+
+What changed:
+
+- **Inspection is branch-aware.** `/api/git/inspect` accepts a branch, the wizard re-reads when the branch changes, and
+  “What we found” shows the default branch, the branch read, every Dockerfile path and the notes. Suffix names
+  (`api.Dockerfile`, `app.dockerfile`) are found; `.devteam`, `node_modules`, `vendor`, `bin`, `obj` etc. are skipped
+  with a note; duplicate leaf folders get unique compose service names; a truncated GitHub tree is reported.
+- **Verified against Qonsol**: default `master` found `Dockerfile` and `frontend/Dockerfile`; `feature/docker-deployment`
+  found `backend/Qonsol.Api/Dockerfile` plus `frontend/Dockerfile`; the `.devteam` pack template was skipped.
+- **Managed public HTTPS (opt-in).** A server may carry a base domain; a web project then gets a suggested hostname and
+  a checkbox that is **off unless enabled**. On deploy the chosen service is published on a stable loopback port via the
+  generated compose override, and one shared Caddy per server is validated, started or reloaded with automatic TLS.
+  Existing 80/443 listeners are never displaced; a failed config is restored; old edits keep their stored networking.
+
+Not exercised in production yet: installing the shared Caddy on a server with free 80/443. The self project has its own
+Caddy and no base domain, so the feature stayed dormant. First live use should be a staging project with a real domain
+pointing at the server and ports 80/443 open.
+
 ## 4.21.1 — a terminal that says it is opening, and keeps itself alive
 
 Result — deployed 2026-12-07 17:28 UTC as `r51-a1bae5a` (commit `a1bae5a`):
