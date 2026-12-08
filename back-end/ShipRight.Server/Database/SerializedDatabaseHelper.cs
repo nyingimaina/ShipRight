@@ -16,6 +16,9 @@ public class SerializedDatabaseHelper<TIdentifier> : IDatabaseHelper<TIdentifier
     private readonly Func<IDatabaseHelper<TIdentifier>> _factory;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly AsyncLocal<bool> _ownsTransaction = new();
+    private readonly AsyncLocal<long> _transactionToken = new();
+    private long _activeTransaction;
+    private long _nextTransaction;
     private IDatabaseHelper<TIdentifier> _inner;
     private bool _disposed;
 
@@ -43,6 +46,9 @@ public class SerializedDatabaseHelper<TIdentifier> : IDatabaseHelper<TIdentifier
             }
 
             _ownsTransaction.Value = true;
+            var token = Interlocked.Increment(ref _nextTransaction);
+            Volatile.Write(ref _activeTransaction, token);
+            _transactionToken.Value = token;
         }
         catch
         {
@@ -76,6 +82,8 @@ public class SerializedDatabaseHelper<TIdentifier> : IDatabaseHelper<TIdentifier
         finally
         {
             _ownsTransaction.Value = false;
+            _transactionToken.Value = 0;
+            Volatile.Write(ref _activeTransaction, 0);
             _gate.Release();
         }
     }
@@ -99,6 +107,8 @@ public class SerializedDatabaseHelper<TIdentifier> : IDatabaseHelper<TIdentifier
         finally
         {
             _ownsTransaction.Value = false;
+            _transactionToken.Value = 0;
+            Volatile.Write(ref _activeTransaction, 0);
             _gate.Release();
         }
     }
@@ -129,7 +139,8 @@ public class SerializedDatabaseHelper<TIdentifier> : IDatabaseHelper<TIdentifier
     /// </summary>
     private async Task<T> RunAsync<T>(Func<IDatabaseHelper<TIdentifier>, Task<T>> work)
     {
-        if (_ownsTransaction.Value)
+        var token = _transactionToken.Value;
+        if (token != 0 && token == Volatile.Read(ref _activeTransaction))
             return await work(_inner);
 
         await _gate.WaitAsync();
@@ -166,6 +177,10 @@ public class SerializedDatabaseHelper<TIdentifier> : IDatabaseHelper<TIdentifier
     {
         if (ex is MySqlException mysql)
         {
+            // A leaked background task from a request transaction can collide with the shared connection. Replacing
+            // the connection closes the stray reader and lets the next operation proceed on a clean one.
+            if (mysql.Message.Contains("open DataReader", StringComparison.OrdinalIgnoreCase)) return true;
+
             // 2002/2003 cannot connect, 2006/2013/2026/2055 connection lost, 1040 too many connections,
             // 1152-1161 aborted/killed, 1927/4031 idle timeout.
             return mysql.Number is 2002 or 2003 or 2006 or 2013 or 2026 or 2055

@@ -1,7 +1,7 @@
 import {
   branchAfterInspection, branchProblem, buildRequest, buildableServices, composeFromDockerfiles,
-  consequenceSummary, credentialNameProblem, detectsDatabase, emptyState, hostOf, hostProblem,
-  missingDeployFiles, networkProblem, normaliseHost, parseEnv, repoProblem, serverProblem, stepNumber,
+  consequenceSummary, credentialNameProblem, detectsDatabase, emptyState, envTemplate, hostOf, hostProblem,
+  mergeEnvText, missingDeployFiles, networkProblem, normaliseHost, parseEnv, repoProblem, serverProblem, stepNumber,
   suggestCredentialName, suggestFolder, suggestedHostname, supportServicesFor, useDeployKey, usableAsSavedCredential, webCandidate,
 } from '../wizard';
 import type { ComposeAnalysis, GitInspection } from '@/shared/types/IBootstrap';
@@ -68,6 +68,31 @@ describe('repository step', () => {
     expect(branchProblem('../main')).toContain('letters, digits');
     expect(branchProblem('release/2.1')).toBeNull();
     expect(branchProblem('with space')).toContain('letters, digits');
+  });
+});
+
+describe('environment placeholders', () => {
+  const withVars = analysis({
+    variables: [
+      { name: 'DB_PASSWORD', likelySecret: true, hasDefault: false },
+      { name: 'PUBLIC_URL', likelySecret: false, hasDefault: true },
+    ],
+  });
+
+  it('lists the compose variables, keeping a defaulted one optional', () => {
+    const text = envTemplate(withVars, [{ kind: 'postgres', service: 'postgres', image: 'postgres:16-alpine', evidence: 'x' }]);
+    expect(text).toContain('DB_PASSWORD=');
+    expect(text).toContain('# PUBLIC_URL=');
+    expect(text).toContain('POSTGRES_PASSWORD=');
+  });
+
+  it('adds only the missing keys, never replacing a filled value', () => {
+    const merged = mergeEnvText('DB_PASSWORD=already-set\n', withVars,
+      [{ kind: 'postgres', service: 'postgres', image: 'postgres:16-alpine', evidence: 'x' }]);
+
+    expect(merged).toContain('DB_PASSWORD=already-set');
+    expect(merged.match(/DB_PASSWORD=/g)).toHaveLength(1);
+    expect(merged).toContain('POSTGRES_PASSWORD=');
   });
 });
 

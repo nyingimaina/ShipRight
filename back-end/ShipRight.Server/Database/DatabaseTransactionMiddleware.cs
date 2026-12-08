@@ -5,7 +5,11 @@ namespace ShipRight.Database;
 
 public class DatabaseTransactionMiddleware
 {
-    private static readonly string[] ExcludedPrefixes = ["/api/builds/", "/api/health", "/api/fs/"];
+    // Deploy/operation endpoints return 202 and continue on a background task. That task inherits the request's
+    // AsyncLocal transaction ownership and would bypass the database gate after the request commits, which surfaces as
+    // "There is already an open DataReader". These endpoints do not need a request transaction.
+    private static readonly string[] ExcludedPrefixes =
+        ["/api/builds/", "/api/jit/", "/api/health", "/api/fs/"];
 
     private readonly RequestDelegate _next;
 

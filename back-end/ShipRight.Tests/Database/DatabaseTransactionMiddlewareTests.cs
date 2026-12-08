@@ -114,6 +114,7 @@ public class DatabaseTransactionMiddlewareTests
         var middleware = Middleware(() => { });
 
         await middleware.InvokeAsync(Context(HttpMethods.Post, "/api/health"), helper);
+        await middleware.InvokeAsync(Context(HttpMethods.Post, "/api/jit/shipright/deploy"), helper);
 
         Assert.AreEqual(0, helper.BeginCount);
     }

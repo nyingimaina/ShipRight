@@ -1,7 +1,7 @@
 /** Pure rules for the Direct Deploy wizard. They mirror the server's bootstrap rules so a bad step is caught on screen. */
 
 import type {
-  BootstrapRequest, BootstrapServiceInput, ComposeAnalysis, GitInspection,
+  BootstrapRequest, BootstrapServiceInput, ComposeAnalysis, DetectedSupport, GitInspection,
 } from '@/shared/types/IBootstrap';
 
 export type StepId = 'repo' | 'found' | 'target' | 'review';
@@ -435,6 +435,46 @@ export function networkProblem(networking: NetworkingForm): string | null {
   if (!networking.service.trim()) return 'Choose the service the proxy should reach.';
   if (!(networking.port > 0 && networking.port <= 65535)) return 'Enter the port the app listens on inside its container.';
   return null;
+}
+
+/** Env keys the generated supporting services need; the compose file references them but does not set them. */
+const SUPPORT_ENV: Record<string, string[]> = {
+  postgres: ['POSTGRES_PASSWORD'],
+  mysql: ['MYSQL_ROOT_PASSWORD'],
+  mssql: ['MSSQL_SA_PASSWORD'],
+};
+
+/**
+ * The environment lines the compose file expects. Variables with a compose default are shown as comments so an empty
+ * value cannot accidentally override the default; everything else is a real blank line ready to fill.
+ */
+export function envTemplate(analysis: ComposeAnalysis | null, support: DetectedSupport[] = []): string {
+  if (!analysis) return '';
+  const lines: string[] = [];
+  for (const variable of analysis.variables) {
+    lines.push(variable.hasDefault
+      ? `# ${variable.name}=   (optional; compose has a default)`
+      : `${variable.name}=`);
+  }
+  for (const item of support) {
+    for (const name of SUPPORT_ENV[item.kind] ?? []) {
+      if (!lines.some(line => line.startsWith(`${name}=`))) lines.push(`${name}=`);
+    }
+  }
+  return lines.join('\n');
+}
+
+/** Adds only the missing keys to what the person already typed; a filled value is never replaced. */
+export function mergeEnvText(existing: string, analysis: ComposeAnalysis | null, support: DetectedSupport[] = []): string {
+  const template = envTemplate(analysis, support);
+  if (!template) return existing;
+  const present = new Set(Object.keys(parseEnv(existing)));
+  const missing = template.split('\n').filter(line => {
+    if (line.startsWith('#') || !line.includes('=')) return false;
+    return !present.has(line.slice(0, line.indexOf('=')).trim());
+  });
+  if (missing.length === 0) return existing;
+  return [existing.trimEnd(), ...missing].filter(Boolean).join('\n');
 }
 
 /** A warning about what will happen, in plain words, before anything is created. */

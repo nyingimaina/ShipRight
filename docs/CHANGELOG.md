@@ -2,6 +2,23 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.23.2 - no more "open DataReader", and env names ready to fill
+
+**The database stop is fixed.** Long-running deploy endpoints return `202` and continue on a background task. That
+task inherited the request's transaction ownership, so after the request committed it could use the shared connection
+while another request was reading - "There is already an open DataReader associated with this Connection".
+
+- Deploy/operation endpoints (`/api/jit/…`) no longer open a request transaction; they do not need one.
+- Transaction ownership now carries a generation token. Once a transaction commits or rolls back, a task that
+  inherited it can no longer bypass the database gate.
+- An `open DataReader` is treated as a transient connection failure: the connection is replaced and the operation
+  retried once, instead of leaving every later request poisoned.
+
+**The environment box is populated from the compose file.** When Direct Deploy reads a compose file, every `${VAR}` the
+file expects is listed in **Values your app needs**, ready to fill. Variables with a compose default are shown as
+optional comments so an empty value cannot override the default; the generated supporting services add their password
+placeholders. Existing values are never replaced; only missing names are appended.
+
 ## 4.23.1 - an existing project can ask its repository what changed
 
 The project Overview now has **Check the repository**. It re-reads the branch the project deploys, and reports:

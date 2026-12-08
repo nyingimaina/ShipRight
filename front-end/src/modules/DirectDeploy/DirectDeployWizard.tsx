@@ -14,9 +14,10 @@ import NewServerPane from '@/modules/ServerWizard/NewServerPane';
 import SeedComposePane, { GitSeedResult } from './SeedComposePane';
 import {
   branchAfterInspection, branchProblem, buildRequest, buildableServices, consequenceSummary,
-  credentialNameProblem, detectsDatabase, emptyState, hostOf, hostProblem, missingDeployFiles, networkProblem,
-  normaliseHost, repoProblem, serverProblem, StepId, STEPS, stepNumber, suggestCredentialName, suggestFolder,
-  suggestedHostname, suggestProjectName, usableAsSavedCredential, webCandidate, WizardState,
+  credentialNameProblem, detectsDatabase, emptyState, hostOf, hostProblem, mergeEnvText,
+  missingDeployFiles, networkProblem, normaliseHost, repoProblem, serverProblem, StepId, STEPS, stepNumber,
+  suggestCredentialName, suggestFolder, suggestedHostname, suggestProjectName, usableAsSavedCredential,
+  webCandidate, WizardState,
 } from './wizard';
 import styles from './Styles/DirectDeploy.module.css';
 
@@ -137,6 +138,7 @@ export default function DirectDeployWizard() {
         analysis: audit,
         composeFile: audit.path,
         services: buildableServices(audit),
+        envText: mergeEnvText(prev.envText, audit, prev.inspection?.support ?? []),
         networking: (() => {
           const candidate = webCandidate(audit);
           return {
@@ -712,7 +714,7 @@ export default function DirectDeployWizard() {
               <div>
                 <span className={styles.fieldLabel}>Settings the app expects</span>
                 <p className={styles.muted}>
-                  {state.analysis.variables.map(v => v.name).join(', ')}. You will add their values in the next step;
+                  Their names are already listed in <strong>Values your app needs</strong>. Fill the values there;
                   nothing is read from the repository.
                 </p>
               </div>
@@ -911,7 +913,10 @@ export default function DirectDeployWizard() {
               <textarea id="dd-env" className={styles.textarea} rows={4} value={state.envText}
                 placeholder={'DB_PASSWORD=…\nPUBLIC_URL=https://…'}
                 onChange={e => patch({ envText: e.target.value })} />
-              <p className={styles.hint}>One KEY=value per line. They are written to the server, never into an image.</p>
+              <p className={styles.hint}>
+                Names from the compose file are already listed. Fill one KEY=value per line; they are written to the
+                server, never into an image.
+              </p>
             </div>
 
             {error && <p className={styles.error}>{error}</p>}
