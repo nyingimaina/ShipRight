@@ -37,7 +37,7 @@ const mocked = api as jest.Mocked<typeof api>;
 
 const inspection = {
   url: 'https://github.com/acme/shop', provider: 'github', owner: 'acme', name: 'shop',
-  defaultBranch: 'main', private: false, repoId: 12, branches: ['main'],
+  defaultBranch: 'main', readBranch: 'main', truncated: false, private: false, repoId: 12, branches: ['main'],
   composeFiles: ['docker-compose.yml'], dockerfiles: ['Dockerfile'], services: [],
   suggestedComposeFile: 'docker-compose.yml', notes: [],
 };
@@ -109,9 +109,10 @@ describe('Direct Deploy wizard', () => {
 
     const built = await screen.findAllByText('web');
     expect(built.length).toBeGreaterThan(0);
-    expect(screen.getByText(/Dockerfile/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Dockerfile/).length).toBeGreaterThan(0);
     expect(mocked.post).toHaveBeenCalledWith('/api/git/inspect', {
       url: 'https://github.com/acme/shop',
+      branch: null,
       token: null,
       credentialResourceId: null,
     });
@@ -143,7 +144,7 @@ describe('Direct Deploy wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Look at my repository' }));
 
     expect(await screen.findByText('This repository cannot be deployed yet')).toBeInTheDocument();
-    expect(screen.getByText(/no compose file/i)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing to build on main/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Choose where it runs' })).toBeDisabled();
   });
 
@@ -191,6 +192,7 @@ describe('Direct Deploy wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Look at my repository' }));
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/api/git/inspect', {
       url: 'https://github.com/acme/shop',
+      branch: null,
       token: null,
       credentialResourceId: 'cred-1',
     }));
@@ -210,6 +212,7 @@ describe('Direct Deploy wizard', () => {
 
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/api/git/inspect', {
       url: 'https://github.com/acme/shop',
+      branch: null,
       token: null,
       credentialResourceId: 'cred-9',
     }));

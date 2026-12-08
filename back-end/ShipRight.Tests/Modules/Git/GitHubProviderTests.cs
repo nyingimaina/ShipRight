@@ -66,9 +66,20 @@ public class GitHubProviderTests
 
         var tree = await provider.GetTreeAsync(Url(), "main", null, default);
 
-        Assert.AreEqual(2, tree.Count);
-        Assert.AreEqual("blob", tree[0].Type);
-        Assert.AreEqual(10, tree[0].Size);
+        Assert.AreEqual(2, tree.Entries.Count);
+        Assert.AreEqual("blob", tree.Entries[0].Type);
+        Assert.AreEqual(10, tree.Entries[0].Size);
+        Assert.IsFalse(tree.Truncated);
+    }
+
+    [TestMethod]
+    public async Task ReportsATruncatedTree()
+    {
+        var (provider, _) = Create(_ => Json("""{"truncated":true,"tree":[]}"""));
+
+        var tree = await provider.GetTreeAsync(Url(), "main", null, default);
+
+        Assert.IsTrue(tree.Truncated);
     }
 
     [TestMethod]

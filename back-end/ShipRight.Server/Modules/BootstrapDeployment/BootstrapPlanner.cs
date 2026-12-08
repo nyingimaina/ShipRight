@@ -95,6 +95,7 @@ public static class BootstrapPlanner
             RemoteWorkingDir = workingDir,
             ManagedSshKey = managedKey,
             ManagedSshKeyAuthorized = false,
+            BaseDomain = (request.BaseDomain ?? string.Empty).Trim().ToLowerInvariant(),
             HealthCheckUrl = (request.HealthCheckUrl ?? string.Empty).Trim(),
         };
 
@@ -115,6 +116,16 @@ public static class BootstrapPlanner
                 branch,
                 pathPrefix.Length > 0 ? pathPrefix : null,
                 string.IsNullOrWhiteSpace(request.ProviderRepoId) ? null : request.ProviderRepoId.Trim()),
+            Networking = new ProjectNetworking
+            {
+                Enabled = request.ProxyEnabled && !string.IsNullOrWhiteSpace(request.Domain),
+                Hostname = (request.Domain ?? string.Empty).Trim().ToLowerInvariant(),
+                Service = (request.ProxyService ?? string.Empty).Trim(),
+                Port = request.ProxyEnabled && !string.IsNullOrWhiteSpace(request.Domain) ? request.ProxyPort : 0,
+                HostPort = request.ProxyEnabled && !string.IsNullOrWhiteSpace(request.Domain)
+                    ? ShipRight.Modules.Proxy.ProxyPorts.For(projectId)
+                    : 0,
+            },
             Services = [],
             GitRepos = [],
             Wsl = new WslConfig(),

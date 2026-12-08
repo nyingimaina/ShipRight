@@ -390,6 +390,14 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
 
         {activeTab === 'overview' && (
           <section className={styles.section}>
+            {project.networking?.enabled && !!project.networking.hostname && (
+              <p className={styles.publicAddress}>
+                Public at{' '}
+                <a href={`https://${project.networking.hostname}`} target="_blank" rel="noreferrer">
+                  https://{project.networking.hostname}
+                </a>
+              </p>
+            )}
             {project.services.length > 0 && (
               <>
                 <h2 className={styles.sectionTitle}>Services</h2>

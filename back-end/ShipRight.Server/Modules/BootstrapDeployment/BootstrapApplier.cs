@@ -95,6 +95,7 @@ public sealed class BootstrapApplier(
         return planned with
         {
             Id = existing.Id,
+            BaseDomain = string.IsNullOrWhiteSpace(planned.BaseDomain) ? existing.BaseDomain : planned.BaseDomain,
             SshKeyPath = string.IsNullOrWhiteSpace(planned.SshKeyPath) ? existing.SshKeyPath : planned.SshKeyPath,
             ManagedSshKey = planned.ManagedSshKey || existing.ManagedSshKey,
             ManagedSshKeyAuthorized = sameKey && existing.ManagedSshKeyAuthorized,

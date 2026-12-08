@@ -82,11 +82,11 @@ public class AzureDevOpsProviderTests
 
         var tree = await provider.GetTreeAsync(Url(), "master", null, default);
 
-        Assert.AreEqual(2, tree.Count);
-        Assert.AreEqual("docker-compose.yml", tree[0].Path);
-        Assert.AreEqual("blob", tree[0].Type);
-        Assert.AreEqual("src", tree[1].Path);
-        Assert.AreEqual("tree", tree[1].Type);
+        Assert.AreEqual(2, tree.Entries.Count);
+        Assert.AreEqual("docker-compose.yml", tree.Entries[0].Path);
+        Assert.AreEqual("blob", tree.Entries[0].Type);
+        Assert.AreEqual("src", tree.Entries[1].Path);
+        Assert.AreEqual("tree", tree.Entries[1].Type);
         StringAssert.Contains(handler.LastRequest!.RequestUri!.ToString(), "versionDescriptor.version=master");
     }
 

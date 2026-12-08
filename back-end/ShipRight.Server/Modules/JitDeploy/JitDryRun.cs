@@ -193,7 +193,7 @@ public sealed class JitDryRunService(
         try
         {
             var ctx = new ComposeContext(request.Target, request.Project, request.EnvFile, request.ComposeFile,
-                request.Services.Any(s => s.Recipe is not null) ? ComposeOverride.Path(request.Target) : null);
+                request.Services.Any(s => s.Recipe is not null) || request.Proxy is not null ? ComposeOverride.Path(request.Target) : null);
             var bindings = request.Services.Select(s => new TagBinding(s.TagVariable, s.ImageRef)).ToList();
             var placeholder = commit ?? "0000000";
             var imageList = await ExecAsync(request, JitCommands.ListImages(), ct);

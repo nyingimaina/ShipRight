@@ -2,6 +2,37 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.22.0 — the branch you choose is the branch it reads, and a public address you can trust
+
+**Direct Deploy now reads the branch you actually chose.** `/api/git/inspect` takes a branch, and the wizard re-reads
+the repository when the branch changes. It shows the default branch, the branch that was read, and a warning when the
+two differ, with “Use default”. A branch chip list comes from the repository’s own branches.
+
+- **Dockerfiles are visible.** The “What we found” screen lists every Dockerfile with its full path, and the notes from
+  the read. Dockerfile detection also accepts `api.Dockerfile` and `app.dockerfile`, not only names starting with
+  `Dockerfile`.
+- **Template and tool folders are skipped** (`.devteam`, `node_modules`, `vendor`, `bin`, `obj`, …) with a note, so a
+  pack template cannot be mistaken for the app.
+- **Generated compose service names are unique** when two Dockerfiles share a last folder.
+- **A truncated GitHub tree is reported**, never presented as a complete list.
+- Empty results name the branch that was read instead of saying “this repository has no Dockerfile”.
+
+**Public HTTPS is now a managed option.** A server can carry a **base domain** (`apps.example.com`). A Direct Deploy
+of a web app then offers `project-name.apps.example.com`, with an override for the hostname, service and container
+port, and stays **private unless the person turns it on**. When turned on:
+
+- The deploy publishes the chosen service on a stable loopback port (`127.0.0.1:20xxx`), in the generated override,
+  so the app’s own compose file still needs no proxy service.
+- ShipRight installs one shared Caddy per server (host networking, persistent certificate/config volumes), writes the
+  site list for every public project on that server, validates the Caddyfile, and reloads it. HTTP/3, automatic
+  HTTP→HTTPS and WebSocket support come from Caddy.
+- If anything already listens on 80/443, ShipRight refuses to fight it and reports that the existing front door was
+  left alone. A failed config is restored to the previous one.
+- Privacy is the default: no base domain, no hostname, no public port, no proxy.
+
+Remaining deliberately not in this release: HSTS/preload, per-project proxy headers, immediate proxy removal when
+networking is turned off without a deploy, and an access-log viewer.
+
 ## 4.21.1 — a terminal that says it is opening, and keeps itself alive
 
 Opening a shell can take a few seconds while SSH signs in, so the terminal now shows a spinner and “Opening a terminal

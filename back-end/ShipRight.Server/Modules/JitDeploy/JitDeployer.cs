@@ -108,7 +108,7 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         if (r.Services.Any(s => s.Recipe is not null))
         {
             if (r.ComposeFile is null) throw new ArgumentException("Pick the compose file so ShipRight can add the build instructions to it.");
-            ComposeOverride.Render(r.ComposeFile, r.Services);
+            ComposeOverride.Render(r.ComposeFile, r.Services, r.Proxy);
         }
         var ctx = new ComposeContext(r.Target, r.Project, r.EnvFile, r.ComposeFile, OverrideFor(r));
         var bindings = Bind(r.Services);
@@ -128,7 +128,8 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
     }
 
     /// <summary>Where the generated build instructions live, when any service has a recipe.</summary>
-    private static string? OverrideFor(JitDeployRequest r) => r.Services.Any(s => s.Recipe is not null) ? ComposeOverride.Path(r.Target) : null;
+    private static string? OverrideFor(JitDeployRequest r) =>
+        r.Services.Any(s => s.Recipe is not null) || r.Proxy is not null ? ComposeOverride.Path(r.Target) : null;
 
     private static IReadOnlyList<TagBinding> Bind(IEnumerable<JitService> services) =>
         services.Select(s => new TagBinding(s.TagVariable, s.ImageRef)).ToList();
@@ -721,7 +722,7 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         /// <summary>Writes the generated build instructions beside the deploy state. Returns a message when that fails, or null.</summary>
         private async Task<string?> WriteOverrideAsync(CancellationToken ct)
         {
-            var yaml = ComposeOverride.Render(_req.ComposeFile ?? string.Empty, _req.Services);
+            var yaml = ComposeOverride.Render(_req.ComposeFile ?? string.Empty, _req.Services, _req.Proxy);
             if (yaml is null) return null;
             await Say("Writing the build instructions that compose will use…");
             var write = await Exec(ComposeOverride.WriteCommand(_t, yaml), false, ct);

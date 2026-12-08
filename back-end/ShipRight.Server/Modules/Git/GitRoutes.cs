@@ -3,7 +3,8 @@ using ShipRight.Modules.Resources.Stores;
 
 namespace ShipRight.Modules.Git;
 
-public sealed record GitInspectRequest(string? Url, string? Token = null, Guid? CredentialResourceId = null);
+public sealed record GitInspectRequest(
+    string? Url, string? Branch = null, string? Token = null, Guid? CredentialResourceId = null);
 
 public sealed record GitComposeRequest(
     string? Url, string? Path, string? Branch = null, string? Token = null, Guid? CredentialResourceId = null);
@@ -32,7 +33,7 @@ public static class GitRoutes
 
         try
         {
-            return Results.Ok(await inspector.InspectAsync(body.Url, token, ct));
+            return Results.Ok(await inspector.InspectAsync(body.Url, body.Branch, token, ct));
         }
         catch (ArgumentException ex)
         {

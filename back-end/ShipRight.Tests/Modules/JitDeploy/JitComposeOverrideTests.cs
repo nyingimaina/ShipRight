@@ -37,6 +37,27 @@ public class JitComposeOverrideTests
     }
 
     [TestMethod]
+    public void ProxyPort_IsAddedToTheServiceTheProxyPointsAt()
+    {
+        var yaml = ComposeOverride.Render("docker-compose.yml",
+            [Svc("web", "shop/web"), Svc("worker", "shop/worker", dockerfile: null)],
+            new ProxyPublish("web", 21_001, 3000))!.Replace("\r\n", "\n");
+
+        StringAssert.Contains(yaml, "  \"web\":\n    build:\n");
+        StringAssert.Contains(yaml, "    ports:\n      - \"127.0.0.1:21001:3000\"\n");
+        Assert.IsFalse(yaml.Contains("  \"worker\":\n"));
+    }
+
+    [TestMethod]
+    public void ProxyPort_CanBeTheOnlyThingInTheFile()
+    {
+        var yaml = ComposeOverride.Render("docker-compose.yml",
+            [Svc("web", "shop/web", dockerfile: null)], new ProxyPublish("web", 21_002, 8080))!;
+
+        StringAssert.Contains(yaml, "  \"web\":\n    ports:\n      - \"127.0.0.1:21002:8080\"\n");
+    }
+
+    [TestMethod]
     public void WithNoRecipeAtAll_ThereIsNoFile() =>
         Assert.IsNull(ComposeOverride.Render("docker-compose.yml", [Svc("api", "shop/api", dockerfile: null)]));
 

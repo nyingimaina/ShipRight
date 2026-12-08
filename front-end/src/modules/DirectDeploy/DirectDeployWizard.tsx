@@ -13,9 +13,9 @@ import type { JitDryRun } from '@/modules/JitDeploy/jitDeploy';
 import NewServerPane from '@/modules/ServerWizard/NewServerPane';
 import {
   branchAfterInspection, branchProblem, buildRequest, buildableServices, consequenceSummary,
-  credentialNameProblem, detectsDatabase, emptyState, hostOf, hostProblem, missingDeployFiles, normaliseHost,
-  repoProblem, serverProblem, StepId, STEPS, stepNumber, suggestCredentialName, suggestFolder,
-  suggestProjectName, usableAsSavedCredential, WizardState,
+  credentialNameProblem, detectsDatabase, emptyState, hostOf, hostProblem, missingDeployFiles, networkProblem,
+  normaliseHost, repoProblem, serverProblem, StepId, STEPS, stepNumber, suggestCredentialName, suggestFolder,
+  suggestedHostname, suggestProjectName, usableAsSavedCredential, webCandidate, WizardState,
 } from './wizard';
 import styles from './Styles/DirectDeploy.module.css';
 
@@ -86,32 +86,34 @@ export default function DirectDeployWizard() {
   };
 
   // ── reading the repository ─────────────────────────────────────────────────
-  const inspect = async () => {
+  const inspect = async (branchOverride?: string) => {
     const problem = repoProblem(state.repo.url);
     if (problem) { setError(problem); return; }
 
+    const branch = (typeof branchOverride === 'string' ? branchOverride : state.repo.branch).trim();
     setBusy('inspect');
     setError(null);
     try {
       const token = state.repo.token.trim() || null;
       const info = await api.post<GitInspection>('/api/git/inspect', {
         url: state.repo.url.trim(),
+        branch: branch || null,
         token,
         credentialResourceId: state.repo.credentialResourceId || null,
       });
-      const branch = branchAfterInspection(info, state.repo.branch);
+      const nextBranch = branchAfterInspection(info, branch);
       const composeFile = info.suggestedComposeFile ?? info.composeFiles[0] ?? '';
       setState(prev => ({
         ...prev,
         inspection: info,
-        repo: { ...prev.repo, url: info.url, branch },
+        repo: { ...prev.repo, url: info.url, branch: nextBranch },
         composeFile,
         projectName: prev.projectName || suggestProjectName(info),
         services: [],
         analysis: null,
       }));
       go('found');
-      if (composeFile) await analyse(info, composeFile, branch);
+      if (composeFile) await analyse(info, composeFile, nextBranch);
     } catch (e) {
       setError(errorText(e, 'ShipRight could not read that repository. Check the address and try again.'));
     } finally {
@@ -133,6 +135,15 @@ export default function DirectDeployWizard() {
         analysis: audit,
         composeFile: audit.path,
         services: buildableServices(audit),
+        networking: (() => {
+          const candidate = webCandidate(audit);
+          return {
+            ...prev.networking,
+            enabled: prev.networking.enabled && !!prev.networking.hostname,
+            service: prev.networking.service || candidate?.service || '',
+            port: prev.networking.port || candidate?.port || 0,
+          };
+        })(),
       }));
     } catch (e) {
       setError(errorText(e, 'ShipRight could not read that compose file. Pick another one, or check it.'));
@@ -145,6 +156,27 @@ export default function DirectDeployWizard() {
   const recheck = () => {
     if (state.inspection) void analyse(state.inspection, state.composeFile, state.repo.branch);
   };
+
+  // Picking another branch re-reads the repository after a short pause, so the files on screen always belong to the
+  // branch shown. Nothing is read for a branch that is already on screen.
+  useEffect(() => {
+    if (phase !== 'found' || !state.inspection || busy !== null) return;
+    const branch = state.repo.branch.trim();
+    if (!branch || branch === state.inspection.readBranch) return;
+    const timer = setTimeout(() => { void inspect(branch); }, 600);
+    return () => clearTimeout(timer);
+  }, [phase, state.repo.branch, state.inspection?.readBranch, busy]);
+
+  // A server with a base domain gives every app a name under it. Fill that in until the person types their own.
+  useEffect(() => {
+    const server = servers.find(item => item.id === state.target.serverId);
+    if (!server?.baseDomain) return;
+    const suggested = suggestedHostname(state.projectName, server.baseDomain);
+    if (!suggested) return;
+    setState(prev => prev.networking.hostname
+      ? prev
+      : { ...prev, networking: { ...prev.networking, hostname: suggested, enabled: prev.networking.port > 0 } });
+  }, [state.target.serverId, state.projectName, servers]);
 
   // ── saving a token for other repositories ──────────────────────────────────
   const host = hostOf(state.repo.url);
@@ -525,7 +557,7 @@ export default function DirectDeployWizard() {
             {error && <p className={styles.error}>{error}</p>}
 
             <div className={styles.footer}>
-              <ZestButton onClick={inspect} disabled={busy !== null}
+              <ZestButton onClick={() => void inspect()} disabled={busy !== null}
                 zest={{ visualOptions: { variant: 'standard' } }}>
                 {busy === 'inspect' ? 'Looking…' : 'Look at my repository'}
               </ZestButton>
@@ -546,6 +578,52 @@ export default function DirectDeployWizard() {
               <span className={styles.badge}>{state.inspection.private ? 'Private' : 'Public'}</span>
               <span className={styles.meta}>{state.repo.branch}</span>
             </div>
+
+            <div className={styles.branchRow}>
+              <span className={styles.meta}>
+                Read from <strong>{state.inspection.readBranch}</strong>
+                {state.inspection.readBranch === state.inspection.defaultBranch ? ' (default)' : ''}
+              </span>
+              {state.repo.branch.trim() !== state.inspection.readBranch && (
+                <span className={styles.meta}>Deploying <strong>{state.repo.branch}</strong></span>
+              )}
+            </div>
+
+            {state.inspection.branches.length > 1 && (
+              <div>
+                <label className={styles.fieldLabel} htmlFor="dd-branch-read">Branch to read and deploy</label>
+                <select id="dd-branch-read" className={styles.input} value={state.repo.branch}
+                  onChange={e => patchRepo({ branch: e.target.value })}>
+                  {[state.inspection.defaultBranch, ...state.inspection.branches.filter(b => b !== state.inspection!.defaultBranch)]
+                    .map(branch => <option key={branch} value={branch}>{branch}</option>)}
+                </select>
+                {state.repo.branch !== state.inspection.defaultBranch && (
+                  <button type="button" className={styles.linkButton}
+                    onClick={() => patchRepo({ branch: state.inspection!.defaultBranch })}>
+                    Use default ({state.inspection.defaultBranch})
+                  </button>
+                )}
+              </div>
+            )}
+
+            {busy === 'inspect' && <p className={styles.muted}>Reading {state.repo.branch}…</p>}
+
+            {state.inspection.dockerfiles.length > 0 && (
+              <div>
+                <span className={styles.fieldLabel}>
+                  Dockerfiles found ({state.inspection.dockerfiles.length})
+                </span>
+                <ul className={styles.pathList}>
+                  {state.inspection.dockerfiles.map(file => <li key={file}>{file}</li>)}
+                </ul>
+              </div>
+            )}
+
+            {state.inspection.notes.length > 0 && (
+              <ul className={styles.warnings}>
+                {state.inspection.notes.map(note => <li key={note}>{note}</li>)}
+              </ul>
+            )}
 
             {state.inspection.composeFiles.length > 1 && (
               <div>
@@ -727,6 +805,56 @@ export default function DirectDeployWizard() {
               </p>
             )}
 
+            <div className={styles.networkCard}>
+              <label className={styles.checkRow}>
+                <input type="checkbox" checked={state.networking.enabled}
+                  disabled={state.networking.port <= 0}
+                  onChange={e => patch({ networking: { ...state.networking, enabled: e.target.checked } })} />
+                <span>Give it a public HTTPS address</span>
+              </label>
+              {state.networking.enabled && (
+                <>
+                  <input aria-label="Public address" className={styles.input}
+                    value={state.networking.hostname}
+                    placeholder={selectedServer?.baseDomain ? `app.${selectedServer.baseDomain}` : 'shop.example.com'}
+                    onChange={e => patch({ networking: { ...state.networking, hostname: e.target.value } })} />
+                  <p className={styles.hint}>
+                    A certificate is issued automatically. Point the name at this server and allow ports 80 and 443.
+                    Detected <strong>{state.networking.service}</strong> on port <strong>{state.networking.port}</strong>{' '}
+                    from your compose file.
+                  </p>
+                  <details>
+                    <summary className={styles.networkAdvanced}>Change the service or port</summary>
+                    <div className={styles.grid2} style={{ marginTop: 10 }}>
+                      <div>
+                        <label className={styles.fieldLabel} htmlFor="dd-proxy-service">Service</label>
+                        <input id="dd-proxy-service" className={styles.input} value={state.networking.service}
+                          onChange={e => patch({ networking: { ...state.networking, service: e.target.value } })} />
+                      </div>
+                      <div>
+                        <label className={styles.fieldLabel} htmlFor="dd-proxy-port">Container port</label>
+                        <input id="dd-proxy-port" type="number" className={styles.input}
+                          value={state.networking.port || ''}
+                          onChange={e => patch({ networking: { ...state.networking, port: Number(e.target.value) } })} />
+                      </div>
+                    </div>
+                  </details>
+                </>
+              )}
+              {state.networking.port <= 0 && (
+                <p className={styles.hint}>
+                  No web port was found in the compose file, so this project stays private. You can add a port and
+                  come back to publish it.
+                </p>
+              )}
+              {state.networking.enabled && !selectedServer?.baseDomain && (
+                <p className={styles.hint}>
+                  Tip: set a base domain on the server (for example apps.example.com) so future projects get a name
+                  without typing one.
+                </p>
+              )}
+            </div>
+
             <div>
               <label className={styles.fieldLabel} htmlFor="dd-env">Values your app needs (optional)</label>
               <textarea id="dd-env" className={styles.textarea} rows={4} value={state.envText}
@@ -743,7 +871,7 @@ export default function DirectDeployWizard() {
                 onClick={() => {
                   const problem = !state.projectName.trim()
                     ? 'Give the project a name.'
-                    : serverProblem(state.target);
+                    : serverProblem(state.target) ?? networkProblem(state.networking);
                   if (problem) { setError(problem); return; }
                   void review();
                 }}

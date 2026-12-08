@@ -21,7 +21,7 @@ import styles from './Styles/Servers.module.css';
 
 export type ServerInput = Omit<IServerConfig, 'id'> & { id?: string };
 const emptyServer = (): ServerInput => ({
-  name: '', host: '', username: 'ubuntu', sshKeyPath: '', tailnetId: '',
+  name: '', host: '', username: 'ubuntu', sshKeyPath: '', baseDomain: '', tailnetId: '',
   remoteWorkingDir: '', rebuildScript: 'rebuild.sh', deployMode: 'GitScript' as DeployMode,
 });
 
@@ -205,8 +205,13 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
   const handleSubmit = async () => {
     if (!form.host.trim()) { toast.error('Host is required.'); return; }
     if (!(form.name ?? '').trim()) { toast.error('Server name is required.'); return; }
+    const base = (form.baseDomain ?? '').trim().toLowerCase();
+    if (base && !/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(base)) {
+      toast.error('Use a base domain like apps.example.com, without a scheme or a path.');
+      return;
+    }
     setSaving(true);
-    try { await onSave(form); }
+    try { await onSave({ ...form, baseDomain: base }); }
     catch { toast.error('Save failed.'); }
     finally { setSaving(false); }
   };
@@ -283,6 +288,15 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
       {initial.id && (
         <SshKeySection apiBase={`/api/servers/${initial.id}/ssh-key`} allowSavedKeyFile />
       )}
+      <div className={styles.formRow}>
+        <label className={styles.label}>Base domain for apps (optional)</label>
+        <ZestTextbox value={form.baseDomain ?? ''} onChange={e => set('baseDomain', e.target.value)}
+          placeholder="apps.example.com" zest={{ stretch: true }} />
+        <p style={{ margin: '4px 0 0', fontSize: 11, color: 'var(--text-muted)' }}>
+          When set, a project deployed here can be offered <em>project-name.apps.example.com</em> without typing a
+          host name. Leave empty to ask per project.
+        </p>
+      </div>
       <ServerDeploySection serverId={initial.id} values={form} showActions={!hideDeployActions}
         onChange={(field, value) => setForm(prev => ({ ...prev, [field]: value }))} />
       <div className={styles.footer}>

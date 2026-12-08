@@ -228,6 +228,20 @@ public class ProjectGroupTests
     }
 
     [TestMethod]
+    public async Task ASaveThatDoesNotMentionNetworkingKeepsTheLiveOne()
+    {
+        var inner = new MemoryProjects();
+        var project = inner.Add("Shop");
+        var networking = new ProjectNetworking { Enabled = true, Hostname = "shop.example.com", Service = "web", Port = 3000, HostPort = 21001 };
+        await inner.SaveAsync(project with { Networking = networking });
+        var store = new GroupPreservingProjectStore(inner);
+
+        await store.SaveAsync(project with { Name = "Renamed", Networking = null });
+
+        Assert.AreEqual(networking, (await inner.GetByIdAsync(project.Id))!.Networking);
+    }
+
+    [TestMethod]
     public async Task AnEmptyGroupIsAnExplicitUngroup()
     {
         var inner = new MemoryProjects();

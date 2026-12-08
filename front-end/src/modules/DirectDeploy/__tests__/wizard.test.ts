@@ -1,8 +1,8 @@
 import {
   branchAfterInspection, branchProblem, buildRequest, buildableServices, composeFromDockerfiles,
   consequenceSummary, credentialNameProblem, detectsDatabase, emptyState, hostOf, hostProblem,
-  missingDeployFiles, normaliseHost, parseEnv, repoProblem, serverProblem, stepNumber,
-  suggestCredentialName, suggestFolder, useDeployKey, usableAsSavedCredential,
+  missingDeployFiles, networkProblem, normaliseHost, parseEnv, repoProblem, serverProblem, stepNumber,
+  suggestCredentialName, suggestFolder, suggestedHostname, useDeployKey, usableAsSavedCredential, webCandidate,
 } from '../wizard';
 import type { ComposeAnalysis, GitInspection } from '@/shared/types/IBootstrap';
 
@@ -12,6 +12,8 @@ const inspection = (over: Partial<GitInspection> = {}): GitInspection => ({
   owner: 'acme',
   name: 'shop',
   defaultBranch: 'main',
+  readBranch: 'main',
+  truncated: false,
   private: false,
   repoId: 1,
   branches: ['main'],
@@ -56,7 +58,7 @@ describe('repository step', () => {
 
   it('keeps a branch the person typed, and otherwise takes the repository default', () => {
     expect(branchAfterInspection(inspection(), 'release/2')).toBe('release/2');
-    expect(branchAfterInspection(inspection({ defaultBranch: 'trunk' }), 'main')).toBe('trunk');
+    expect(branchAfterInspection(inspection({ defaultBranch: 'trunk' }), 'main')).toBe('main');
     expect(branchAfterInspection(inspection({ defaultBranch: 'main' }), '')).toBe('main');
   });
 
@@ -65,6 +67,32 @@ describe('repository step', () => {
     expect(branchProblem('../main')).toContain('letters, digits');
     expect(branchProblem('release/2.1')).toBeNull();
     expect(branchProblem('with space')).toContain('letters, digits');
+  });
+});
+
+describe('public address', () => {
+  it('offers a name under the server base domain, and leaves it empty without one', () => {
+    expect(suggestedHostname('Online Shop', 'apps.example.com')).toBe('online-shop.apps.example.com');
+    expect(suggestedHostname('shop', '')).toBe('');
+  });
+
+  it('picks a web service with a port, never a database', () => {
+    const found = webCandidate(analysis({
+      services: [
+        { name: 'db', image: 'postgres:16', build: null, ports: [{ service: 'db', hostIp: null, published: null, container: '5432' }], environment: [], mounts: [], privileged: false, networkMode: null },
+        { name: 'web', image: '', build: { context: '.', dockerfile: 'Dockerfile' }, ports: [{ service: 'web', hostIp: null, published: null, container: '3000' }], environment: [], mounts: [], privileged: false, networkMode: null },
+      ],
+    }));
+
+    expect(found).toEqual({ service: 'web', port: 3000 });
+  });
+
+  it('needs a real host name and a real port when publishing is on', () => {
+    expect(networkProblem({ enabled: false, hostname: '', service: '', port: 0 })).toBeNull();
+    expect(networkProblem({ enabled: true, hostname: '', service: 'web', port: 3000 })).toContain('Enter the public address');
+    expect(networkProblem({ enabled: true, hostname: 'https://shop.example.com', service: 'web', port: 3000 })).toContain('not a URL');
+    expect(networkProblem({ enabled: true, hostname: 'shop.example.com', service: '', port: 3000 })).toContain('Choose the service');
+    expect(networkProblem({ enabled: true, hostname: 'shop.example.com', service: 'web', port: 3000 })).toBeNull();
   });
 });
 
@@ -86,7 +114,7 @@ describe('what we found', () => {
 
     expect(missing?.compose).toContain('services:');
     expect(missing?.compose).toContain('${APP_TAG:-shop-app:latest}');
-    expect(missing?.reason).toContain('no compose file');
+    expect(missing?.reason).toContain('Dockerfiles found on that branch');
   });
 
   it('gives one service per Dockerfile, named after its folder', () => {

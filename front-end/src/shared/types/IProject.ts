@@ -55,6 +55,8 @@ export interface IServerConfig {
   host: string;
   username: string;
   sshKeyPath: string;
+  /** A domain this server can give apps names under, for example apps.example.com. Empty means ask per app. */
+  baseDomain?: string;
   /** Optional tenant Tailscale network. Empty means direct networking. */
   tailnetId?: string;
   remoteWorkingDir: string;
@@ -87,11 +89,21 @@ export interface IDatabaseConfig {
   rootPassword?: string;
 }
 
+export interface IProjectNetworking {
+  enabled: boolean;
+  hostname: string;
+  service: string;
+  port: number;
+  hostPort?: number;
+}
+
 export interface IProject {
   id: string;
   name: string;
   version?: number;
   serverId?: string;
+  /** How the app is reached from the internet; disabled keeps it private and leaves the proxy alone. */
+  networking?: IProjectNetworking;
   /** The group this project is listed in; undefined/null means ungrouped. */
   groupId?: string | null;
   type?: ProjectType;

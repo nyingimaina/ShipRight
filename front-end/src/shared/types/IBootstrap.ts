@@ -26,7 +26,11 @@ export interface BootstrapRequest {
   username?: string;
   sshKeyPath?: string;
   remoteWorkingDir?: string;
+  baseDomain?: string;
   domain?: string;
+  proxyEnabled?: boolean;
+  proxyService?: string;
+  proxyPort?: number;
   healthCheckUrl?: string;
   projectId?: string;
   providerRepoId?: string;
@@ -91,6 +95,8 @@ export interface GitInspection {
   owner: string;
   name: string;
   defaultBranch: string;
+  readBranch: string;
+  truncated: boolean;
   private: boolean;
   repoId: number | null;
   branches: string[];

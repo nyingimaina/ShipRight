@@ -150,12 +150,12 @@ public class GitRoutesCredentialTests
         public string? LastUrl { get; private set; }
         public string? LastToken { get; private set; }
 
-        public Task<GitInspection> InspectAsync(string url, string? token, CancellationToken ct = default)
+        public Task<GitInspection> InspectAsync(string url, string? branch, string? token, CancellationToken ct = default)
         {
             LastUrl = url;
             LastToken = token;
             return Task.FromResult(new GitInspection(
-                url, "github", "acme", "shop", "main", false, 1, ["main"], [], [], [],
+                url, "github", "acme", "shop", "main", branch ?? "main", false, false, 1, ["main"], [], [], [],
                 null, []));
         }
 

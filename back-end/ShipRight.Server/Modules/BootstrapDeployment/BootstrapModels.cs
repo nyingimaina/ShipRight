@@ -46,8 +46,15 @@ public sealed record BootstrapRequest
     public string Username { get; init; } = string.Empty;
     public string SshKeyPath { get; init; } = string.Empty;
     public string RemoteWorkingDir { get; init; } = string.Empty;
+    /// <summary>A domain this server can give apps names under; written to the server record when set.</summary>
+    public string BaseDomain { get; init; } = string.Empty;
     public string Domain { get; init; } = string.Empty;
     public string HealthCheckUrl { get; init; } = string.Empty;
+
+    // Public HTTPS through the server's shared Caddy. Off by default; the wizard turns it on for a web app.
+    public bool ProxyEnabled { get; init; }
+    public string ProxyService { get; init; } = string.Empty;
+    public int ProxyPort { get; init; }
 
     // Reuse an existing project id when updating a bootstrap that was written before.
     public string ProjectId { get; init; } = string.Empty;

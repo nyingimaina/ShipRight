@@ -3,6 +3,9 @@ namespace ShipRight.Modules.JitDeploy;
 /// <summary>A service the deploy builds: its compose name, the compose variable that carries its image tag, and its image repository.</summary>
 public sealed record JitService(string Name, string TagVariable, string ImageRef, JitBuildRecipe? Recipe = null);
 
+/// <summary>The loopback port a deploy publishes so the server's shared Caddy can reach one web service.</summary>
+public sealed record ProxyPublish(string Service, int HostPort, int ContainerPort);
+
 /// <summary>Every value here is a per-project setting with a sensible default.</summary>
 public sealed record JitDeploySettings
 {
@@ -36,6 +39,8 @@ public sealed record JitDeployRequest
     public JitGitSecret? GitCredential { get; init; }
     /// <summary>The compose file inside the repository; null = the usual file in its top folder.</summary>
     public string? ComposeFile { get; init; }
+    /// <summary>When set, the deploy publishes this service on a loopback port for the shared HTTPS proxy.</summary>
+    public ProxyPublish? Proxy { get; init; }
     public JitDeploySettings Settings { get; init; } = new();
     /// <summary>(service, dependent) → restart the dependent when the service is replaced. Unanswered pairs restart.</summary>
     public IReadOnlyDictionary<(string Service, string Dependent), bool>? DependentChoices { get; init; }

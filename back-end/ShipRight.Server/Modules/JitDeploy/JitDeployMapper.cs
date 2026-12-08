@@ -58,6 +58,10 @@ public static class JitDeployMapper
             Commit = string.IsNullOrWhiteSpace(commit) ? null : commit,
             EnvFile = string.IsNullOrWhiteSpace(cfg.EnvFile) ? null : cfg.EnvFile,
             ComposeFile = string.IsNullOrWhiteSpace(cfg.ComposeFile) ? null : cfg.ComposeFile.Trim(),
+            Proxy = project.Networking is { Enabled: true, Port: > 0 and <= 65535, HostPort: > 0 and <= 65535 } networking
+                    && !string.IsNullOrWhiteSpace(networking.Service)
+                ? new ProxyPublish(networking.Service, networking.HostPort, networking.Port)
+                : null,
             DeployKeyName = cfg.UseDeployKey ? JitDeployKey.KeyName(ComposeProjectName(project, cfg)) : null,
             Services = services,
             Force = force,

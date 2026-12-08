@@ -128,6 +128,8 @@ public record ServerConfig
     public string Host { get; init; } = string.Empty;
     public string Username { get; init; } = string.Empty;
     public string SshKeyPath { get; init; } = string.Empty;
+    /// <summary>A domain this server can give apps a name under, for example apps.example.com. Empty means ask per app.</summary>
+    public string BaseDomain { get; init; } = string.Empty;
     /// <summary>Optional tailnet connection. Empty means the normal direct network path.</summary>
     public string TailnetId { get; init; } = string.Empty;
     public string RemoteWorkingDir { get; init; } = string.Empty;
@@ -172,6 +174,22 @@ public record ServerConfig
 /// Freeform — the user picks only the components they need (Docker, Git, Deploy, Database);
 /// server/git info is only required when the corresponding component is selected.
 /// </summary>
+/// <summary>
+/// How a project is published. A generated HTTPS site points the server's shared Caddy at a loopback port that the
+/// deploy publishes, so the app itself does not need a proxy in its compose file.
+/// </summary>
+public record ProjectNetworking
+{
+    public bool Enabled { get; init; }
+    public string Hostname { get; init; } = string.Empty;
+    /// <summary>The compose service the proxy forwards to.</summary>
+    public string Service { get; init; } = string.Empty;
+    /// <summary>The port the app listens on inside its container.</summary>
+    public int Port { get; init; }
+    /// <summary>The port published on 127.0.0.1 for the proxy; chosen by ShipRight when the project is written.</summary>
+    public int HostPort { get; init; }
+}
+
 public enum ProjectType { Pipeline, Freeform }
 
 /// <summary>
@@ -217,6 +235,8 @@ public record ProjectConfig
     public List<GitConfig> GitRepos { get; init; } = new();
     public WslConfig Wsl { get; init; } = new();
     public ServerConfig Server { get; init; } = new();
+    /// <summary>How the app is reached from the internet. Null means "not sent": the stored value is kept.</summary>
+    public ProjectNetworking? Networking { get; init; }
     public DatabaseConfig? Database { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime ModifiedAt { get; set; }

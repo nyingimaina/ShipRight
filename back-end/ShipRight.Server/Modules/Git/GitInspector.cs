@@ -19,6 +19,8 @@ public sealed record GitInspection(
     string Owner,
     string Name,
     string DefaultBranch,
+    string ReadBranch,
+    bool Truncated,
     bool Private,
     long? RepoId,
     IReadOnlyList<string> Branches,
@@ -30,7 +32,7 @@ public sealed record GitInspection(
 
 public interface IGitInspector
 {
-    Task<GitInspection> InspectAsync(string url, string? token, CancellationToken ct = default);
+    Task<GitInspection> InspectAsync(string url, string? branch, string? token, CancellationToken ct = default);
 
     /// <summary>Reads one compose file (no clone) and reports its services, ports, variables and warnings.</summary>
     Task<ComposeAnalysis> AnalyseComposeAsync(string url, string path, string? branch, string? token, CancellationToken ct = default);
@@ -47,7 +49,7 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers, IGitProbe 
     private static readonly Regex LooksLikeAddress = new(
         @"^(https?://|ssh://|[\w.-]+@[\w.-]+:)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    public async Task<GitInspection> InspectAsync(string url, string? token, CancellationToken ct = default)
+    public async Task<GitInspection> InspectAsync(string url, string? branch, string? token, CancellationToken ct = default)
     {
         var parsed = GitUrl.Parse(url);
         if (parsed is null)
@@ -59,14 +61,27 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers, IGitProbe 
 
         var repo = await provider.GetRepoAsync(parsed, token, ct);
         var branches = await provider.GetBranchesAsync(parsed, token, ct);
-        var tree = await provider.GetTreeAsync(parsed, repo.DefaultBranch, token, ct);
 
-        var files = tree.Where(entry => entry.Type == "blob").Select(entry => entry.Path).ToList();
+        var wanted = (branch ?? string.Empty).Trim();
+        if (wanted.Length > 0 && (wanted.Contains("..", StringComparison.Ordinal) || wanted.Any(char.IsWhiteSpace)))
+            throw new ArgumentException("Choose a branch name with letters, digits and / . _ - only.");
+        var reference = wanted.Length > 0 ? wanted : repo.DefaultBranch;
+
+        var tree = await provider.GetTreeAsync(parsed, reference, token, ct);
+        var allFiles = tree.Entries.Where(entry => entry.Type == "blob").Select(entry => entry.Path).ToList();
+        var files = allFiles.Where(path => !IsIgnored(path)).ToList();
+
+        var allCompose = allFiles.Where(IsCompose).ToList();
+        var allDockerfiles = allFiles.Where(IsDockerfile).ToList();
         var compose = files.Where(IsCompose).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToList();
         var dockerfiles = files.Where(IsDockerfile).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToList();
 
         var notes = new List<string>();
-        if (compose.Count == 0) notes.Add("No compose file was found in the repository.");
+        if (tree.Truncated)
+            notes.Add("The repository is too large for the provider to list in full, so a Dockerfile or compose file may be missing from this view. Try again, or use a repository with fewer files.");
+        if (allDockerfiles.Count > dockerfiles.Count || allCompose.Count > compose.Count)
+            notes.Add($"Files inside template, vendor or build folders ({IgnoredFolders}) were skipped.");
+        if (compose.Count == 0) notes.Add("No compose file was found on this branch.");
         if (compose.Count > 1) notes.Add("More than one compose file was found; pick the one this project uses.");
         if (dockerfiles.Count > 1) notes.Add("More than one Dockerfile was found; choose the right one.");
 
@@ -78,7 +93,7 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers, IGitProbe 
         {
             try
             {
-                var text = await provider.GetFileAsync(parsed, repo.DefaultBranch, suggested, token, ct);
+                var text = await provider.GetFileAsync(parsed, reference, suggested, token, ct);
                 if (text is not null)
                 {
                     foreach (var service in ComposeLite.Parse(text))
@@ -118,6 +133,8 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers, IGitProbe 
             parsed.Owner,
             parsed.Name,
             repo.DefaultBranch,
+            reference,
+            tree.Truncated,
             repo.Private,
             repo.RepoId,
             branches.Select(branch => branch.Name).ToList(),
@@ -218,6 +235,21 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers, IGitProbe 
                        || name.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)));
     }
 
-    private static bool IsDockerfile(string path) =>
-        Path.GetFileName(path).StartsWith("Dockerfile", StringComparison.OrdinalIgnoreCase);
+    private static bool IsDockerfile(string path)
+    {
+        var name = Path.GetFileName(path);
+        return name.StartsWith("Dockerfile", StringComparison.OrdinalIgnoreCase)
+               || name.EndsWith(".Dockerfile", StringComparison.OrdinalIgnoreCase)
+               || name.EndsWith(".dockerfile", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static readonly string[] IgnoredSegments =
+        [".git", ".devteam", "node_modules", "vendor", ".venv", "bin", "obj", ".next", "coverage", "__pycache__"];
+
+    private static readonly string IgnoredFolders = string.Join(", ", IgnoredSegments.Select(segment => segment + "/"));
+
+    /// <summary>Folders that hold tooling, templates or dependencies, never the app's own deploy files.</summary>
+    private static bool IsIgnored(string path) =>
+        path.Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Any(segment => IgnoredSegments.Contains(segment, StringComparer.OrdinalIgnoreCase));
 }

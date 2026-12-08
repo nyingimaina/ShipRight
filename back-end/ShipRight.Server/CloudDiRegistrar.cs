@@ -145,6 +145,8 @@ public static class CloudDiRegistrar
         services.AddSingleton<JitDeployAttemptStore>(_ => new JitDeployAttemptStore(DataDirectory.Resolve()));
         services.AddSingleton<JitDeployService>();
         services.AddSingleton<JitDryRunService>();
+        services.AddSingleton<ShipRight.Modules.Proxy.CaddyProxyInstaller>();
+        services.AddSingleton<ShipRight.Modules.Proxy.CaddyProxyService>();
         services.AddSingleton<NetworkSnapshot>();
         services.AddSingleton<IBootstrapKeyProvisioner, SshKeyBootstrapProvisioner>();
         services.AddSingleton<BootstrapApplier>();

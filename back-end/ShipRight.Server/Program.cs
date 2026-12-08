@@ -317,6 +317,8 @@ static void RegisterDesktopServices(IServiceCollection services, string dataDir)
     services.AddSingleton<JitDeployAttemptStore>(_ => new JitDeployAttemptStore(dataDir));
     services.AddSingleton<JitDeployService>();
     services.AddSingleton<JitDryRunService>();
+    services.AddSingleton<ShipRight.Modules.Proxy.CaddyProxyInstaller>();
+    services.AddSingleton<ShipRight.Modules.Proxy.CaddyProxyService>();
     services.AddSingleton<NetworkSnapshot>();
     // Bootstrap deployments: a reviewed plan writes a server, project and build-on-server settings from scratch.
     services.AddSingleton<IBootstrapKeyProvisioner, SshKeyBootstrapProvisioner>();

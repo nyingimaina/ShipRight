@@ -23,17 +23,20 @@ public static class ComposeOverride
 
     public static string Path(JitTarget t) => t.StateDir + "/compose.override.yml";
 
-    /// <summary>The file's text, or null when no service has a recipe.</summary>
-    public static string? Render(string composeFile, IReadOnlyList<JitService> services)
+    /// <summary>The file's text, or null when there is neither a build recipe nor a public port to add.</summary>
+    public static string? Render(string composeFile, IReadOnlyList<JitService> services, ProxyPublish? proxy = null)
     {
         var withRecipe = services.Where(s => s.Recipe is not null).ToList();
-        if (withRecipe.Count == 0) return null;
+        if (withRecipe.Count == 0 && proxy is null) return null;
 
         var composeDir = DirOf(JitNames.RepoFile(composeFile));
         var sb = new StringBuilder();
         sb.Append("# Build instructions and image tags for a build-on-server deploy.\n");
         sb.Append("# Written before every deploy from the settings; changes made here are overwritten.\n");
         sb.Append("services:\n");
+
+        var proxyService = proxy is null ? null : JitNames.Service(proxy.Service);
+        var wroteProxy = false;
 
         foreach (var s in withRecipe)
         {
@@ -59,8 +62,28 @@ public static class ComposeOverride
                 }
             }
             sb.Append($"    image: {Q($"${{{JitNames.TagVariable(s.TagVariable)}:-{JitNames.ImageRef(s.ImageRef)}:latest}}")}\n");
+            if (proxy is not null && proxyService == JitNames.Service(s.Name))
+            {
+                AppendProxyPort(sb, proxy);
+                wroteProxy = true;
+            }
         }
+
+        if (proxy is not null && !wroteProxy)
+        {
+            sb.Append($"  {Q(proxyService!)}:\n");
+            AppendProxyPort(sb, proxy);
+        }
+
         return sb.ToString();
+    }
+
+    private static void AppendProxyPort(StringBuilder sb, ProxyPublish proxy)
+    {
+        if (proxy.ContainerPort is < 1 or > 65535 || proxy.HostPort is < 1 or > 65535)
+            throw new ArgumentException("The public port must be a number between 1 and 65535.");
+        sb.Append("    ports:\n");
+        sb.Append($"      - {Q($"127.0.0.1:{proxy.HostPort}:{proxy.ContainerPort}")}\n");
     }
 
     /// <summary>Plain-language reason a recipe cannot be used, or null. Never repeats the values.</summary>

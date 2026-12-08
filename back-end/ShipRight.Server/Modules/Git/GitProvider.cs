@@ -12,13 +12,16 @@ public sealed record GitBranch(string Name, string Sha, bool IsDefault);
 
 public sealed record GitTreeEntry(string Path, string Type, long? Size);
 
+/// <summary>A repository's file list. <see cref="Truncated"/> is GitHub's warning that the tree was too large to list fully.</summary>
+public sealed record GitTree(IReadOnlyList<GitTreeEntry> Entries, bool Truncated = false);
+
 public interface IGitProvider
 {
     string Id { get; }
     bool CanHandle(GitUrlInfo url);
     Task<GitRepoInfo> GetRepoAsync(GitUrlInfo url, string? token, CancellationToken ct);
     Task<IReadOnlyList<GitBranch>> GetBranchesAsync(GitUrlInfo url, string? token, CancellationToken ct);
-    Task<IReadOnlyList<GitTreeEntry>> GetTreeAsync(GitUrlInfo url, string reference, string? token, CancellationToken ct);
+    Task<GitTree> GetTreeAsync(GitUrlInfo url, string reference, string? token, CancellationToken ct);
     Task<string?> GetFileAsync(GitUrlInfo url, string reference, string path, string? token, CancellationToken ct);
 }
 
@@ -70,7 +73,7 @@ public sealed class GitHubProvider(HttpClient http) : IGitProvider
         return branches;
     }
 
-    public async Task<IReadOnlyList<GitTreeEntry>> GetTreeAsync(
+    public async Task<GitTree> GetTreeAsync(
         GitUrlInfo url, string reference, string? token, CancellationToken ct)
     {
         using var doc = await GetJsonAsync(
@@ -87,7 +90,8 @@ public sealed class GitHubProvider(HttpClient http) : IGitProvider
                 entries.Add(new GitTreeEntry(path, type, size));
             }
 
-        return entries;
+        var truncated = doc.RootElement.TryGetProperty("truncated", out var cut) && cut.ValueKind == JsonValueKind.True;
+        return new GitTree(entries, truncated);
     }
 
     public async Task<string?> GetFileAsync(

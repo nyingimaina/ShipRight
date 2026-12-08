@@ -57,7 +57,7 @@ public sealed class AzureDevOpsProvider(HttpClient http) : IGitProvider
         return branches;
     }
 
-    public async Task<IReadOnlyList<GitTreeEntry>> GetTreeAsync(
+    public async Task<GitTree> GetTreeAsync(
         GitUrlInfo url, string reference, string? token, CancellationToken ct)
     {
         var query = "recursionLevel=Full&api-version=7.1" + VersionQuery(reference);
@@ -66,7 +66,7 @@ public sealed class AzureDevOpsProvider(HttpClient http) : IGitProvider
 
         var entries = new List<GitTreeEntry>();
         if (!doc.RootElement.TryGetProperty("value", out var values) || values.ValueKind != JsonValueKind.Array)
-            return entries;
+            return new GitTree(entries);
 
         foreach (var item in values.EnumerateArray())
         {
@@ -78,7 +78,7 @@ public sealed class AzureDevOpsProvider(HttpClient http) : IGitProvider
             entries.Add(new GitTreeEntry(path, type, null));
         }
 
-        return entries;
+        return new GitTree(entries);
     }
 
     public async Task<string?> GetFileAsync(

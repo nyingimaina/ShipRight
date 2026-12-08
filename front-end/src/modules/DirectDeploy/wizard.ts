@@ -43,7 +43,17 @@ export interface WizardState {
   projectName: string;
   target: TargetForm;
   envText: string;
+  networking: NetworkingForm;
 }
+
+export interface NetworkingForm {
+  enabled: boolean;
+  hostname: string;
+  service: string;
+  port: number;
+}
+
+export const emptyNetworking = (): NetworkingForm => ({ enabled: false, hostname: '', service: '', port: 0 });
 
 export const emptyTarget = (): TargetForm => ({
   serverId: '', serverName: '', host: '', username: 'ubuntu', sshKeyPath: '', remoteWorkingDir: '',
@@ -58,6 +68,7 @@ export const emptyState = (): WizardState => ({
   projectName: '',
   target: emptyTarget(),
   envText: '',
+  networking: emptyNetworking(),
 });
 
 // ── repository ───────────────────────────────────────────────────────────────
@@ -153,11 +164,11 @@ const slug = (value: string) =>
 
 export const suggestProjectName = (inspection: GitInspection | null) => (inspection ? slug(inspection.name) : '');
 
-/** The branch to preselect once the repository answers. Keeps a branch the person already typed. */
+/** The branch to preselect once the repository answers. A branch the person already typed always wins. */
 export function branchAfterInspection(inspection: GitInspection, current: string): string {
   const typed = current.trim();
-  if (typed && typed !== 'main' && typed !== 'master') return typed;
-  return inspection.defaultBranch || typed || 'main';
+  if (typed) return typed;
+  return inspection.defaultBranch || 'main';
 }
 
 // ── what we found ────────────────────────────────────────────────────────────
@@ -188,23 +199,24 @@ export interface MissingFiles {
  */
 export function missingDeployFiles(inspection: GitInspection | null, analysis: ComposeAnalysis | null): MissingFiles | null {
   if (!inspection) return { compose: null, reason: 'Look at the repository first.' };
+  const branch = inspection.readBranch || inspection.defaultBranch;
 
   if (inspection.composeFiles.length === 0) {
     if (inspection.dockerfiles.length === 0)
       return {
         compose: null,
-        reason: 'This repository has no Dockerfile and no compose file, so there is nothing for the server to build yet. Add a Dockerfile for your app, save it, then come back.',
+        reason: `Nothing to build on ${branch}: that branch has no Dockerfile and no compose file. Choose another branch above, or add a Dockerfile for your app and save it.`,
       };
     return {
       compose: composeFromDockerfiles(inspection),
-      reason: 'This repository has no compose file. Here is one built from the Dockerfiles ShipRight found. Add it to the root of your repository, then come back.',
+      reason: `Nothing to build on ${branch} yet. Here is a compose file made from the Dockerfiles found on that branch. Add it to the repository, then read the branch again.`,
     };
   }
 
   if (analysis && buildableServices(analysis).length === 0)
     return {
       compose: null,
-      reason: `${analysis.path} has nothing to build: no service in it has a build: section. Add a build: section for each service ShipRight should build, or use a compose file that has one.`,
+      reason: `${analysis.path} on ${branch} has nothing to build: no service in it has a build: section. Add a build: section for each service ShipRight should build, or choose a compose file that has one.`,
     };
 
   return null;
@@ -248,12 +260,22 @@ export function composeFromDockerfiles(inspection: GitInspection): string {
 
 /** One service per Dockerfile, named after its folder (Dockerfile at the root is "app"). */
 export function composeCandidates(inspection: GitInspection): { name: string; context: string; dockerfile: string }[] {
+  const used = new Set<string>();
   return inspection.dockerfiles.map(file => {
     const parts = file.split('/');
     const filePart = parts.pop() ?? 'Dockerfile';
+    const dirs = parts;
+
+    let name = slug(dirs[dirs.length - 1] || 'app').replace(/-/g, '_');
+    // Two deep Dockerfiles can share a last folder (services/api and apps/api). Use more of the path so compose
+    // keeps both services instead of silently merging them.
+    if (used.has(name) && dirs.length > 1) name = slug(dirs.slice(-2).join('-')).replace(/-/g, '_');
+    for (let n = 2; used.has(name); n++) name = `${slug(dirs.join('-') || 'app').replace(/-/g, '_')}_${n}`;
+    used.add(name);
+
     return {
-      name: slug(parts[parts.length - 1] || 'app').replace(/-/g, '_'),
-      context: parts.length > 0 ? parts.join('/') : '.',
+      name,
+      context: dirs.length > 0 ? dirs.join('/') : '.',
       // Relative to the context, so a Dockerfile one folder down still resolves.
       dockerfile: filePart,
     };
@@ -312,6 +334,10 @@ export function buildRequest(state: WizardState): BootstrapRequest {
     providerRepoId: state.inspection?.repoId ? String(state.inspection.repoId) : undefined,
     credentialResourceId: state.repo.credentialResourceId || undefined,
     useDeployKey: useDeployKey(state.repo.url, state.repo.credentialResourceId),
+    proxyEnabled: state.networking.enabled && !!state.networking.hostname.trim(),
+    proxyService: state.networking.service,
+    proxyPort: state.networking.port,
+    domain: state.networking.enabled ? state.networking.hostname.trim() : '',
   };
 }
 
@@ -323,6 +349,55 @@ export function detectsDatabase(analysis: ComposeAnalysis | null): boolean {
     || /(^|[-_])db($|[-_])|database/i.test(service.name));
 }
 
+const looksLikeDatabase = (service: ComposeAnalysis['services'][number]) =>
+  /(mariadb|mysql|postgres|mssql|sqlserver|redis|mongo)/i.test(service.image ?? '')
+  || /(^|[-_])(db|database|postgres|mysql|redis|mongo)($|[-_])/i.test(service.name);
+
+const portNumber = (value: string | null): number | null => {
+  const number = Number((value ?? '').split('/')[0]);
+  return Number.isInteger(number) && number > 0 && number <= 65535 ? number : null;
+};
+
+/**
+ * The service the wizard offers to put HTTPS in front of. It must be built, publish a port, and not look like a
+ * database or cache; when several qualify, a web-shaped name wins, otherwise the first one. Guessing is visible and
+ * overridable, never silent.
+ */
+export function webCandidate(analysis: ComposeAnalysis | null): { service: string; port: number } | null {
+  if (!analysis) return null;
+  const usable = analysis.services
+    .filter(service => service.build && !looksLikeDatabase(service) && service.networkMode !== 'host')
+    .map(service => {
+      const port = service.ports.map(p => portNumber(p.container)).find((p): p is number => p !== null);
+      return port ? { service: service.name, port } : null;
+    })
+    .filter((candidate): candidate is { service: string; port: number } => candidate !== null);
+
+  const preferred = usable.find(candidate => /^(web|app|site|frontend|api|www)$/i.test(candidate.service));
+  return preferred ?? usable[0] ?? null;
+}
+
+/** The hostname offered when a server has a base domain: app-name.apps.example.com. */
+export function suggestedHostname(projectName: string, baseDomain?: string | null): string {
+  const base = (baseDomain ?? '').trim().toLowerCase().replace(/^\.+|\.+$/g, '');
+  if (!base) return '';
+  const label = slug(projectName || 'app');
+  return `${label}.${base}`;
+}
+
+export function networkProblem(networking: NetworkingForm): string | null {
+  if (!networking.enabled) return null;
+  const host = networking.hostname.trim().toLowerCase();
+  if (!host) return 'Enter the public address, for example shop.example.com.';
+  if (host.includes('://') || host.includes('/') || host.includes(' '))
+    return 'Use a host name, not a URL or a path.';
+  if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host))
+    return 'Use a host name like shop.example.com, with no port.';
+  if (!networking.service.trim()) return 'Choose the service the proxy should reach.';
+  if (!(networking.port > 0 && networking.port <= 65535)) return 'Enter the port the app listens on inside its container.';
+  return null;
+}
+
 /** A warning about what will happen, in plain words, before anything is created. */
 export function consequenceSummary(state: WizardState): string[] {
   const lines: string[] = [];
@@ -330,6 +405,10 @@ export function consequenceSummary(state: WizardState): string[] {
   lines.push(`${count} ${count === 1 ? 'service' : 'services'} will be built on the server from ${state.repo.url.trim() || 'your repository'}.`);
   lines.push(`Branch: ${state.repo.branch.trim() || 'not chosen'}.`);
   lines.push('The previous version stays on the server, so you can go back to it.');
+  if (state.networking.enabled && state.networking.hostname.trim())
+    lines.push(`It will be reachable at https://${state.networking.hostname.trim()} with an automatic certificate.`);
+  else
+    lines.push('It will stay private: no public address is opened for it.');
   lines.push('Your database and its data are never rolled back.');
   return lines;
 }

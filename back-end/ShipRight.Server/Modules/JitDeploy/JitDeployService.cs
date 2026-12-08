@@ -37,7 +37,8 @@ public sealed class JitDeployService(
     IProjectStore projects, IJitConfigStore configs, IBuildStore builds, BuildEventBus bus,
     ISshRunner ssh, IJitClock clock, JitDeployLock? locks = null, ShipRight.Modules.Resources.Stores.ICredentialResourceStore? credentials = null,
     JitLocalBranchGuard? localBranchGuard = null, Modules.Servers.IServerStore? servers = null,
-    JitDeployAttemptStore? attempts = null, NetworkSnapshot? snapshot = null)
+    JitDeployAttemptStore? attempts = null, NetworkSnapshot? snapshot = null,
+    ShipRight.Modules.Proxy.CaddyProxyService? proxy = null)
 {
     private readonly JitDeployer _deployer = new(ssh, clock, locks);
 
@@ -180,6 +181,21 @@ public sealed class JitDeployService(
             var result = await action(request, line => ctx.EmitLogAsync(line, "deploy"), CancellationToken.None);
             Apply(record, result);
             LogOutcome(record, result);
+
+            if (proxy is not null && result.Outcome == JitOutcome.Deployed)
+            {
+                try
+                {
+                    var applied = await proxy.SyncAsync(record.ProjectId);
+                    await ctx.EmitLogAsync($"[network] {applied.Message}", "deploy");
+                    if (!applied.Ok) record.AppendLogLine("[WARN] " + applied.Message);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    Log.Warning(ex, "Public HTTPS sync failed for {ProjectId}", record.ProjectId);
+                    record.AppendLogLine("[WARN] The app is live, but the shared HTTPS proxy did not update. Try deploying again.");
+                }
+            }
         }
         catch (Exception ex)
         {
