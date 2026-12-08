@@ -2,6 +2,19 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.23.1 - an existing project can ask its repository what changed
+
+The project Overview now has **Check the repository**. It re-reads the branch the project deploys, and reports:
+
+- **New buildable services** that were added since setup (Dockerfile and context included).
+- **Supporting services the manifests now prove** - PostgreSQL, MySQL, SQL Server, Redis, MongoDB, RabbitMQ - with
+  the evidence that caused each one.
+- **A full compose file** when the branch has none, ready to copy or download.
+- **The missing service blocks** when a compose file already exists; the project's file is never replaced.
+
+It uses the project's own repository address and saved credential. Nothing is deployed or written; the person copies
+the suggested block, or seeds a full file through the existing Direct Deploy flow.
+
 ## 4.23.0 - add the generated compose to the repository, with the stack it needs
 
 When a repository has nothing to build, the wizard no longer stops at copy and download. **“Add it to my

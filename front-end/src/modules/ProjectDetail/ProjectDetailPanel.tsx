@@ -13,6 +13,7 @@ import ProjectSpaceCard from '@/modules/ProjectDetail/ProjectSpaceCard';
 import ProjectDeployTab from '@/modules/ProjectDetail/ProjectDeployTab';
 import { withDeployTab, showsBuildMachineCards } from '@/modules/ProjectDetail/deployTab';
 import { projectTabs, type ProjectTab as Tab } from '@/modules/ProjectDetail/projectTabs';
+import RepositoryRefresh from '@/modules/ProjectDetail/RepositoryRefresh';
 import { formatDateTime } from '@/shared/time';
 import { useAuthStore } from '@/shared/auth';
 import MoveToCompanyDialog from '@/modules/Companies/MoveToCompanyDialog';
@@ -398,6 +399,7 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
                 </a>
               </p>
             )}
+            <RepositoryRefresh projectId={project.id} currentServiceNames={project.services.map(service => service.name)} />
             {project.services.length > 0 && (
               <>
                 <h2 className={styles.sectionTitle}>Services</h2>
