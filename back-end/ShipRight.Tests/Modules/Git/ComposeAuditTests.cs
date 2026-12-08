@@ -50,6 +50,31 @@ public class ComposeAuditTests
     }
 
     [TestMethod]
+    public void TellsABuildTimeVariableFromOneTheAppReads()
+    {
+        const string text = """
+            services:
+              web:
+                build:
+                  context: .
+                  args:
+                    - NODE_VERSION=${NODE_VERSION}
+                    - SHARED=${SHARED}
+                environment:
+                  - SHARED=${SHARED}
+                  - DATABASE_URL=${DATABASE_URL}
+            """;
+
+        var analysis = ComposeAudit.Analyse("docker-compose.yml", text, "app");
+
+        Assert.IsTrue(analysis.Variables.Single(v => v.Name == "NODE_VERSION").BuildOnly,
+            "read only while the image is built");
+        Assert.IsFalse(analysis.Variables.Single(v => v.Name == "SHARED").BuildOnly,
+            "also read when the app runs");
+        Assert.IsFalse(analysis.Variables.Single(v => v.Name == "DATABASE_URL").BuildOnly);
+    }
+
+    [TestMethod]
     public void WarnsAboutAPortOpenToTheWorld()
     {
         var analysis = ComposeAudit.Analyse("docker-compose.yml", Hello, "app");

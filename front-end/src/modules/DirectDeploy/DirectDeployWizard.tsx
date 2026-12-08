@@ -16,8 +16,8 @@ import {
   branchAfterInspection, branchProblem, buildRequest, buildableServices, consequenceSummary,
   credentialNameProblem, detectsDatabase, emptyState, hostOf, hostProblem, mergeEnvText,
   missingDeployFiles, networkProblem, normaliseHost, repoProblem, serverProblem, StepId, STEPS, stepNumber,
-  suggestCredentialName, suggestFolder, suggestedHostname, suggestProjectName, usableAsSavedCredential,
-  webCandidate, WizardState,
+  suggestCredentialName, suggestFolder, suggestedHostname, suggestProjectName, supportKindLabel, usableAsSavedCredential,
+  webCandidate, withSupportChoices, WizardState,
 } from './wizard';
 import styles from './Styles/DirectDeploy.module.css';
 
@@ -77,10 +77,27 @@ export default function DirectDeployWizard() {
   const patchRepo = (p: Partial<WizardState['repo']>) => setState(prev => ({ ...prev, repo: { ...prev.repo, ...p } }));
   const patchTarget = (p: Partial<WizardState['target']>) => setState(prev => ({ ...prev, target: { ...prev.target, ...p } }));
 
-  const missing = useMemo(
-    () => missingDeployFiles(state.inspection, state.analysis),
-    [state.inspection, state.analysis],
+  const shown = useMemo(
+    () => (state.inspection ? withSupportChoices(state.inspection, state.supportChoices) : null),
+    [state.inspection, state.supportChoices],
   );
+
+  const missing = useMemo(
+    () => missingDeployFiles(shown, state.analysis),
+    [shown, state.analysis],
+  );
+
+  /** Picking MySQL or MariaDB (or naming an unidentified database) rebuilds the compose blocks and env names. */
+  const chooseSupport = (service: string, kind: string) =>
+    setState(prev => {
+      const supportChoices = { ...prev.supportChoices, [service]: kind };
+      const effective = prev.inspection ? withSupportChoices(prev.inspection, supportChoices) : null;
+      return {
+        ...prev,
+        supportChoices,
+        envText: mergeEnvText(prev.envText, prev.analysis, effective?.support ?? []),
+      };
+    });
 
   const go = (next: Phase) => {
     setError(null);
@@ -138,7 +155,8 @@ export default function DirectDeployWizard() {
         analysis: audit,
         composeFile: audit.path,
         services: buildableServices(audit),
-        envText: mergeEnvText(prev.envText, audit, prev.inspection?.support ?? []),
+        envText: mergeEnvText(prev.envText, audit,
+          prev.inspection ? withSupportChoices(prev.inspection, prev.supportChoices).support : []),
         networking: (() => {
           const candidate = webCandidate(audit);
           return {
@@ -643,24 +661,39 @@ export default function DirectDeployWizard() {
               </div>
             )}
 
-            {state.inspection.support.length > 0 && (
+            {shown && shown.support.length > 0 && (
               <div>
                 <span className={styles.fieldLabel}>Likely supporting services</span>
                 <div className={styles.list2}>
-                  {state.inspection.support.map(support => (
-                    <div key={support.kind} className={styles.item}>
+                  {shown.support.map(support => (
+                    <div key={support.service} className={styles.item}>
                       <div className={styles.itemHead}>
                         <span className={styles.itemName}>{support.service}</span>
-                        <span className={styles.meta}>{support.image}</span>
+                        <span className={styles.meta}>{support.image || supportKindLabel(support.kind)}</span>
                       </div>
                       <span className={styles.path}>{support.evidence}</span>
+                      {support.candidates && support.candidates.length > 1 && (
+                        <label className={styles.meta}>
+                          {support.kind ? 'Use ' : 'Which database is this? '}
+                          <select className={styles.input} value={state.supportChoices[support.service] ?? support.kind}
+                            aria-label={`Database for ${support.service}`}
+                            onChange={e => chooseSupport(support.service, e.target.value)}>
+                            {!support.kind && <option value="">Choose the database</option>}
+                            {support.candidates.map(candidate => (
+                              <option key={candidate.kind} value={candidate.kind}>{supportKindLabel(candidate.kind)}</option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
                     </div>
                   ))}
                 </div>
                 <p className={styles.hint}>
-                  {missing?.compose
-                    ? 'They are included in the generated compose file, with persistent volumes and no public ports. Set the matching connection values in the next step.'
-                    : 'Your compose file already describes the stack; these are only a hint from the manifests.'}
+                  {shown.support.some(s => !s.kind)
+                    ? 'Pick the database your app uses above; the compose block is written once you choose, never on a guess.'
+                    : missing?.compose
+                      ? 'They are included in the generated compose file, with persistent volumes and no public ports. Set the matching connection values in the next step.'
+                      : 'Your compose file already describes the stack; these are only a hint from the manifests.'}
                 </p>
               </div>
             )}

@@ -5,7 +5,11 @@ namespace ShipRight.Modules.Git;
 
 public sealed record ComposeAuditPort(string Service, string? HostIp, string? Published, string Container);
 
-public sealed record ComposeAuditVariable(string Name, bool LikelySecret, bool HasDefault);
+/// <summary>
+/// One variable a compose file expects. <paramref name="BuildOnly"/> means every use is inside a service's
+/// <c>build:</c> block, so it is read while the image is built rather than when the app runs.
+/// </summary>
+public sealed record ComposeAuditVariable(string Name, bool LikelySecret, bool HasDefault, bool BuildOnly = false);
 
 public sealed record ComposeAuditService(
     string Name,
@@ -50,9 +54,10 @@ public static class ComposeAudit
     public static ComposeAnalysis Analyse(string path, string text, string repoName)
     {
         var lines = ReadLines(text);
-        var services = ReadServices(lines, repoName);
+        var buildVariables = new Dictionary<string, int>(StringComparer.Ordinal);
+        var services = ReadServices(lines, repoName, buildVariables);
         var ports = services.SelectMany(service => service.Ports).ToList();
-        var variables = ReadVariables(text);
+        var variables = ReadVariables(text, buildVariables);
         var warnings = new List<string>();
 
         foreach (var service in services)
@@ -110,7 +115,8 @@ public static class ComposeAudit
         return raw;
     }
 
-    private static List<ComposeAuditService> ReadServices(List<Line> lines, string repoName)
+    private static List<ComposeAuditService> ReadServices(
+        List<Line> lines, string repoName, Dictionary<string, int> buildVariables)
     {
         var start = lines.FindIndex(line => line.Indent == 0 && line.Text.Equals("services:", StringComparison.Ordinal));
         if (start < 0 || start + 1 >= lines.Count) return [];
@@ -123,7 +129,7 @@ public static class ComposeAudit
         var body = new List<Line>();
         void Flush()
         {
-            if (name is not null) services.Add(ReadService(name, body, repoName));
+            if (name is not null) services.Add(ReadService(name, body, repoName, buildVariables));
             body = [];
         }
 
@@ -145,7 +151,8 @@ public static class ComposeAudit
         return services;
     }
 
-    private static ComposeAuditService ReadService(string name, List<Line> body, string repoName)
+    private static ComposeAuditService ReadService(
+        string name, List<Line> body, string repoName, Dictionary<string, int> buildVariables)
     {
         string? image = null;
         ComposeBuild? build = null;
@@ -172,6 +179,7 @@ public static class ComposeAudit
                     break;
                 case "build":
                     build = ParseBuild(value, block);
+                    CountVariables(value, block, buildVariables);
                     break;
                 case "privileged":
                     privileged = string.Equals(Unquote(value), "true", StringComparison.OrdinalIgnoreCase);
@@ -296,18 +304,39 @@ public static class ComposeAudit
             yield return Unquote(line.Text[1..].Trim());
     }
 
-    private static List<ComposeAuditVariable> ReadVariables(string text)
+    private static List<ComposeAuditVariable> ReadVariables(string text, IReadOnlyDictionary<string, int> buildVariables)
     {
+        var totals = new Dictionary<string, int>(StringComparer.Ordinal);
         var variables = new Dictionary<string, ComposeAuditVariable>(StringComparer.Ordinal);
         foreach (Match match in Variable.Matches(text))
         {
             var name = match.Groups["name"].Value;
             if (name.StartsWith("COMPOSE_", StringComparison.Ordinal)) continue;
+            totals[name] = totals.TryGetValue(name, out var seen) ? seen + 1 : 1;
             var modifier = match.Groups["mod"].Success ? match.Groups["mod"].Value : string.Empty;
             var hasDefault = modifier.StartsWith("-", StringComparison.Ordinal) || modifier.StartsWith(":-", StringComparison.Ordinal);
             variables[name] = new ComposeAuditVariable(name, SecretName.IsMatch(name), hasDefault);
         }
-        return variables.Values.OrderBy(variable => variable.Name, StringComparer.Ordinal).ToList();
+
+        return variables.Values
+            .Select(variable => variable with
+            {
+                BuildOnly = buildVariables.TryGetValue(variable.Name, out var builds)
+                            && builds >= totals[variable.Name],
+            })
+            .OrderBy(variable => variable.Name, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>Counts the variables read inside one service's build block, so a build-time name can be told apart.</summary>
+    private static void CountVariables(string? inline, IEnumerable<Line> block, Dictionary<string, int> counts)
+    {
+        foreach (Match match in Variable.Matches(string.Join('\n', new[] { inline ?? string.Empty }.Concat(block.Select(line => line.Text)))))
+        {
+            var name = match.Groups["name"].Value;
+            if (name.StartsWith("COMPOSE_", StringComparison.Ordinal)) continue;
+            counts[name] = counts.TryGetValue(name, out var seen) ? seen + 1 : 1;
+        }
     }
 
     private static List<string> InlineList(string value)

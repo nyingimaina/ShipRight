@@ -44,6 +44,8 @@ export interface WizardState {
   target: TargetForm;
   envText: string;
   networking: NetworkingForm;
+  /** The database each detected support service should be generated as, when the evidence allowed a choice. */
+  supportChoices: SupportChoice;
 }
 
 export interface NetworkingForm {
@@ -69,6 +71,7 @@ export const emptyState = (): WizardState => ({
   target: emptyTarget(),
   envText: '',
   networking: emptyNetworking(),
+  supportChoices: {},
 });
 
 // ── repository ───────────────────────────────────────────────────────────────
@@ -259,6 +262,28 @@ export function composeFromDockerfiles(inspection: GitInspection): string {
   return lines.join('\n');
 }
 
+export type SupportChoice = Record<string, string>;
+
+/** Plain words for a database kind, for a picker or a label. */
+export const supportKindLabel = (kind: string): string =>
+  ({ postgres: 'PostgreSQL', mysql: 'MySQL', mariadb: 'MariaDB', mssql: 'SQL Server' } as Record<string, string>)[kind] ?? kind;
+
+/**
+ * The inspection with any database choices the person made applied. A signal that names no product stays out until a
+ * choice is made, so nothing is generated on a guess.
+ */
+export function withSupportChoices(inspection: GitInspection, choices: SupportChoice = {}): GitInspection {
+  if (!inspection.support?.length) return inspection;
+  return {
+    ...inspection,
+    support: inspection.support.flatMap(support => {
+      const kind = choices[support.service] || support.kind;
+      const candidate = support.candidates?.find(item => item.kind === kind);
+      return [{ ...support, kind, image: candidate?.image ?? support.image }];
+    }),
+  };
+}
+
 /** Compose blocks for the supporting services the manifests point at. No secrets, no host ports. */
 export function supportServicesFor(inspection: GitInspection): string[] {
   if (!inspection.support?.length) return [];
@@ -267,6 +292,7 @@ export function supportServicesFor(inspection: GitInspection): string[] {
   const used = new Set<string>(composeCandidates(inspection).map(candidate => candidate.name));
 
   for (const support of inspection.support) {
+    if (!support.kind) continue;   // a database nobody has identified yet: generate nothing until a choice is made
     let name = support.service;
     for (let n = 2; used.has(name); n++) name = `${support.service}-${n}`;
     used.add(name);
@@ -278,6 +304,10 @@ export function supportServicesFor(inspection: GitInspection): string[] {
       volumes.push(`  ${name}-data:`);
     } else if (support.kind === 'mysql') {
       lines.push('    environment:', '      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}');
+      lines.push(`    volumes:`, `      - ${name}-data:/var/lib/mysql`);
+      volumes.push(`  ${name}-data:`);
+    } else if (support.kind === 'mariadb') {
+      lines.push('    environment:', '      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}');
       lines.push(`    volumes:`, `      - ${name}-data:/var/lib/mysql`);
       volumes.push(`  ${name}-data:`);
     } else if (support.kind === 'mssql') {
@@ -441,6 +471,7 @@ export function networkProblem(networking: NetworkingForm): string | null {
 const SUPPORT_ENV: Record<string, string[]> = {
   postgres: ['POSTGRES_PASSWORD'],
   mysql: ['MYSQL_ROOT_PASSWORD'],
+  mariadb: ['MARIADB_ROOT_PASSWORD'],
   mssql: ['MSSQL_SA_PASSWORD'],
 };
 

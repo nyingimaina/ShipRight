@@ -89,11 +89,18 @@ export interface GitSuggestedService {
   args?: Record<string, string> | null;
 }
 
+export interface SupportCandidate {
+  kind: string;
+  image: string;
+}
+
 export interface DetectedSupport {
   kind: string;
   service: string;
   image: string;
   evidence: string;
+  /** The kinds the person may choose between; empty or absent when the evidence allows only one. */
+  candidates?: SupportCandidate[] | null;
 }
 
 export interface GitInspection {
@@ -127,6 +134,8 @@ export interface ComposeAuditVariable {
   name: string;
   likelySecret: boolean;
   hasDefault: boolean;
+  /** Every use is inside a service's build: block, so it is read while the image is built, not when it runs. */
+  buildOnly?: boolean;
 }
 
 export interface ComposeAuditService {

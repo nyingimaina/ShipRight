@@ -2,6 +2,30 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.24.0 - the database is proven, not guessed; env names can be re-read any time
+
+**A bare connection string no longer becomes SQL Server by itself.** A settings file that says
+`Server=localhost;Database=shop;…` fits SQL Server, MySQL, MariaDB and PostgreSQL. ShipRight now trusts only keys a
+product uses and the others do not (for example `Initial Catalog`, `TrustServerCertificate`, `Uid`, `Host`,
+`Username`). When the string stays ambiguous, the screen lists the four products and asks; the compose block is
+written only after a choice. Passwords are never echoed as evidence.
+
+**MySQL can be generated as MariaDB.** A MySQL signal (package, URI or connection string) offers MySQL and MariaDB;
+choosing MariaDB writes `mariadb:11`, a `/var/lib/mysql` volume and `MARIADB_ROOT_PASSWORD` instead of the MySQL
+block.
+
+**An existing project can re-read its compose file.** Project → build-on-the-server settings now has **Add names from
+the compose file** beside *Variables for compose*: it reads the selected file from the repository again, lists the
+names it needs, and appends only missing ones. A value already typed is never replaced.
+
+**Existing values sit beside new names instead of being overwritten.** The repository refresh lists each compose name
+as **Kept · value set**, **New · fill in** or **Optional · compose has a default**, summarises the counts, and shows the
+exact blank lines that will be added before anything is saved. This follows the diff-and-apply pattern used by Railway
+(staged changes with an old/new diff) and change summaries grouped by added/updated/unchanged.
+
+Build-time names are labelled separately: a variable used only inside a service's `build:` block is read while the
+image is built, not when the app runs.
+
 ## 4.23.2 - no more "open DataReader", and env names ready to fill
 
 **The database stop is fixed.** Long-running deploy endpoints return `202` and continue on a background task. That

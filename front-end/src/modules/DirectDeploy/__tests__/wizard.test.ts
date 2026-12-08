@@ -2,7 +2,8 @@ import {
   branchAfterInspection, branchProblem, buildRequest, buildableServices, composeFromDockerfiles,
   consequenceSummary, credentialNameProblem, detectsDatabase, emptyState, envTemplate, hostOf, hostProblem,
   mergeEnvText, missingDeployFiles, networkProblem, normaliseHost, parseEnv, repoProblem, serverProblem, stepNumber,
-  suggestCredentialName, suggestFolder, suggestedHostname, supportServicesFor, useDeployKey, usableAsSavedCredential, webCandidate,
+  suggestCredentialName, suggestFolder, suggestedHostname, supportServicesFor, useDeployKey, usableAsSavedCredential,
+  webCandidate, withSupportChoices,
 } from '../wizard';
 import type { ComposeAnalysis, GitInspection } from '@/shared/types/IBootstrap';
 
@@ -158,6 +159,48 @@ describe('what we found', () => {
     expect(compose).toContain('volumes:');
     expect(compose).not.toContain('0.0.0.0:');
     expect(compose).not.toContain(':5432');
+  });
+
+  it('offers MariaDB in place of MySQL and writes the MariaDB block when chosen', () => {
+    const mysql = inspection({
+      composeFiles: [], dockerfiles: ['Dockerfile'],
+      support: [{
+        kind: 'mysql', service: 'mysql', image: 'mysql:8', evidence: 'package.json mentions mysql2',
+        candidates: [{ kind: 'mysql', image: 'mysql:8' }, { kind: 'mariadb', image: 'mariadb:11' }],
+      }],
+    });
+
+    expect(withSupportChoices(mysql).support[0]).toMatchObject({ kind: 'mysql', image: 'mysql:8' });
+    const asMariaDb = withSupportChoices(mysql, { mysql: 'mariadb' });
+    expect(asMariaDb.support[0]).toMatchObject({ kind: 'mariadb', image: 'mariadb:11' });
+
+    const compose = composeFromDockerfiles(asMariaDb);
+    expect(compose).toContain('image: mariadb:11');
+    expect(compose).toContain('MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}');
+    expect(compose).toContain('/var/lib/mysql');
+  });
+
+  it('writes nothing for a database nobody has identified, until the person picks one', () => {
+    const ambiguous = inspection({
+      composeFiles: [], dockerfiles: ['Dockerfile'],
+      support: [{
+        kind: '', service: 'db', image: '', evidence: 'could be SQL Server, MySQL, MariaDB or PostgreSQL',
+        candidates: [
+          { kind: 'mssql', image: 'mcr.microsoft.com/mssql/server:2022-latest' },
+          { kind: 'mysql', image: 'mysql:8' },
+          { kind: 'mariadb', image: 'mariadb:11' },
+          { kind: 'postgres', image: 'postgres:16-alpine' },
+        ],
+      }],
+    });
+
+    const undecided = composeFromDockerfiles(ambiguous);
+    expect(undecided).not.toContain('mysql:8');
+    expect(undecided).not.toContain('db-data');
+
+    const chosen = composeFromDockerfiles(withSupportChoices(ambiguous, { db: 'postgres' }));
+    expect(chosen).toContain('image: postgres:16-alpine');
+    expect(chosen).toContain('POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}');
   });
 
   it('gives one service per Dockerfile, named after its folder', () => {

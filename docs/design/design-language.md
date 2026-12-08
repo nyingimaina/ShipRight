@@ -235,6 +235,18 @@ asset belongs inside the destination that owns it rather than beside it.
 - Never interrupt, never auto-reload mid-task, and never show it without proof: a missing, equal or older version stays silent.
 - The service worker never caches hashed bundles, so the browser’s own cache owns them and a stale copy cannot outlive its build.
 
+### 5.8 Merge preview (names or values the person did not type)
+
+When ShipRight re-reads a repository or compose file and finds names a person may want to add:
+
+- A re-read is additive. Never replace a value that is already set, and never remove one silently.
+- Show every name with its state beside it: **Kept · value set**, **New · fill in**, **Optional · compose has a default**. The existing and potential entries sit in the same list, so nothing disappears.
+- Summarise in one line (“2 already set and kept as they are. 1 new name can be added; nothing is replaced.”).
+- Put the exact lines that will be added behind **See what will be added**; the blank names are the preview, values are not needed there.
+- Keep values masked in any summary or diff. Only the field that owns the values shows them.
+- The apply action is explicit and names the count (“Add 1 missing name”). A source that cannot be parsed says so and changes nothing.
+- This follows the staged-diff pattern used by Railway and Terraform: old and new shown together, sensitive values redacted, apply separate from review.
+
 ---
 
 ## 6. Technical View

@@ -20,6 +20,8 @@ import { describeEnv, envKeys, envSummary } from './envVars';
 import { DuplicateChoice, EnvDuplicate, EnvDuplicatesResponse } from './envDuplicates';
 import EnvDivergenceWarning from './EnvDivergenceWarning';
 import { envFileWarnings } from '@/modules/ServerDeploy/envFileWarnings';
+import { mergeEnvText, parseEnv } from '@/modules/DirectDeploy/wizard';
+import type { ComposeAnalysis } from '@/shared/types/IBootstrap';
 import { stepText } from './jitSteps';
 
 interface Props {
@@ -57,6 +59,8 @@ export default function JitDeployCard({ projectId }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [advanced, setAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [envFinding, setEnvFinding] = useState(false);
+  const [envFindNote, setEnvFindNote] = useState<string | null>(null);
   // The settings are a place you visit, not the page you land on: folded once the project is set up, open until then.
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -191,6 +195,41 @@ export default function JitDeployCard({ projectId }: Props) {
       toast.error((e as { message?: string })?.message ?? 'Could not save the settings.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Reads the chosen compose file again and lists the names it expects, so a hand-edited file can be caught up without
+  // retyping anything. Only missing names are appended; a value already typed here is never replaced.
+  const findEnvNames = async () => {
+    const path = cfg.composeFile.trim();
+    if (!path || envFinding) return;
+    setEnvFinding(true);
+    setEnvFindNote(null);
+    try {
+      const audit = await api.post<ComposeAnalysis>('/api/git/compose', {
+        url: cfg.repoUrl.trim(),
+        path,
+        branch: cfg.branch.trim() || undefined,
+        credentialResourceId: cfg.credentialResourceId || null,
+      });
+      if (!audit.ok) {
+        setEnvFindNote('That compose file could not be read, so no names were added. Check it, then try again.');
+        return;
+      }
+      const before = Object.keys(parseEnv(cfg.envText)).length;
+      const next = mergeEnvText(cfg.envText, audit);
+      const added = Object.keys(parseEnv(next)).length - before;
+      if (added === 0) {
+        setEnvFindNote(`Every name in ${audit.path} is already listed here.`);
+        return;
+      }
+      set('envText', next);
+      setEnvFindNote(
+        `Added ${added} name${added === 1 ? '' : 's'} from ${audit.path}. Fill in their values, then save.`);
+    } catch (e) {
+      setEnvFindNote((e as { message?: string })?.message ?? 'ShipRight could not read that compose file.');
+    } finally {
+      setEnvFinding(false);
     }
   };
 
@@ -451,6 +490,17 @@ export default function JitDeployCard({ projectId }: Props) {
               </span>
               {cfg.envFile.trim() === '' && envKeys(hints?.envFile).length > 0 && (
                 <span className={styles.muted}>From the server settings: {envKeys(hints?.envFile).join(', ')}</span>
+              )}
+              {cfg.composeFile.trim() !== '' && (
+                <div className={styles.mt10}>
+                  <div className={styles.actions}>
+                    <ZestButton onClick={findEnvNames} disabled={envFinding}
+                      zest={{ ...NOBUSY, semanticType: 'refresh', buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
+                      {envFinding ? 'Reading the compose file…' : 'Add names from the compose file'}
+                    </ZestButton>
+                  </div>
+                  {envFindNote && <span className={styles.muted} role="status">{envFindNote}</span>}
+                </div>
               )}
               {cfg.envFile.trim() === '' && envWarnings.length > 0 && (
                 <div className={styles.envWarn} role="status">

@@ -64,3 +64,6 @@ TestResults/
 # Local test output, never source
 /front-end/jest-full.out
 /back-end-test.out
+/front-end/pr.out
+/front-end/dd.out
+/front-end/tsc.out

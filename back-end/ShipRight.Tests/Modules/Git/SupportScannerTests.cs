@@ -19,6 +19,7 @@ public class SupportScannerTests
         Assert.AreEqual("db", postgres.Service);
         StringAssert.Contains(postgres.Evidence, ".env.example");
         StringAssert.Contains(postgres.Evidence, "DATABASE_URL");
+        Assert.IsFalse(postgres.Evidence.Contains("pass", StringComparison.Ordinal), "a value is never evidence");
     }
 
     [TestMethod]
@@ -76,5 +77,42 @@ public class SupportScannerTests
         });
 
         Assert.AreEqual(1, found.Count);
+    }
+
+    [TestMethod]
+    public void ABareServerAndDatabaseIsNotAssumedToBeSqlServer()
+    {
+        var found = SupportScanner.Detect(new Dictionary<string, string>
+        {
+            ["appsettings.json"] = """{ "ConnectionStrings": { "Default": "Server=localhost;Database=shop;User Id=sa;Password=Sup3rSecret;" } }""",
+        });
+
+        var database = found.Single();
+        Assert.AreEqual(string.Empty, database.Kind, "no product is named by the string");
+        CollectionAssert.AreEquivalent(
+            new[] { "mssql", "mysql", "mariadb", "postgres" },
+            database.Candidates!.Select(candidate => candidate.Kind).ToList());
+        StringAssert.Contains(database.Evidence, "could be SQL Server, MySQL, MariaDB or PostgreSQL");
+        Assert.IsFalse(database.Evidence.Contains("Sup3rSecret", StringComparison.Ordinal), "a value is never evidence");
+    }
+
+    [TestMethod]
+    public void ReadsTheProductFromKeysOnlyThatProductUses()
+    {
+        static DetectedSupport From(string text) => SupportScanner.Detect(new Dictionary<string, string>
+        {
+            ["appsettings.json"] = $$"""{ "ConnectionStrings": { "Default": "{{text}}" } }""",
+        }).Single();
+
+        var sqlServer = From("Server=localhost;Database=shop;User Id=sa;Password=x;TrustServerCertificate=True");
+        Assert.AreEqual("mssql", sqlServer.Kind);
+
+        var postgres = From("Host=localhost;Port=5432;Database=shop;Username=postgres;Password=x");
+        Assert.AreEqual("postgres", postgres.Kind);
+
+        var mysql = From("Server=localhost;Database=shop;Uid=root;Pwd=x");
+        Assert.AreEqual("mysql", mysql.Kind);
+        CollectionAssert.AreEquivalent(
+            new[] { "mysql", "mariadb" }, mysql.Candidates!.Select(candidate => candidate.Kind).ToList());
     }
 }

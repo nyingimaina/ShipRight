@@ -210,6 +210,50 @@ describe('the variables', () => {
     await screen.findByLabelText(VARS);
     expect(screen.getByText(/not used because an env file on the server is named/i)).toBeInTheDocument();
   });
+
+  it('only offers to read a compose file once one is chosen', async () => {
+    setup({ ...ON });
+    await screen.findByLabelText(VARS);
+    expect(screen.queryByRole('button', { name: /add names from the compose file/i })).not.toBeInTheDocument();
+  });
+
+  it('pulls the names a hand-edited compose file expects, keeping values already typed', async () => {
+    setup({ ...ON, composeFile: 'deploy/docker-compose.yml', envText: 'LOG=debug' });
+    const vars = await screen.findByLabelText(VARS);
+    mockApi.post.mockImplementation(async (path: string) => {
+      if (path === '/api/git/compose') return {
+        path: 'deploy/docker-compose.yml', overrideOnly: false, ok: true, services: [], ports: [],
+        variables: [
+          { name: 'LOG', likelySecret: false, hasDefault: false },
+          { name: 'DB_PASSWORD', likelySecret: true, hasDefault: false },
+          { name: 'PUBLIC_URL', likelySecret: false, hasDefault: true },
+        ],
+        warnings: [],
+      } as never;
+      return {} as never;
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /add names from the compose file/i }));
+
+    await waitFor(() => expect((vars as HTMLTextAreaElement).value).toContain('DB_PASSWORD='));
+    expect((vars as HTMLTextAreaElement).value).toContain('LOG=debug');
+    expect((vars as HTMLTextAreaElement).value.match(/LOG=/g)).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent(/Added 1 name from deploy\/docker-compose\.yml/);
+  });
+
+  it('adds nothing when the compose file cannot be read', async () => {
+    setup({ ...ON, composeFile: 'deploy/docker-compose.yml', envText: 'LOG=debug' });
+    await screen.findByLabelText(VARS);
+    mockApi.post.mockResolvedValue({
+      path: 'deploy/docker-compose.yml', overrideOnly: false, ok: false,
+      services: [], ports: [], variables: [], warnings: [],
+    } as never);
+
+    fireEvent.click(screen.getByRole('button', { name: /add names from the compose file/i }));
+
+    expect(await screen.findByText(/could not be read/i)).toBeInTheDocument();
+    expect((screen.getByLabelText(VARS) as HTMLTextAreaElement).value).toBe('LOG=debug');
+  });
 });
 
 describe('the stack name', () => {
