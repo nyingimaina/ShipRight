@@ -3,7 +3,24 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
-## 4.23.0 — seed the generated compose, with the stack the manifests prove
+## 4.23.1 - an existing project can ask its repository what changed
+
+Result - deployed 2026-12-08 09:16 UTC as `r55-fffdd29` (commit `fffdd29`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.23.1` / `4.23.1`, `Cloud`, healthy (`startedAt` 09:16:44Z) |
+| Container | `shipright/app:r55-fffdd29`; previous `r54-c2c4666` |
+| Migrations / data | unchanged; 5 existing projects loaded at startup |
+| Release state | current `r55-fffdd29`, previous `r54-c2c4666`, no attention |
+| Rollback | `r54-c2c4666` |
+
+What changed: the project Overview has **Check the repository**. It re-reads the deployed branch with the project's
+saved credential and reports new buildable services, newly proven supporting services with their evidence, and either
+a full compose file (no compose on the branch) or the missing service blocks (compose already exists). It never
+replaces the project's compose or deploys anything.
+
+## 4.23.0 - seed the generated compose, with the stack the manifests prove
 
 Result — deployed 2026-12-08 08:44 UTC as `r54-c2c4666` (commit `c2c4666`):
 
