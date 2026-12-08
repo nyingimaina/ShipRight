@@ -3,6 +3,33 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.23.2 - no more "open DataReader", and env names ready to fill
+
+Result - deployed 2026-12-08 11:55 UTC as `r57-3fd626a` (commit `3fd626a`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.23.2` / `4.23.2`, `Cloud`, healthy (`startedAt` 11:55:52Z) |
+| Container | `shipright/app:r57-3fd626a`; previous `r55-fffdd29` |
+| Migrations / data | unchanged; 5 existing projects loaded at startup |
+| Release state | current `r57-3fd626a`, previous `r55-fffdd29`, no attention |
+| Rollback | `r55-fffdd29` |
+
+What changed:
+
+- **The `open DataReader` blocker is fixed.** Deploy endpoints return `202` and continue on a background task which
+  inherited the request's `AsyncLocal` transaction ownership; after commit it bypassed the database gate while another
+  request read. Phases: `/api/jit/...` no longer opens a request transaction; transaction ownership has a generation
+  token so a leaked task cannot bypass after commit; an `open DataReader` is treated as a transient connection and the
+  connection is replaced, retried once.
+- **Environment names come from the compose file.** Every `${VAR}` is listed in the wizard's env box; variables with a
+  compose default stay optional comments; generated support services add their password placeholders. Existing values
+  are kept; only missing names are appended.
+
+Two deploy attempts were interrupted by WSL/SSH timeouts (one image `r56` was built but the request stalled; a local
+process restart marked it interrupted). Recovery cleared the state and the retry produced `r57`. No DataReader lines
+appear in the new container's logs at startup.
+
 ## 4.23.1 - an existing project can ask its repository what changed
 
 Result - deployed 2026-12-08 09:16 UTC as `r55-fffdd29` (commit `fffdd29`):
