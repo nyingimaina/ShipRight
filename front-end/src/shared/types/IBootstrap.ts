@@ -89,6 +89,13 @@ export interface GitSuggestedService {
   args?: Record<string, string> | null;
 }
 
+export interface DetectedSupport {
+  kind: string;
+  service: string;
+  image: string;
+  evidence: string;
+}
+
 export interface GitInspection {
   url: string;
   provider: string;
@@ -102,6 +109,7 @@ export interface GitInspection {
   branches: string[];
   composeFiles: string[];
   dockerfiles: string[];
+  support: DetectedSupport[];
   services: GitSuggestedService[];
   suggestedComposeFile: string | null;
   notes: string[];

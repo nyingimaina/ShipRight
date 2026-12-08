@@ -38,7 +38,8 @@ const mocked = api as jest.Mocked<typeof api>;
 const inspection = {
   url: 'https://github.com/acme/shop', provider: 'github', owner: 'acme', name: 'shop',
   defaultBranch: 'main', readBranch: 'main', truncated: false, private: false, repoId: 12, branches: ['main'],
-  composeFiles: ['docker-compose.yml'], dockerfiles: ['Dockerfile'], services: [],
+  composeFiles: ['docker-compose.yml'], dockerfiles: ['Dockerfile'],
+  support: [], services: [],
   suggestedComposeFile: 'docker-compose.yml', notes: [],
 };
 
@@ -146,6 +147,12 @@ describe('Direct Deploy wizard', () => {
     expect(await screen.findByText('This repository cannot be deployed yet')).toBeInTheDocument();
     expect(screen.getByText(/Nothing to build on main/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Choose where it runs' })).toBeDisabled();
+    expect(screen.getAllByText(/Dockerfiles found/i).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add it to my repository' }));
+    const pane = await screen.findByLabelText('side pane');
+    expect(within(pane).getByText('Add the compose file')).toBeInTheDocument();
+    expect(within(pane).getByText(/Open a pull request/i)).toBeInTheDocument();
   });
 
   it('offers to save a pasted token so other repositories can share it', async () => {

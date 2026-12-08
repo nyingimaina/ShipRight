@@ -26,6 +26,7 @@ public sealed record GitInspection(
     IReadOnlyList<string> Branches,
     IReadOnlyList<string> ComposeFiles,
     IReadOnlyList<string> Dockerfiles,
+    IReadOnlyList<DetectedSupport> Support,
     IReadOnlyList<GitSuggestedService> Services,
     string? SuggestedComposeFile,
     IReadOnlyList<string> Notes);
@@ -127,6 +128,18 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers, IGitProbe 
         if (suggested is not null && services.Count == 0 && supporting.Count == 0)
             notes.Add("The compose file did not list any services.");
 
+        var manifests = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var manifest in files.Where(SupportScanner.LooksLikeManifest).Take(8))
+        {
+            try
+            {
+                var text = await provider.GetFileAsync(parsed, reference, manifest, token, ct);
+                if (text is not null) manifests[manifest] = text;
+            }
+            catch (GitProviderException) { /* a manifest that cannot be read is simply not evidence */ }
+        }
+        var support = SupportScanner.Detect(manifests);
+
         return new GitInspection(
             parsed.HttpsUrl,
             parsed.Provider,
@@ -140,6 +153,7 @@ public sealed class GitInspector(IEnumerable<IGitProvider> providers, IGitProbe 
             branches.Select(branch => branch.Name).ToList(),
             compose,
             dockerfiles,
+            support,
             services,
             suggested,
             notes);

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using System.Net;
 using ShipRight.Modules.Resources.Stores;
 
 namespace ShipRight.Modules.Git;
@@ -20,6 +21,10 @@ public static class GitRoutes
         app.MapPost("/api/git/compose", async (
             GitComposeRequest body, IGitInspector inspector, ICredentialResourceStore credentials, CancellationToken ct) =>
             await HandleComposeAsync(body, inspector, credentials, ct));
+
+        app.MapPost("/api/git/seed", async (
+            GitSeedRequest body, IEnumerable<IGitSeeder> seeders, ICredentialResourceStore credentials, CancellationToken ct) =>
+            await HandleSeedAsync(body, seeders, credentials, ct));
     }
 
     internal static async Task<IResult> HandleInspectAsync(
@@ -65,6 +70,46 @@ public static class GitRoutes
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or GitProviderException or FileNotFoundException)
         {
             return Results.BadRequest(new { isError = true, message = ex.Message });
+        }
+    }
+
+    internal static async Task<IResult> HandleSeedAsync(
+        GitSeedRequest body, IEnumerable<IGitSeeder> seeders, ICredentialResourceStore? credentials,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(body.Url))
+            return Results.BadRequest(new { isError = true, message = "Choose a repository first." });
+        if (string.IsNullOrWhiteSpace(body.Token) && body.CredentialResourceId is null)
+            return Results.BadRequest(new { isError = true, message = "A token with write access is needed to add the file." });
+
+        var parsed = GitUrl.Parse(body.Url);
+        if (parsed is null)
+            return Results.BadRequest(new { isError = true, message = "That repository address cannot be written to." });
+        var seeder = seeders.FirstOrDefault(candidate => candidate.CanHandle(parsed));
+        if (seeder is null)
+            return Results.BadRequest(new { isError = true, message = "Adding a file is available for GitHub repositories today. Copy the file instead." });
+
+        var (token, error) = await ResolveTokenAsync(body.Url, body.Token, body.CredentialResourceId, credentials);
+        if (error is not null) return Results.BadRequest(new { isError = true, message = error });
+        if (string.IsNullOrWhiteSpace(token))
+            return Results.BadRequest(new { isError = true, message = "A token with write access is needed to add the file." });
+
+        var mode = string.Equals(body.Mode, "Commit", StringComparison.OrdinalIgnoreCase)
+            ? GitSeedMode.Commit
+            : GitSeedMode.PullRequest;
+        var path = (body.Path ?? "docker-compose.yml").Trim();
+        var branch = string.IsNullOrWhiteSpace(body.Branch) ? string.Empty : body.Branch.Trim();
+
+        try
+        {
+            var result = await seeder.SeedAsync(parsed, token, path, body.Content ?? string.Empty, branch, mode,
+                body.CommitMessage ?? string.Empty, ct);
+            return Results.Ok(result);
+        }
+        catch (GitProviderException ex)
+        {
+            var status = ex.Status == HttpStatusCode.Conflict ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
+            return Results.Json(new { isError = true, message = ex.Message }, statusCode: status);
         }
     }
 
@@ -123,6 +168,15 @@ public static class GitRegistration
         });
 
         services.AddSingleton<IGitProvider>(sp => sp.GetRequiredService<GitHubProvider>());
+
+        services.AddHttpClient<GitHubSeeder>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.github.com/");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("ShipRight");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+        services.AddSingleton<IGitSeeder>(sp => sp.GetRequiredService<GitHubSeeder>());
 
         services.AddHttpClient<AzureDevOpsProvider>(client =>
         {

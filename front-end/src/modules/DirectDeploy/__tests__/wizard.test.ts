@@ -2,7 +2,7 @@ import {
   branchAfterInspection, branchProblem, buildRequest, buildableServices, composeFromDockerfiles,
   consequenceSummary, credentialNameProblem, detectsDatabase, emptyState, hostOf, hostProblem,
   missingDeployFiles, networkProblem, normaliseHost, parseEnv, repoProblem, serverProblem, stepNumber,
-  suggestCredentialName, suggestFolder, suggestedHostname, useDeployKey, usableAsSavedCredential, webCandidate,
+  suggestCredentialName, suggestFolder, suggestedHostname, supportServicesFor, useDeployKey, usableAsSavedCredential, webCandidate,
 } from '../wizard';
 import type { ComposeAnalysis, GitInspection } from '@/shared/types/IBootstrap';
 
@@ -19,6 +19,7 @@ const inspection = (over: Partial<GitInspection> = {}): GitInspection => ({
   branches: ['main'],
   composeFiles: ['docker-compose.yml'],
   dockerfiles: ['Dockerfile'],
+  support: [],
   services: [],
   suggestedComposeFile: 'docker-compose.yml',
   notes: [],
@@ -115,6 +116,23 @@ describe('what we found', () => {
     expect(missing?.compose).toContain('services:');
     expect(missing?.compose).toContain('${APP_TAG:-shop-app:latest}');
     expect(missing?.reason).toContain('Dockerfiles found on that branch');
+  });
+
+  it('adds detected supporting services with a volume and no published port', () => {
+    const compose = composeFromDockerfiles(inspection({
+      support: [
+        { kind: 'postgres', service: 'postgres', image: 'postgres:16-alpine', evidence: '.env.example mentions postgres://' },
+        { kind: 'redis', service: 'redis', image: 'redis:7-alpine', evidence: 'package.json lists ioredis' },
+      ],
+    }));
+
+    expect(compose).toContain('  postgres:');
+    expect(compose).toContain('image: postgres:16-alpine');
+    expect(compose).toContain('POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}');
+    expect(compose).toContain('  redis:');
+    expect(compose).toContain('volumes:');
+    expect(compose).not.toContain('0.0.0.0:');
+    expect(compose).not.toContain(':5432');
   });
 
   it('gives one service per Dockerfile, named after its folder', () => {

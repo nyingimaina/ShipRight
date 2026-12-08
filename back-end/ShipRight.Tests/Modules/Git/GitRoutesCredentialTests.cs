@@ -155,7 +155,7 @@ public class GitRoutesCredentialTests
             LastUrl = url;
             LastToken = token;
             return Task.FromResult(new GitInspection(
-                url, "github", "acme", "shop", "main", branch ?? "main", false, false, 1, ["main"], [], [], [],
+                url, "github", "acme", "shop", "main", branch ?? "main", false, false, 1, ["main"], [], [], [], [],
                 null, []));
         }
 

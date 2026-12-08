@@ -255,7 +255,46 @@ export function composeFromDockerfiles(inspection: GitInspection): string {
     );
   }
 
+  for (const block of supportServicesFor(inspection)) lines.push(block);
   return lines.join('\n');
+}
+
+/** Compose blocks for the supporting services the manifests point at. No secrets, no host ports. */
+export function supportServicesFor(inspection: GitInspection): string[] {
+  if (!inspection.support?.length) return [];
+  const lines: string[] = [];
+  const volumes: string[] = [];
+  const used = new Set<string>(composeCandidates(inspection).map(candidate => candidate.name));
+
+  for (const support of inspection.support) {
+    let name = support.service;
+    for (let n = 2; used.has(name); n++) name = `${support.service}-${n}`;
+    used.add(name);
+
+    lines.push(`  ${name}:`, `    image: ${support.image}`, '    restart: unless-stopped');
+    if (support.kind === 'postgres') {
+      lines.push('    environment:', '      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}');
+      lines.push(`    volumes:`, `      - ${name}-data:/var/lib/postgresql/data`);
+      volumes.push(`  ${name}-data:`);
+    } else if (support.kind === 'mysql') {
+      lines.push('    environment:', '      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}');
+      lines.push(`    volumes:`, `      - ${name}-data:/var/lib/mysql`);
+      volumes.push(`  ${name}-data:`);
+    } else if (support.kind === 'mssql') {
+      lines.push('    environment:', '      ACCEPT_EULA: "Y"', '      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}');
+      lines.push(`    volumes:`, `      - ${name}-data:/var/opt/mssql`);
+      volumes.push(`  ${name}-data:`);
+    } else if (support.kind === 'redis') {
+      lines.push(`    volumes:`, `      - ${name}-data:/data`);
+      volumes.push(`  ${name}-data:`);
+    } else if (support.kind === 'mongo') {
+      lines.push(`    volumes:`, `      - ${name}-data:/data/db`);
+      volumes.push(`  ${name}-data:`);
+    }
+  }
+
+  if (volumes.length > 0) lines.push('', 'volumes:', ...volumes);
+  return lines;
 }
 
 /** One service per Dockerfile, named after its folder (Dockerfile at the root is "app"). */

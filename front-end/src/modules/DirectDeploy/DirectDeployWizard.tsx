@@ -11,6 +11,7 @@ import {
 } from '@/shared/types/IBootstrap';
 import type { JitDryRun } from '@/modules/JitDeploy/jitDeploy';
 import NewServerPane from '@/modules/ServerWizard/NewServerPane';
+import SeedComposePane, { GitSeedResult } from './SeedComposePane';
 import {
   branchAfterInspection, branchProblem, buildRequest, buildableServices, consequenceSummary,
   credentialNameProblem, detectsDatabase, emptyState, hostOf, hostProblem, missingDeployFiles, networkProblem,
@@ -42,6 +43,7 @@ export default function DirectDeployWizard() {
   const [credentials, setCredentials] = useState<ICredentialResource[]>([]);
   const [saveOpen, setSaveOpen] = useState(false);
   const [serverPaneOpen, setServerPaneOpen] = useState(false);
+  const [seedOpen, setSeedOpen] = useState(false);
   const [saveName, setSaveName] = useState('');
   const [saveHost, setSaveHost] = useState('');
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -437,10 +439,30 @@ export default function DirectDeployWizard() {
       enableBounceAnimation
       closeOnDesktopOverlayClick
       sidePane={{
-        visible: saveOpen || serverPaneOpen,
-        title: serverPaneOpen ? 'New server' : 'Save this token',
-        onClose: () => { setSaveOpen(false); setServerPaneOpen(false); },
-        content: serverPaneOpen ? (
+        visible: saveOpen || serverPaneOpen || seedOpen,
+        title: seedOpen ? 'Add the compose file' : serverPaneOpen ? 'New server' : 'Save this token',
+        onClose: () => { setSaveOpen(false); setServerPaneOpen(false); setSeedOpen(false); },
+        content: seedOpen && missing?.compose ? (
+          <SeedComposePane
+            url={state.inspection?.url ?? state.repo.url}
+            path="docker-compose.yml"
+            content={missing.compose}
+            branch={state.repo.branch}
+            projectName={state.projectName}
+            token={state.repo.token}
+            credentialResourceId={state.repo.credentialResourceId}
+            onCancel={() => setSeedOpen(false)}
+            onDone={(result: GitSeedResult) => {
+              setSeedOpen(false);
+              if (result.mode === 'PullRequest') {
+                toast.success(`Pull request opened on ${result.branch}${result.pullRequestUrl ? `: ${result.pullRequestUrl}` : ''}`);
+              } else {
+                toast.success(`Added ${result.path} to ${result.branch}.`);
+                void inspect(state.repo.branch);
+              }
+            }}
+          />
+        ) : serverPaneOpen ? (
           <NewServerPane
             onCancel={() => setServerPaneOpen(false)}
             onCreated={server => {
@@ -619,6 +641,28 @@ export default function DirectDeployWizard() {
               </div>
             )}
 
+            {state.inspection.support.length > 0 && (
+              <div>
+                <span className={styles.fieldLabel}>Likely supporting services</span>
+                <div className={styles.list2}>
+                  {state.inspection.support.map(support => (
+                    <div key={support.kind} className={styles.item}>
+                      <div className={styles.itemHead}>
+                        <span className={styles.itemName}>{support.service}</span>
+                        <span className={styles.meta}>{support.image}</span>
+                      </div>
+                      <span className={styles.path}>{support.evidence}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className={styles.hint}>
+                  {missing?.compose
+                    ? 'They are included in the generated compose file, with persistent volumes and no public ports. Set the matching connection values in the next step.'
+                    : 'Your compose file already describes the stack; these are only a hint from the manifests.'}
+                </p>
+              </div>
+            )}
+
             {state.inspection.notes.length > 0 && (
               <ul className={styles.warnings}>
                 {state.inspection.notes.map(note => <li key={note}>{note}</li>)}
@@ -682,6 +726,13 @@ export default function DirectDeployWizard() {
                   <>
                     <pre className={styles.pre}>{missing.compose}</pre>
                     <div className={styles.footer}>
+                      {state.inspection.provider === 'github' && (
+                        <ZestButton
+                          zest={{ visualOptions: { variant: 'standard', size: 'sm' } }}
+                          onClick={() => setSeedOpen(true)}>
+                          Add it to my repository
+                        </ZestButton>
+                      )}
                       <ZestButton
                         zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}
                         onClick={() => { navigator.clipboard?.writeText(missing.compose ?? ''); toast.success('Compose file copied.'); }}>

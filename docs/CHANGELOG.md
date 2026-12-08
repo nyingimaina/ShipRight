@@ -2,7 +2,31 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
-## 4.22.0 — the branch you choose is the branch it reads, and a public address you can trust
+## 4.23.0 - add the generated compose to the repository, with the stack it needs
+
+When a repository has nothing to build, the wizard no longer stops at copy and download. **“Add it to my
+repository”** writes the generated compose file through GitHub, with a preview of the commit message and the file.
+
+- A **pull request on a new branch** is the default; a direct commit to the deploy branch is a second, explicit choice.
+- The token needs `Contents: write` (and `Pull requests: write` for the PR path). A read-only token is refused with
+  that sentence, not a stack trace.
+- It never overwrites an existing file, never touches another path, never force-updates a branch, and reports protected
+  branches, moved branches and missing scopes plainly.
+- After a direct commit the wizard re-reads the branch; after a PR it shows the pull-request address.
+
+**A stack scan fills in the supporting services the manifests prove.** Only explicit files are read - `.env.example`,
+`appsettings*.json`, `package.json`, `*.csproj`, `requirements.txt`, `go.mod`, Gemfile, `pom.xml`/Gradle,
+`schema.prisma` - and every result carries its evidence (“.env.example mentions DATABASE_URL=postgres…”).
+
+- PostgreSQL, MySQL, SQL Server, Redis, MongoDB and RabbitMQ are detected from common drivers, URLs and connection
+  strings.
+- The generated compose gains each selected service with a persistent named volume, no published host port, and a
+  password placeholder from the project's environment - never a secret in the file. SQL Server carries the explicit
+  `ACCEPT_EULA: "Y"` decision.
+- Source files and README prose are not evidence. Existing compose files are never duplicated; the scan is shown as a
+  hint only.
+
+## 4.22.0 - the branch you choose is the branch it reads, and a public address you can trust
 
 **Direct Deploy now reads the branch you actually chose.** `/api/git/inspect` takes a branch, and the wizard re-reads
 the repository when the branch changes. It shows the default branch, the branch that was read, and a warning when the
