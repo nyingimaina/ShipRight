@@ -3,6 +3,32 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.24.0 - the database is proven, and env names can be re-read
+
+Result - deployed 2026-12-08 12:58 UTC as `r58-c63d518` (commit `c63d518`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.24.0` / `4.24.0`, `Cloud`, healthy (`startedAt` 12:58:50Z) |
+| Container | `shipright/app:r58-c63d518`; previous `r57-3fd626a` |
+| Migrations / data | unchanged; 5 existing projects / 16 builds loaded |
+| Release state | current `r58-c63d518`, previous `r57-3fd626a`, no attention |
+| Rollback | `r57-3fd626a` |
+
+What changed:
+
+- **A bare `Server=…;Database=…` is no longer assumed to be SQL Server.** Only product-specific keys decide the
+  type (`Initial Catalog`, `TrustServerCertificate`, `Uid`/`Pwd`, `Host`/`Username`, ports). An ambiguous string lists
+  SQL Server / MySQL / MariaDB / PostgreSQL and generates nothing until the person picks. Evidence redacts passwords
+  in key/value and URI forms.
+- **MySQL can be generated as MariaDB** (`mariadb:11`, `/var/lib/mysql`, `MARIADB_ROOT_PASSWORD`).
+- **Compose names can be re-read** from the project settings ("Add names from the compose file") and from the
+  repository refresh. Existing values are never replaced; the refresh labels each name Kept / New / Optional and shows
+  the exact blank additions before applying.
+
+Build stage took ~10 minutes; the new container started and passed health on the first attempt. No `DataReader`
+lines in the new container's logs.
+
 ## 4.23.2 - no more "open DataReader", and env names ready to fill
 
 Result - deployed 2026-12-08 11:55 UTC as `r57-3fd626a` (commit `3fd626a`):
