@@ -3,6 +3,33 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.23.0 — seed the generated compose, with the stack the manifests prove
+
+Result — deployed 2026-12-08 08:44 UTC as `r54-c2c4666` (commit `c2c4666`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.23.0` / `4.23.0`, `Cloud`, healthy (`startedAt` 08:44:53Z) |
+| Container | `shipright/app:r54-c2c4666`; previous `r53-a2890e0` |
+| Migrations / data | unchanged; 5 existing projects loaded at startup |
+| Release state | current `r54-c2c4666`, previous `r53-a2890e0`, no attention |
+| Rollback | `r53-a2890e0` |
+
+What changed:
+
+- **Add the generated compose to the repository.** GitHub only, through the existing token/credential. A pull request on
+  a new `shipright/add-…` branch is the default; a direct commit is a second, explicit choice. Existing files are never
+  overwritten, branches are never force-updated, and read-only/protected/moved-branch failures are plain sentences.
+- **Stack scan.** Explicit manifests only (`.env.example`, `appsettings*.json`, `package.json`, `*.csproj`,
+  `requirements.txt`, `go.mod`, Gemfile, pom/Gradle, `schema.prisma`) are read during inspection for PostgreSQL, MySQL,
+  SQL Server, Redis, MongoDB and RabbitMQ. Each result carries its evidence; the generated compose adds the service,
+  a named volume, no published host port and password placeholders. Source files/README prose are ignored; an existing
+  compose file is never duplicated.
+
+Not exercised in production: a real write to a repository. The Qonsol token was used read-only for inspection; the
+seeder is covered by request-sequence tests (commit, PR, existing file, read-only token). First live try should use a
+scratch branch/repository with a token that has `Contents: write` (and `Pull requests: write`).
+
 ## 4.22.0 — the branch you choose is the branch it reads, and a managed HTTPS option
 
 Result — deployed 2026-12-08 07:41 UTC as `r53-a2890e0` (commit `a2890e0`):
