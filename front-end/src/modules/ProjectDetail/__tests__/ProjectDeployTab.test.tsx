@@ -25,6 +25,8 @@ beforeEach(() => {
 });
 const emit = (p: object) => act(() => { es.onmessage({ data: JSON.stringify(p) }); });
 
+beforeEach(() => { window.confirm = jest.fn(() => true); });
+
 describe('ProjectDeployTab', () => {
   it('deploys the project\'s server and streams the output into the log', async () => {
     mocked.post.mockResolvedValue({ opId: 'o1' } as any);

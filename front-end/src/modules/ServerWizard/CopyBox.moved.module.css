@@ -1,0 +1,4 @@
+.s1.s1 { margin-top: 8px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--border-subtle); }
+.s2.s2 { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--border-subtle); }
+.s3.s3 { font-size: 12px; font-weight: 600; }
+.s4.s4 { margin: 0; padding: 10px 12px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; user-select: all; }

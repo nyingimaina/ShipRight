@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import ZestButton from 'jattac.libs.web.zest-button';
 import InfoTip from '@/shared/components/InfoTip';
 import { api } from '@/shared/ApiService';
+import moved from './SshKeySection.moved.module.css';
 
 interface SshKeyStatus {
   exists: boolean;
@@ -126,23 +127,23 @@ export default function SshKeySection({ projectId, apiBase: apiBaseProp, allowSa
   const isActive = status?.authorized ?? status?.managedSshKey;
 
   return (
-    <div style={{ marginTop: 24, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 20 }}>
-      <p style={{ margin: '0 0 4px', fontWeight: 600, color: 'var(--text-primary)', fontSize: 13 }}>
+    <div className={moved.s1}>
+      <p className={moved.s2}>
         Managed SSH Key
       </p>
-      <p style={{ margin: '0 0 14px', fontSize: 12, color: 'var(--text-secondary)' }}>
+      <p className={moved.s3}>
         ShipRight can generate and manage an Ed25519 key for this project.
         Authorize it once and you&apos;ll never be prompted again.
       </p>
 
       {status?.exists ? (
         <div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
-            <span style={{ color: '#4CAF50', fontSize: 12, display: 'flex', alignItems: 'center', gap: 4 }}>
+          <div className={moved.s4}>
+            <span className={moved.s5}>
               ● Key generated
             </span>
             {isActive && (
-              <span style={{ color: '#4A7FA8', fontSize: 12 }}>· Active for deployments</span>
+              <span className={moved.s6}>· Active for deployments</span>
             )}
             <ZestButton
               zest={{ visualOptions: { size: 'sm' }, buttonStyle: 'outline' }}
@@ -154,8 +155,8 @@ export default function SshKeySection({ projectId, apiBase: apiBaseProp, allowSa
           </div>
 
           {status.publicKey && (
-            <details style={{ marginBottom: 12 }}>
-              <summary style={{ fontSize: 12, color: 'var(--text-secondary)', cursor: 'pointer' }}>
+            <details className={moved.s7}>
+              <summary className={moved.s8}>
                 View public key (for manual setup)
               </summary>
               <textarea
@@ -163,12 +164,7 @@ export default function SshKeySection({ projectId, apiBase: apiBaseProp, allowSa
                 value={status.publicKey}
                 rows={3}
                 onClick={e => (e.target as HTMLTextAreaElement).select()}
-                style={{
-                  width: '100%', marginTop: 8, background: '#0D1623', color: '#A8B8CC',
-                  border: '1px solid rgba(255,255,255,0.08)', borderRadius: 6, padding: '8px',
-                  fontFamily: "var(--font-mono), monospace", fontSize: 12,
-                  boxSizing: 'border-box', resize: 'none',
-                }}
+                className={moved.s9}
               />
             </details>
           )}
@@ -176,19 +172,15 @@ export default function SshKeySection({ projectId, apiBase: apiBaseProp, allowSa
           {showAuthorize ? (
             <div>
               {allowSavedKeyFile && (
-                <div style={{ marginBottom: 8 }}>
-                  <label htmlFor="ssh-auth-mode" style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>
+                <div className={moved.s10}>
+                  <label htmlFor="ssh-auth-mode" className={moved.s11}>
                     Authorize with
                   </label>
                   <select
                     id="ssh-auth-mode"
                     value={mode}
                     onChange={e => setMode(e.target.value as AuthMode)}
-                    style={{
-                      width: '100%', background: '#131D30', color: '#F0F2F5',
-                      border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-                      padding: '6px 10px', fontSize: 14,
-                    }}
+                    className={moved.s12}
                   >
                     <option value="password">Use server password</option>
                     <option value="keyfile">Use a saved key file</option>
@@ -197,35 +189,31 @@ export default function SshKeySection({ projectId, apiBase: apiBaseProp, allowSa
               )}
 
               {mode === 'keyfile' ? (
-                <div style={{ marginBottom: 8 }}>
-                  <label htmlFor="ssh-key-file" style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>
+                <div className={moved.s10}>
+                  <label htmlFor="ssh-key-file" className={moved.s11}>
                     Saved key file
                   </label>
                   <select
                     id="ssh-key-file"
                     value={selectedKeyFileId}
                     onChange={e => setSelectedKeyFileId(e.target.value)}
-                    style={{
-                      width: '100%', background: '#131D30', color: '#F0F2F5',
-                      border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-                      padding: '6px 10px', fontSize: 14,
-                    }}
+                    className={moved.s12}
                   >
                     <option value="">— Choose a saved key file —</option>
                     {keyFiles.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
                   </select>
                   {fieldErrors.keyFileResourceId && (
-                    <p role="alert" style={{ margin: '4px 0 0', fontSize: 12, color: '#FF6B6B' }}>
+                    <p role="alert" className={moved.s13}>
                       {fieldErrors.keyFileResourceId}
                     </p>
                   )}
                 </div>
               ) : (
-                <div style={{ marginBottom: 8 }}>
-                  <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--text-secondary)' }}>
+                <div className={moved.s10}>
+                  <p className={moved.s14}>
                     Enter your server password once — ShipRight will add its key and discard the password immediately.
                   </p>
-                  <label htmlFor="ssh-auth-password" style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>
+                  <label htmlFor="ssh-auth-password" className={moved.s11}>
                     Server password
                   </label>
                   <input
@@ -236,22 +224,18 @@ export default function SshKeySection({ projectId, apiBase: apiBaseProp, allowSa
                     onKeyDown={e => e.key === 'Enter' && handleAuthorize()}
                     placeholder="Server password"
                     autoComplete="new-password"
-                    style={{
-                      width: '100%', background: '#131D30', color: '#F0F2F5',
-                      border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-                      padding: '6px 10px', fontSize: 14,
-                    }}
+                    className={moved.s12}
                   />
                   {fieldErrors.password && (
-                    <p role="alert" style={{ margin: '4px 0 0', fontSize: 12, color: '#FF6B6B' }}>
+                    <p role="alert" className={moved.s13}>
                       {fieldErrors.password}
                     </p>
                   )}
                 </div>
               )}
 
-              <div style={{ marginBottom: 8 }}>
-                <label htmlFor="ssh-auth-port" style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>
+              <div className={moved.s10}>
+                <label htmlFor="ssh-auth-port" className={moved.s11}>
                   Port
                 </label>
                 <input
@@ -260,15 +244,11 @@ export default function SshKeySection({ projectId, apiBase: apiBaseProp, allowSa
                   value={port}
                   onChange={e => setPort(e.target.value)}
                   placeholder="22"
-                  style={{
-                    width: 88, background: '#131D30', color: '#F0F2F5',
-                    border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-                    padding: '6px 10px', fontSize: 14,
-                  }}
+                  className={moved.s15}
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className={moved.s16}>
                 <ZestButton
                   zest={{ visualOptions: { variant: 'standard', size: 'sm' }, buttonStyle: 'solid', semanticType: 'save' }}
                   onClick={handleAuthorize}

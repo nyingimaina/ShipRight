@@ -13,6 +13,7 @@ import { DEFAULT_TIME_ZONE } from '@/shared/time';
 import SshKeySection from './SshKeySection';
 import WatchBranchSection from './WatchBranchSection';
 import styles from './Styles/ProjectConfigForm.module.css';
+import moved from './ProjectConfigForm.moved.module.css';
 
 interface Props {
   initial?: IProjectInput;
@@ -27,7 +28,6 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dbEnabled, setDbEnabled] = useState(!!initial?.database);
   const [db, setDb] = useState<IDatabaseConfig>(initial?.database ?? emptyDatabaseConfig());
-  const [legacyMode, setLegacyMode] = useState(false);
   const [containers, setContainers] = useState<{ name: string; image: string; status: string }[]>([]);
   const [databases, setDatabases] = useState<string[]>([]);
   const [loadingContainers, setLoadingContainers] = useState(false);
@@ -240,35 +240,34 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
               </Field>
               <Field label="Docker Image Name" error={errors[`services[${i}].dockerImageName`]}>
                 <ZestTextbox value={svc.dockerImageName} onChange={e => setService(i, 'dockerImageName', e.target.value)}
-                  placeholder="nyingi/jattac-sms" zest={{ stretch: true }} />
+                  placeholder="yourname/my-app" zest={{ stretch: true }} />
               </Field>
               <Field label="Docker Registry" error={errors[`services[${i}].dockerRegistry`]}>
                 <ZestTextbox value={svc.dockerRegistry ?? ''} onChange={e => setService(i, 'dockerRegistry', e.target.value)}
                   placeholder="ghcr.io (leave empty for Docker Hub)" zest={{ stretch: true }} />
-                <p style={{ margin: '4px 0 0', fontSize: 11, color: '#637389' }}>
+                <p className={moved.s1}>
                   Optional — only needed for non-Docker Hub registries.
                 </p>
               </Field>
               <Field label="Compose Service Name" error={errors[`services[${i}].composeServiceName`]}>
                 <ZestTextbox value={svc.composeServiceName} onChange={e => setService(i, 'composeServiceName', e.target.value)}
                   placeholder="api (key in docker-compose.yml services:)" zest={{ stretch: true }} />
-                <p style={{ margin: '4px 0 0', fontSize: 11, color: '#637389' }}>
+                <p className={moved.s1}>
                   Optional — when set on all services, only those containers are restarted (nginx/minio stay up).
                 </p>
               </Field>
               <Field label="Docker Username" error={errors[`services[${i}].dockerUsername`]}>
                 <ZestTextbox value={svc.dockerUsername ?? ''} onChange={e => setService(i, 'dockerUsername', e.target.value)}
                   placeholder="Docker Hub / registry username" zest={{ stretch: true }} />
-                <p style={{ margin: '4px 0 0', fontSize: 11, color: '#637389' }}>
+                <p className={moved.s1}>
                   Optional — saved credentials skip the login prompt during push.
                 </p>
               </Field>
               <Field label="Docker Password / Token">
                 <input type="password" value={svc.dockerPassword ?? ''} onChange={e => setService(i, 'dockerPassword', e.target.value)}
                   placeholder="Enter to set or update" autoComplete="new-password"
-                  style={{ width: '100%', background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)',
-                    borderRadius: 6, padding: '6px 10px', fontSize: 14, boxSizing: 'border-box' }} />
-                <p style={{ margin: '4px 0 0', fontSize: 11, color: '#637389' }}>
+                  className={moved.s2} />
+                <p className={moved.s1}>
                   Encrypted at rest with AES-256-GCM. Leave blank to keep existing or be prompted at build time.
                 </p>
               </Field>
@@ -276,9 +275,8 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
                 <input type="number" min={0} max={100}
                   value={svc.imageRetentionCount != null ? String(svc.imageRetentionCount) : '5'}
                   onChange={e => setServiceNumber(i, 'imageRetentionCount', e.target.value)}
-                  placeholder="5" style={{ width: '100%', maxWidth: 140, background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)',
-                    borderRadius: 6, padding: '6px 10px', fontSize: 14, boxSizing: 'border-box' }} />
-                <p style={{ margin: '4px 0 0', fontSize: 11, color: '#637389' }}>
+                  placeholder="5" className={moved.s3} />
+                <p className={moved.s1}>
                   ECR tags to keep per service (0 = keep all, max 100). Default: 5.
                 </p>
               </Field>
@@ -286,9 +284,8 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
                 <input type="number" min={0} max={100}
                   value={svc.localImageKeepCount != null ? String(svc.localImageKeepCount) : '2'}
                   onChange={e => setServiceNumber(i, 'localImageKeepCount', e.target.value)}
-                  placeholder="2" style={{ width: '100%', maxWidth: 140, background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)',
-                    borderRadius: 6, padding: '6px 10px', fontSize: 14, boxSizing: 'border-box' }} />
-                <p style={{ margin: '4px 0 0', fontSize: 11, color: '#637389' }}>
+                  placeholder="2" className={moved.s3} />
+                <p className={moved.s1}>
                   Build-machine images/cache to keep after push or build (0 = remove all unused). Default: 2.
                 </p>
               </Field>
@@ -315,7 +312,7 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
               </div>
               <Field label="Repository Path" error={errors[`gitRepos[${i}].repoPath`]}>
                 <ZestTextbox value={repo.repoPath} onChange={e => setGitRepo(i, 'repoPath', e.target.value)}
-                  placeholder="/mnt/d/work/nyingi/code/systems/sms-gateway" zest={{ stretch: true }} />
+                  placeholder="/mnt/d/code/my-app" zest={{ stretch: true }} />
               </Field>
               <Field label="Deploy Branch" error={errors[`gitRepos[${i}].deployBranch`]}>
                 <ZestTextbox value={repo.deployBranch} onChange={e => setGitRepo(i, 'deployBranch', e.target.value)}
@@ -325,22 +322,22 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
                 <ZestTextbox value={repo.pushArgs ?? ''} onChange={e => setGitRepo(i, 'pushArgs', e.target.value)}
                   placeholder='--no-verify --push-option="skip ci"' zest={{ stretch: true }} />
                 {repo.pushArgs && /--force(?:-with-lease)?/i.test(repo.pushArgs) && (
-                  <p style={{ margin: '4px 0 0', fontSize: 11, color: '#e8a838' }}>
+                  <p className={moved.s4}>
                     ⚠  &quot;--force&quot; will overwrite remote history. Use with caution.
                   </p>
                 )}
-                <p style={{ margin: '4px 0 0', fontSize: 11, color: '#637389' }}>
+                <p className={moved.s1}>
                   Optional extra git push arguments. Supports space-separated flags and quoted values.
                 </p>
               </Field>
               <Field label="Credential Resource">
                 {creatingCredentialForRepo === i ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div className={moved.s5}>
                     <ZestTextbox value={newCredName} onChange={e => setNewCredName(e.target.value)}
                       placeholder="Descriptive name (e.g. Azure DevOps PAT)" zest={{ stretch: true, zSize: 'sm' }} />
                     <ZestTextbox value={newCredValue} onChange={e => setNewCredValue(e.target.value)}
                       placeholder="PAT / token" zest={{ stretch: true, zSize: 'sm' }} />
-                    <div style={{ display: 'flex', gap: 8 }}>
+                    <div className={moved.s6}>
                       <ZestButton onClick={async () => {
                         if (!newCredName.trim() || !newCredValue.trim()) return;
                         try {
@@ -377,31 +374,27 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
                           setGitRepo(i, 'credentialResourceId', e.target.value);
                         }
                       }}
-                      style={{
-                        width: '100%', background: '#131D30', color: '#F0F2F5',
-                        border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-                        padding: '8px 12px', fontSize: 14,
-                      }}
+                      className={moved.s7}
                     >
                       <option value="">None (prompt if needed)</option>
                       {credentials.map(c => (
                         <option key={c.id} value={c.id}>{c.name}{c.hostPattern ? ` (${c.hostPattern})` : ''}</option>
                       ))}
-                      <option value="__new__" style={{ color: '#C9A84C', fontWeight: 600 }}>+ New Credential…</option>
+                      <option value="__new__" className={moved.s8}>+ New Credential…</option>
                     </select>
-                    <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                    <div className={moved.s9}>
                       {!repo.credentialResourceId && repo.repoPath && (
                         <button onClick={async () => {
                           try {
                             const updated = await api.get<ICredentialResource[]>('/api/resources/credentials');
                             setCredentials(updated);
                           } catch { }
-                        }} style={{ background: 'none', border: 'none', color: '#637389', cursor: 'pointer', fontSize: 11, padding: 0 }}>
+                        }} className={moved.s10}>
                           ↻ Refresh list
                         </button>
                       )}
                     </div>
-                    <p style={{ margin: '4px 0 0', fontSize: 11, color: '#637389' }}>
+                    <p className={moved.s1}>
                       PAT/token injected via GIT_ASKPASS during git push. Create new or select an existing credential.
                     </p>
                   </>
@@ -416,7 +409,7 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
           )}
           <Field label="WSL Working Directory" error={errors['wsl.workingDir']}>
             <ZestTextbox value={form.wsl.workingDir} onChange={e => set('wsl.workingDir', e.target.value)}
-              placeholder="/home/nyingi/work/jattac/docker/..." zest={{ stretch: true }} />
+              placeholder="/home/you/my-app" zest={{ stretch: true }} />
           </Field>
           <WatchBranchSection
             fields={{
@@ -434,7 +427,7 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
           <Field label="Time Zone" error={errors['timeZone']}>
             <ZestTextbox value={form.timeZone ?? DEFAULT_TIME_ZONE} onChange={e => set('timeZone', e.target.value)}
               placeholder="America/New_York" zest={{ stretch: true }} />
-            <p style={{ margin: '4px 0 0', fontSize: 11, color: '#637389' }}>
+            <p className={moved.s1}>
               Defaults to this browser&apos;s timezone. Use an IANA timezone name.
             </p>
           </Field>
@@ -446,7 +439,7 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
                 setForm(prev => ({ ...prev, gitPushTimeoutSeconds: v === '' ? 600 : Math.max(0, parseInt(v, 10) || 600) }));
               }}
               placeholder="600" maxLength={6} zest={{ stretch: true }} />
-            <p style={{ margin: '4px 0 0', fontSize: 11, color: '#637389' }}>
+            <p className={moved.s1}>
               Max time to wait for a git push to complete. Set to 0 for no timeout. Default: 600 (10 min).
             </p>
           </Field>
@@ -458,7 +451,7 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
                 setForm(prev => ({ ...prev, localCachePruneKeepGb: v === '' ? 5 : Math.max(0, parseInt(v, 10) || 0) }));
               }}
               placeholder="5" maxLength={5} zest={{ stretch: true }} />
-            <p style={{ margin: '4px 0 0', fontSize: 11, color: '#637389' }}>
+            <p className={moved.s1}>
               BuildKit cache budget kept on the build machine after push (0 = never prune cache). Default: 5 GB.
             </p>
           </Field>
@@ -467,10 +460,10 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
         <TabPanel className={styles.panel} selectedClassName={styles.panelActive}>
           {globalServers.length > 0 && (
             <div className={styles.formRow}>
-              <label className={styles.label}>Linked Server <span style={{ color: '#637389' }}>(optional)</span></label>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <label className={styles.label}>Linked Server <span className={moved.s11}>(optional)</span></label>
+              <div className={moved.s12}>
                 <select value={form.serverId ?? ''} onChange={e => applyGlobalServer(e.target.value)}
-                  style={{ flex: 1, background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '6px 10px' }}>
+                  className={moved.s13}>
                   <option value="">— None (manual entry) —</option>
                   {globalServers.map(s => (
                     <option key={s.id} value={s.id!}>{s.name || s.host}</option>
@@ -482,7 +475,7 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
           )}
           <Field label="Host" error={errors['server.host']}>
             <ZestTextbox value={form.server.host} onChange={e => set('server.host', e.target.value)}
-              placeholder="3.130.65.46" zest={{ stretch: true }} />
+              placeholder="203.0.113.10" zest={{ stretch: true }} />
           </Field>
           <Field label="Username" error={errors['server.username']}>
             <ZestTextbox value={form.server.username} onChange={e => set('server.username', e.target.value)}
@@ -490,31 +483,19 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
           </Field>
           <Field label="SSH Key Path" error={errors['server.sshKeyPath']}>
             <ZestTextbox value={form.server.sshKeyPath} onChange={e => set('server.sshKeyPath', e.target.value)}
-              placeholder="/home/nyingi/.../key.pem" zest={{ stretch: true }} />
+              placeholder="/home/you/.ssh/key.pem" zest={{ stretch: true }} />
           </Field>
           <Field label="Remote Working Directory" error={errors['server.remoteWorkingDir']}>
             <ZestTextbox value={form.server.remoteWorkingDir} onChange={e => set('server.remoteWorkingDir', e.target.value)}
-              placeholder="/home/ubuntu/jattac-sms-gateway-docker" zest={{ stretch: true }} />
+              placeholder="/home/ubuntu/my-app" zest={{ stretch: true }} />
           </Field>
-          <div className={styles.formRow}>
-            <label className={styles.label}>Legacy project</label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <input type="checkbox" checked={legacyMode} onChange={e => setLegacyMode(e.target.checked)}
-                style={{ accentColor: '#C9A84C', width: 16, height: 16 }} />
-              <span style={{ fontSize: 12, color: '#637389' }}>Show rebuild script field</span>
-            </div>
-          </div>
-          {legacyMode && (
-            <Field label="Rebuild Script" error={errors['server.rebuildScript']}>
-              <ZestTextbox value={form.server.rebuildScript} onChange={e => set('server.rebuildScript', e.target.value)}
-                placeholder="rebuild.sh" maxLength={100} zest={{ stretch: true }} />
-            </Field>
-          )}
           <Field label="Deploy Mode">
             <select value={form.server.deployMode ?? 'GitScript'}
               onChange={e => set('server.deployMode', e.target.value as DeployMode)}
-              style={{ background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '6px 10px', width: '100%' }}>
-              <option value="GitScript">Git + Script — git pull then run your script (no rollback)</option>
+              className={moved.s14}>
+              {(form.server.deployMode ?? 'GitScript') === 'GitScript' && (
+                <option value="GitScript" disabled>Script (removed) — choose another before deploying</option>
+              )}
               <option value="GitCompose">Git + Compose — git pull then docker compose up (enables rollback)</option>
               <option value="EnvCompose">Env + Compose — inject image tags at deploy, docker compose up (enables rollback)</option>
             </select>
@@ -523,7 +504,7 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
             <Field label="Pipeline">
               <select value={form.server.pipelineResourceId ?? ''}
                 onChange={e => set('server.pipelineResourceId', e.target.value || undefined)}
-                style={{ background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '6px 10px', width: '100%' }}>
+                className={moved.s14}>
                 <option value="">— None (use StepPicker) —</option>
                 {pipelines.map(p => (
                   <option key={p.id} value={p.id}>{p.name} ({p.scope})</option>
@@ -532,35 +513,34 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
             </Field>
           )}
           {(form.server.deployMode ?? 'GitScript') === 'EnvCompose' && form.services.length > 0 && (
-            <div style={{ marginTop: 8, background: '#131D30', border: '1px solid rgba(74,127,168,0.3)',
-              borderRadius: 8, padding: '12px 16px' }}>
-              <p style={{ margin: '0 0 8px', fontSize: 12, color: '#4A7FA8', fontWeight: 600 }}>
+            <div className={moved.s15}>
+              <p className={moved.s16}>
                 Required env vars in docker-compose.yml
               </p>
-              <p style={{ margin: '0 0 8px', fontSize: 11, color: '#637389' }}>
+              <p className={moved.s17}>
                 Use these substitutions for image tags so ShipRight can inject versions at deploy time:
               </p>
-              <table style={{ borderCollapse: 'collapse', width: '100%', fontFamily: "var(--font-mono), monospace", fontSize: 11 }}>
+              <table className={moved.s18}>
                 <thead>
                   <tr>
-                    <th style={{ textAlign: 'left', color: '#637389', paddingBottom: 4, fontWeight: 400 }}>Service</th>
-                    <th style={{ textAlign: 'left', color: '#637389', paddingBottom: 4, fontWeight: 400 }}>Env var</th>
+                    <th className={moved.s19}>Service</th>
+                    <th className={moved.s19}>Env var</th>
                   </tr>
                 </thead>
                 <tbody>
                   {form.services.filter(s => s.name).map(s => (
                     <tr key={s.name}>
-                      <td style={{ color: '#A8B8CC', padding: '2px 16px 2px 0' }}>{s.name}</td>
-                      <td style={{ color: '#C9A84C' }}>
+                      <td className={moved.s20}>{s.name}</td>
+                      <td className={moved.s21}>
                         {'${' + s.name.toUpperCase().replace(/[^A-Z0-9]/g, '_') + '_TAG}'}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <p style={{ margin: '8px 0 0', fontSize: 11, color: '#637389' }}>
-                Example: <span style={{ color: '#A8B8CC', fontFamily: "var(--font-mono), monospace" }}>
-                  image: nyingi/app:{'${APP_TAG:-latest}'}
+              <p className={moved.s22}>
+                Example: <span className={moved.s23}>
+                  image: yourname/app:{'${APP_TAG:-latest}'}
                 </span>
               </p>
             </div>
@@ -568,10 +548,10 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
           {projectId && <SshKeySection projectId={projectId} />}
         </TabPanel>
         <TabPanel className={styles.panel} selectedClassName={styles.panelActive}>
-          <div className={styles.formRow} style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
-            <label className={styles.label} style={{ marginBottom: 0 }}>Enable database management</label>
+          <div className={[styles.formRow, moved.s24].filter(Boolean).join(' ')}>
+            <label className={[styles.label, moved.s25].filter(Boolean).join(' ')}>Enable database management</label>
             <input type="checkbox" checked={dbEnabled} onChange={e => setDbEnabled(e.target.checked)}
-              style={{ accentColor: '#C9A84C', width: 16, height: 16 }} />
+              className={moved.s26} />
           </div>
 
           {dbEnabled && (
@@ -585,7 +565,7 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
                     setContainers([]);
                     setDatabases([]);
                   }}
-                  style={{ background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '6px 10px', width: '100%' }}>
+                  className={moved.s14}>
                   <option value="MariaDb">MariaDB</option>
                   <option value="SqlServer">SQL Server</option>
                 </select>
@@ -604,14 +584,14 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
 
               <Field label="Container name">
                 {loadingContainers ? (
-                  <span style={{ color: '#637389', fontSize: 12 }}>Detecting containers…</span>
+                  <span className={moved.s27}>Detecting containers…</span>
                 ) : containers.length > 0 ? (
                   <select value={db.containerName}
                     onChange={e => {
                       setDbField('containerName', e.target.value);
                       detectDatabases(e.target.value, db.provider);
                     }}
-                    style={{ width: '100%', background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '6px 10px' }}>
+                    className={moved.s28}>
                     <option value="">Select a container…</option>
                     {containers.map(c => (
                       <option key={c.name} value={c.name}>{c.name} — {c.image}</option>
@@ -622,7 +602,7 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
                     <ZestTextbox value={db.containerName} onChange={e => setDbField('containerName', e.target.value)}
                       placeholder="e.g. jattac-database" zest={{ stretch: true }} />
                     {form.server.host && form.server.username && form.server.sshKeyPath && (
-                      <span style={{ color: '#637389', fontSize: 12, marginTop: 4 }}>
+                      <span className={moved.s29}>
                         No containers found on server. Type manually or check Docker is running.
                       </span>
                     )}
@@ -667,7 +647,7 @@ export default function ProjectConfigForm({ initial, onSave, onCancel, projectId
               </Field>
 
               <Field label="Encrypt backups at rest">
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, minHeight: 36 }}>
+                <span className={moved.s30}>
                   <input type="checkbox" checked={db.backupEncrypt ?? true}
                     onChange={e => setDbField('backupEncrypt', e.target.checked)} />
                   Use the server-managed backup key

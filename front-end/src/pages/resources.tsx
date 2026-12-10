@@ -9,7 +9,7 @@ import OverflowMenu from 'jattac.libs.web.overflow-menu';
 import AppShell from '@/modules/AppShell/AppShell';
 import AppTabs, { ZestTabItem } from '@/shared/components/AppTabs';
 import { api } from '@/shared/ApiService';
-import { IDockerRegistryResource, IScriptResource, ICredentialResource, IAwsProfileResource, IAwsProfileValidationResult, RegistryAuthType, ScriptPlatform, ExecutionTarget, PipelineScope } from '@/shared/types/IProject';
+import { IDockerRegistryResource, ICredentialResource, IAwsProfileResource, IAwsProfileValidationResult, RegistryAuthType, } from '@/shared/types/IProject';
 import TagsInput from '@/shared/components/TagsInput';
 import InfoTip from '@/shared/components/InfoTip';
 import AwsCliInstallButton from '@/shared/components/AwsCliInstallButton';
@@ -18,10 +18,13 @@ import { useServerMode } from '@/shared/serverInfo';
 import AwsProfileWizard from '@/modules/Resources/AwsProfileWizard';
 import KeyFilesPanel from '@/modules/Resources/KeyFilesPanel';
 import styles from './Styles/Resources.module.css';
+import AppEmptyState from '@/shared/components/ui/AppEmptyState';
+import { useConfirm } from '@/shared/components/ui/confirm';
+import moved from './Styles/resources.moved.module.css';
 
-type Tab = 'registries' | 'scripts' | 'credentials' | 'aws-profiles' | 'key-files' | 'wsl-disk';
+type Tab = 'registries' | 'credentials' | 'aws-profiles' | 'key-files' | 'wsl-disk';
 
-const TABS: Tab[] = ['registries', 'scripts', 'credentials', 'aws-profiles', 'key-files', 'wsl-disk'];
+const TABS: Tab[] = ['registries', 'credentials', 'aws-profiles', 'key-files', 'wsl-disk'];
 
 const isTab = (value: unknown): value is Tab => typeof value === 'string' && (TABS as string[]).includes(value);
 
@@ -46,17 +49,6 @@ type AwsProfileInput = {
   sessionToken?: string;
   defaultRegion?: string;
   tags?: string[];
-};
-type ScriptInput = {
-  id?: string;
-  name: string;
-  content: string;
-  platform: ScriptPlatform;
-  target: ExecutionTarget;
-  scope: PipelineScope;
-  projectId?: string;
-  workingDirectory?: string;
-  variables?: Record<string, string>;
 };
 type CredentialInput = { id?: string; name: string; value: string; hostPattern?: string; projectId?: string; tags?: string[] };
 
@@ -83,14 +75,6 @@ const formatBytes = (bytes: number): string => {
   return `${value.toFixed(value >= 100 ? 0 : 1)} ${units[idx]}`;
 };
 
-const emptyScript = (): ScriptInput => ({
-  name: '',
-  content: '',
-  platform: 'Bash',
-  target: 'Local',
-  scope: 'Global',
-});
-
 const emptyCredential = (): CredentialInput => ({
   name: '',
   value: '',
@@ -114,31 +98,29 @@ const commonAwsRegions = [
 ];
 
 export default function ResourcesPage() {
+  const confirm = useConfirm();
   const router = useRouter();
   // ?tab=credentials is how the rest of the app points at one part of this page.
   const [tab, setTab] = useState<Tab>(() => (isTab(router.query.tab) ? router.query.tab : 'registries'));
   const [registries, setRegistries] = useState<IDockerRegistryResource[]>([]);
-  const [scripts, setScripts] = useState<IScriptResource[]>([]);
   const [credentials, setCredentials] = useState<ICredentialResource[]>([]);
   const [awsProfiles, setAwsProfiles] = useState<IAwsProfileResource[]>([]);
   const [wslReport, setWslReport] = useState<WslDiskReport | null>(null);
   const [compactResult, setCompactResult] = useState<WslCompactResult | null>(null);
   const [compacting, setCompacting] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [paneTarget, setPaneTarget] = useState<'new-registry' | 'edit-registry' | 'new-script' | 'edit-script' | 'new-credential' | 'edit-credential' | 'new-aws-profile' | 'edit-aws-profile' | undefined>(undefined);
-  const [editItem, setEditItem] = useState<RegistryInput | ScriptInput | CredentialInput | AwsProfileInput | null>(null);
+  const [paneTarget, setPaneTarget] = useState<'new-registry' | 'edit-registry' | 'new-credential' | 'edit-credential' | 'new-aws-profile' | 'edit-aws-profile' | undefined>(undefined);
+  const [editItem, setEditItem] = useState<RegistryInput | CredentialInput | AwsProfileInput | null>(null);
 
   const load = async () => {
     setLoading(true);
     try {
-      const [r, s, c, a] = await Promise.all([
+      const [r, c, a] = await Promise.all([
         api.get<IDockerRegistryResource[]>('/api/resources/registries'),
-        api.get<IScriptResource[]>('/api/resources/scripts'),
         api.get<ICredentialResource[]>('/api/resources/credentials'),
         api.get<IAwsProfileResource[]>('/api/resources/aws-profiles'),
       ]);
       setRegistries(r);
-      setScripts(s);
       setCredentials(c);
       setAwsProfiles(a);
     } catch { toast.error('Failed to load resources.'); }
@@ -171,7 +153,11 @@ export default function ResourcesPage() {
   };
 
   const compactWslDisk = async () => {
-    if (!window.confirm('This stops all running WSL distros (wsl --shutdown), then compacts every WSL2 virtual disk. Continue?')) return;
+    if (!await confirm({
+      title: 'Compact the WSL disks?',
+      points: ['This stops all running WSL distros (wsl --shutdown), then compacts every WSL2 virtual disk.', 'Anything running in WSL is unavailable until it finishes.'],
+      confirmLabel: 'Stop and compact', danger: true,
+    })) return;
     setCompacting(true);
     setCompactResult(null);
     try {
@@ -194,8 +180,6 @@ export default function ResourcesPage() {
 
   const openNewRegistry = () => { setPaneTarget('new-registry'); setEditItem(null); };
   const openEditRegistry = (r: IDockerRegistryResource) => { setPaneTarget('edit-registry'); setEditItem(r); };
-  const openNewScript = () => { setPaneTarget('new-script'); setEditItem(null); };
-  const openEditScript = (s: IScriptResource) => { setPaneTarget('edit-script'); setEditItem(s); };
   const openNewCredential = () => { setPaneTarget('new-credential'); setEditItem(null); };
   const openEditCredential = (c: ICredentialResource) => { setPaneTarget('edit-credential'); setEditItem(c as CredentialInput); };
   const openNewAwsProfile = () => { setPaneTarget('new-aws-profile'); setEditItem(null); };
@@ -210,22 +194,6 @@ export default function ResourcesPage() {
       } else {
         await api.post('/api/resources/registries', input);
         toast.success('Registry created.');
-      }
-      closePane();
-      load();
-    } catch (e: any) {
-      toast.error(e?.message || 'Save failed.');
-    }
-  };
-
-  const handleSaveScript = async (input: ScriptInput) => {
-    try {
-      if (input.id) {
-        await api.put(`/api/resources/scripts/${input.id}`, input);
-        toast.success('Script updated.');
-      } else {
-        await api.post('/api/resources/scripts', input);
-        toast.success('Script created.');
       }
       closePane();
       load();
@@ -280,20 +248,6 @@ export default function ResourcesPage() {
     }
   };
 
-  const handleDeleteScript = async (s: IScriptResource) => {
-    try {
-      await api.delete(`/api/resources/scripts/${s.id}`);
-      toast.success(`'${s.name}' deleted.`);
-      setScripts(prev => prev.filter(x => x.id !== s.id));
-    } catch (e: any) {
-      if (e?.status === 409) {
-        toast.error(e.message || 'Cannot delete — resource is in use by projects.');
-      } else {
-        toast.error('Failed to delete.');
-      }
-    }
-  };
-
   const handleDeleteCredential = async (c: ICredentialResource) => {
     try {
       await api.delete(`/api/resources/credentials/${c.id}`);
@@ -332,8 +286,6 @@ export default function ResourcesPage() {
 
   const paneTitle = paneTarget === 'new-registry' ? 'New Registry Resource'
     : paneTarget === 'edit-registry' ? `Edit: ${(editItem as IDockerRegistryResource)?.name || ''}`
-    : paneTarget === 'new-script' ? 'New Script Resource'
-    : paneTarget === 'edit-script' ? `Edit: ${(editItem as IScriptResource)?.name || ''}`
     : paneTarget === 'new-credential' ? 'New Credential Resource'
     : paneTarget === 'edit-credential' ? `Edit: ${(editItem as ICredentialResource)?.name || ''}`
     : paneTarget === 'new-aws-profile' ? 'New AWS Profile Resource'
@@ -347,13 +299,6 @@ export default function ResourcesPage() {
       awsProfiles={awsProfiles}
       allTags={allTags}
       onSave={handleSaveRegistry}
-      onCancel={closePane}
-    />
-  ) : paneOpen && paneTarget?.includes('script') ? (
-    <ScriptForm
-      initial={paneTarget === 'edit-script' ? editItem as ScriptInput : emptyScript()}
-      isEdit={paneTarget === 'edit-script'}
-      onSave={handleSaveScript}
       onCancel={closePane}
     />
   ) : paneOpen && paneTarget?.includes('credential') ? (
@@ -398,11 +343,6 @@ export default function ResourcesPage() {
                   zest={{ visualOptions: { variant: 'standard' }, semanticType: 'add' }}>
                   New Registry
                 </ZestButton>
-              ) : tab === 'scripts' ? (
-                <ZestButton onClick={openNewScript}
-                  zest={{ visualOptions: { variant: 'standard' }, semanticType: 'add' }}>
-                  New Script
-                </ZestButton>
               ) : tab === 'credentials' ? (
                 <ZestButton onClick={openNewCredential}
                   zest={{ visualOptions: { variant: 'standard' }, semanticType: 'add' }}>
@@ -424,7 +364,6 @@ export default function ResourcesPage() {
             onChange={changeTab}
             items={[
               { label: `Docker Registries (${registries.length})`, value: 'registries' },
-              { label: `Scripts (${scripts.length})`, value: 'scripts' },
               { label: `Credentials (${credentials.length})`, value: 'credentials' },
               { label: `AWS Profiles (${awsProfiles.length})`, value: 'aws-profiles' },
               { label: 'Key Files', value: 'key-files' },
@@ -455,9 +394,9 @@ export default function ResourcesPage() {
                         <p className={styles.cardDetail}>User: {r.username}</p>
                       )}
                       {r.tags && r.tags.length > 0 && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                        <div className={moved.s1}>
                           {r.tags.map(tag => (
-                            <span key={tag} style={{ fontSize: 12, padding: '2px 6px', borderRadius: 4, background: 'rgba(201,168,76,0.15)', color: '#C9A84C' }}>
+                            <span key={tag} className={moved.s2}>
                               {tag}
                             </span>
                           ))}
@@ -472,49 +411,9 @@ export default function ResourcesPage() {
                 </div>
               ))}
               {!loading && registries.length === 0 && (
-                <p className={styles.empty}>
-                  No registry resources.{' '}
-                  <ZestButton onClick={openNewRegistry} zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
-                    Add one
-                  </ZestButton>.
-                </p>
-              )}
-            </div>
-          )}
-
-          {tab === 'scripts' && (
-            <div className={styles.grid}>
-              {loading && [0, 1, 2].map(i => (
-                <div key={i} className={`${styles.card} ${styles.skeletonCard}`}>
-                  <div className={`skeleton ${styles.skeletonTitle}`} />
-                </div>
-              ))}
-              {!loading && scripts.map(s => (
-                <div key={s.id} className={styles.card}>
-                  <div className={styles.cardTop}>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                        <h3 className={styles.cardTitle}>{s.name}</h3>
-                        <span style={{ fontSize: 12, padding: '2px 6px', borderRadius: 4, background: 'rgba(201,168,76,0.2)', color: '#C9A84C' }}>
-                          {s.platform}
-                        </span>
-                      </div>
-                      <pre className={styles.scriptPreview}>{s.content.length > 120 ? s.content.slice(0, 120) + '…' : s.content}</pre>
-                    </div>
-                    <OverflowMenu items={[
-                      { content: 'Edit', onClick: () => openEditScript(s) },
-                      { content: 'Delete', onClick: () => handleDeleteScript(s) },
-                    ]} />
-                  </div>
-                </div>
-              ))}
-              {!loading && scripts.length === 0 && (
-                <p className={styles.empty}>
-                  No script resources.{' '}
-                  <ZestButton onClick={openNewScript} zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
-                    Add one
-                  </ZestButton>.
-                </p>
+                <AppEmptyState title="No registries yet" action={{ label: 'Add a registry', onClick: openNewRegistry }}>
+                  A registry stores the app images you build, such as Docker Hub. Save its sign-in once and use it in any project.
+                </AppEmptyState>
               )}
             </div>
           )}
@@ -534,9 +433,9 @@ export default function ResourcesPage() {
                       <p className={styles.cardDetail}>Value: {'•'.repeat(Math.min(20, c.name.length + 8))}</p>
                       {c.hostPattern && <p className={styles.cardDetail}>Host: {c.hostPattern}</p>}
                       {c.tags && c.tags.length > 0 && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                        <div className={moved.s1}>
                           {c.tags.map(tag => (
-                            <span key={tag} style={{ fontSize: 12, padding: '2px 6px', borderRadius: 4, background: 'rgba(201,168,76,0.15)', color: '#C9A84C' }}>
+                            <span key={tag} className={moved.s2}>
                               {tag}
                             </span>
                           ))}
@@ -551,12 +450,9 @@ export default function ResourcesPage() {
                 </div>
               ))}
               {!loading && credentials.length === 0 && (
-                <p className={styles.empty}>
-                  No credential resources.{' '}
-                  <ZestButton onClick={openNewCredential} zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
-                    Add one
-                  </ZestButton>.
-                </p>
+                <AppEmptyState title="No credentials yet" action={{ label: 'Add a credential', onClick: openNewCredential }}>
+                  A credential is a saved token, for example to read a private repository. Save it once and pick it by name.
+                </AppEmptyState>
               )}
             </div>
           )}
@@ -578,9 +474,9 @@ export default function ResourcesPage() {
                         {a.defaultRegion && ` · ${a.defaultRegion}`}
                       </p>
                       {a.tags && a.tags.length > 0 && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                        <div className={moved.s1}>
                           {a.tags.map(tag => (
-                            <span key={tag} style={{ fontSize: 12, padding: '2px 6px', borderRadius: 4, background: 'rgba(201,168,76,0.15)', color: '#C9A84C' }}>
+                            <span key={tag} className={moved.s2}>
                               {tag}
                             </span>
                           ))}
@@ -595,12 +491,9 @@ export default function ResourcesPage() {
                 </div>
               ))}
               {!loading && awsProfiles.length === 0 && (
-                <p className={styles.empty}>
-                  No AWS profile resources.{' '}
-                  <ZestButton onClick={openNewAwsProfile} zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
-                    Add one
-                  </ZestButton>.
-                </p>
+                <AppEmptyState title="No AWS profiles yet" action={{ label: 'Add an AWS profile', onClick: openNewAwsProfile }}>
+                  An AWS profile is only needed if your images are kept in Amazon’s registry.
+                </AppEmptyState>
               )}
             </div>
           )}
@@ -608,7 +501,7 @@ export default function ResourcesPage() {
           {tab === 'key-files' && <KeyFilesPanel />}
 
           {tab === 'wsl-disk' && (
-            <div className={styles.grid} style={{ gridTemplateColumns: '1fr' }}>
+            <div className={[styles.grid, moved.s3].filter(Boolean).join(' ')}>
               <div className={styles.card}>
                 <div className={styles.cardTop}>
                   <div>
@@ -619,7 +512,7 @@ export default function ResourcesPage() {
                       Compaction stops all running WSL distros and is blocked while any build is active.
                     </p>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div className={moved.s4}>
                     <ZestButton onClick={refreshWslReport}
                       zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
                       Refresh
@@ -632,17 +525,16 @@ export default function ResourcesPage() {
                 </div>
 
                 {wslReport?.error && (
-                  <p className={styles.cardDetail} style={{ color: '#e8a838', marginTop: 8 }}>
+                  <p className={[styles.cardDetail, moved.s5].filter(Boolean).join(' ')}>
                     {wslReport.error}
                   </p>
                 )}
 
                 {wslReport && wslReport.distros.length > 0 && (
-                  <div style={{ marginTop: 12 }}>
-                    <p className={styles.cardDetail} style={{ fontWeight: 600, marginBottom: 4 }}>Distros</p>
+                  <div className={moved.s6}>
+                    <p className={[styles.cardDetail, moved.s7].filter(Boolean).join(' ')}>Distros</p>
                     {wslReport.distros.map(d => (
-                      <span key={d.name} className={styles.cardDetail}
-                        style={{ display: 'inline-block', marginRight: 8, marginBottom: 4 }}>
+                      <span key={d.name} className={[styles.cardDetail, moved.s8].filter(Boolean).join(' ')}>
                         {d.name} · {d.state}
                       </span>
                     ))}
@@ -650,25 +542,24 @@ export default function ResourcesPage() {
                 )}
 
                 {wslReport && wslReport.vhdxFiles.length > 0 && (
-                  <div style={{ marginTop: 12 }}>
-                    <p className={styles.cardDetail} style={{ fontWeight: 600, marginBottom: 4 }}>Virtual disks</p>
+                  <div className={moved.s6}>
+                    <p className={[styles.cardDetail, moved.s7].filter(Boolean).join(' ')}>Virtual disks</p>
                     {wslReport.vhdxFiles.map(f => (
-                      <div key={f.path} className={styles.cardDetail}
-                        style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                        <span style={{ wordBreak: 'break-all' }}>{f.path}</span>
-                        <span style={{ whiteSpace: 'nowrap', color: '#C9A84C' }}>{formatBytes(f.sizeBytes)}</span>
+                      <div key={f.path} className={[styles.cardDetail, moved.s9].filter(Boolean).join(' ')}>
+                        <span className={moved.s10}>{f.path}</span>
+                        <span className={moved.s11}>{formatBytes(f.sizeBytes)}</span>
                       </div>
                     ))}
                   </div>
                 )}
 
                 {compactResult && (
-                  <div style={{ marginTop: 12 }}>
+                  <div className={moved.s6}>
                     <p className={styles.cardDetail} style={{ fontWeight: 600, color: compactResult.succeeded ? '#6FCF97' : '#e8a838' }}>
                       {compactResult.succeeded ? 'Compaction complete' : compactResult.blockedReason}
                     </p>
                     {compactResult.messages.map((m, i) => (
-                      <p key={i} className={styles.cardDetail} style={{ fontSize: 12 }}>{m}</p>
+                      <p key={i} className={[styles.cardDetail, moved.s12].filter(Boolean).join(' ')}>{m}</p>
                     ))}
                   </div>
                 )}
@@ -737,12 +628,12 @@ function RegistryForm({ initial, isEdit, onSave, onCancel, awsProfiles, allTags 
   return (
     <div>
       <div className={styles.formRow}>
-        <label className={styles.label}>Name <span style={{ color: '#C9A84C' }}>*</span></label>
+        <label className={styles.label}>Name <span className={moved.s13}>*</span></label>
         <ZestTextbox value={form.name} onChange={e => set('name', e.target.value)}
           placeholder="e.g. Company GHCR" zest={{ stretch: true }} />
       </div>
       <div className={styles.formRow}>
-        <label className={styles.label}>Registry <span style={{ color: '#C9A84C' }}>*</span></label>
+        <label className={styles.label}>Registry <span className={moved.s13}>*</span></label>
         <ZestTextbox value={form.registry} onChange={e => set('registry', e.target.value)}
           placeholder="ghcr.io or 123456789012.dkr.ecr.us-east-1.amazonaws.com" zest={{ stretch: true }} />
       </div>
@@ -751,11 +642,7 @@ function RegistryForm({ initial, isEdit, onSave, onCancel, awsProfiles, allTags 
         <select
           value={form.authType ?? 'Password'}
           onChange={e => set('authType', e.target.value)}
-          style={{
-            width: '100%', background: '#131D30', color: '#F0F2F5',
-            border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-            padding: '8px 12px', fontSize: 14,
-          }}
+          className={moved.s14}
         >
           <option value="Password">Password / Token</option>
           <option value="AwsEcr">AWS ECR</option>
@@ -768,18 +655,14 @@ function RegistryForm({ initial, isEdit, onSave, onCancel, awsProfiles, allTags 
             <select
               value={form.awsProfileResourceId ?? ''}
               onChange={e => set('awsProfileResourceId', e.target.value)}
-              style={{
-                width: '100%', background: '#131D30', color: '#F0F2F5',
-                border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-                padding: '8px 12px', fontSize: 14,
-              }}
+              className={moved.s14}
             >
               <option value="">— None (use region + AWS CLI env) —</option>
               {awsProfiles.map(p => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>
-            <div style={{ fontSize: 12, color: '#637389', marginTop: 4 }}>
+            <div className={moved.s15}>
               Optional — a saved AWS credential used for{' '}
               <code>aws ecr get-login-password</code> on {whereLabel}.
             </div>
@@ -789,26 +672,19 @@ function RegistryForm({ initial, isEdit, onSave, onCancel, awsProfiles, allTags 
                   type="button"
                   onClick={testProfile}
                   disabled={checking}
-                  style={{
-                    marginTop: 6, background: 'rgba(201,168,76,0.12)', color: '#C9A84C',
-                    border: '1px solid rgba(201,168,76,0.4)', borderRadius: 6,
-                    padding: '4px 10px', fontSize: 12, cursor: 'pointer',
-                  }}
+                  className={moved.s16}
                 >
                   {checking ? 'Testing…' : 'Validate profile — does it work?'}
                 </button>
                 {checkResult?.ok && (
-                  <div style={{ marginTop: 6, fontSize: 12, color: '#7CD9A8' }}>
+                  <div className={moved.s17}>
                     ✓ Connected{checkResult.arn ? ` (${checkResult.arn})` : ''}
                   </div>
                 )}
                 {profileGuide && (
-                  <div style={{
-                    marginTop: 6, border: '1px solid rgba(224,102,102,0.5)', borderRadius: 6,
-                    padding: '8px 10px', fontSize: 12, background: 'rgba(224,102,102,0.08)',
-                  }}>
-                    <div style={{ color: '#E06060', fontWeight: 600 }}>{profileGuide.title}</div>
-                    {profileGuide.hint && <div style={{ color: '#C7D2E0', marginTop: 4 }}>{profileGuide.hint}</div>}
+                  <div className={moved.s18}>
+                    <div className={moved.s19}>{profileGuide.title}</div>
+                    {profileGuide.hint && <div className={moved.s20}>{profileGuide.hint}</div>}
                     {checkResult?.errorCode === 'aws-cli-missing' && <AwsCliInstallButton onInstalled={() => testProfile()} />}
                   </div>
                 )}
@@ -819,7 +695,7 @@ function RegistryForm({ initial, isEdit, onSave, onCancel, awsProfiles, allTags 
             </InfoTip>
           </div>
           <div className={styles.formRow}>
-            <label className={styles.label}>AWS Region {!form.awsProfileResourceId ? <span style={{ color: '#C9A84C' }}>*</span> : ''}</label>
+            <label className={styles.label}>AWS Region {!form.awsProfileResourceId ? <span className={moved.s13}>*</span> : ''}</label>
             <ZestTextbox value={form.awsRegion ?? ''} onChange={e => set('awsRegion', e.target.value)}
               placeholder="us-east-1" zest={{ stretch: true }} list="aws-region-suggestions" />
             <InfoTip title="Which region?" id="reg-region-tip">
@@ -868,180 +744,6 @@ function RegistryForm({ initial, isEdit, onSave, onCancel, awsProfiles, allTags 
   );
 }
 
-function ScriptForm({ initial, isEdit, onSave, onCancel }: {
-  initial: ScriptInput;
-  isEdit: boolean;
-  onSave: (s: ScriptInput) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const [form, setForm] = useState(initial);
-  const [saving, setSaving] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [newVarName, setNewVarName] = useState('');
-  const [newVarValue, setNewVarValue] = useState('');
-
-  const set = (field: string, value: unknown) => setForm(prev => ({ ...prev, [field]: value }));
-
-  const addVariable = () => {
-    const name = newVarName.trim();
-    if (!name) return;
-    set('variables', { ...(form.variables || {}), [name]: newVarValue });
-    setNewVarName('');
-    setNewVarValue('');
-  };
-
-  const removeVariable = (name: string) => {
-    const vars = { ...(form.variables || {}) };
-    delete vars[name];
-    set('variables', Object.keys(vars).length > 0 ? vars : undefined);
-  };
-
-  const handleSubmit = async () => {
-    if (!form.name.trim()) { toast.error('Name is required.'); return; }
-    setSaving(true);
-    try { await onSave(form); }
-    catch { toast.error('Save failed.'); }
-    finally { setSaving(false); }
-  };
-
-  return (
-    <div>
-      <div className={styles.formRow}>
-        <label className={styles.label}>Name <span style={{ color: '#C9A84C' }}>*</span></label>
-        <ZestTextbox value={form.name} onChange={e => set('name', e.target.value)}
-          placeholder="e.g. Deploy Script" zest={{ stretch: true }} />
-      </div>
-      <div className={styles.formRow}>
-        <label className={styles.label}>Platform</label>
-        <select
-          value={form.platform}
-          onChange={e => set('platform', e.target.value)}
-          style={{
-            width: '100%', background: '#131D30', color: '#F0F2F5',
-            border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-            padding: '8px 12px', fontSize: 14,
-          }}
-        >
-          <option value="Bash">Bash</option>
-          <option value="PowerShell">PowerShell</option>
-          <option value="Cmd">Cmd</option>
-          <option value="Python">Python</option>
-          <option value="Sh">Sh</option>
-        </select>
-      </div>
-      <div className={styles.formRow}>
-        <label className={styles.label}>Target</label>
-        <select
-          value={form.target}
-          onChange={e => set('target', e.target.value)}
-          style={{
-            width: '100%', background: '#131D30', color: '#F0F2F5',
-            border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-            padding: '8px 12px', fontSize: 14,
-          }}
-        >
-          <option value="Local">Local</option>
-          <option value="Remote">Remote</option>
-        </select>
-      </div>
-      <div className={styles.formRow}>
-        <label className={styles.label}>Scope</label>
-        <select
-          value={form.scope}
-          onChange={e => set('scope', e.target.value)}
-          style={{
-            width: '100%', background: '#131D30', color: '#F0F2F5',
-            border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-            padding: '8px 12px', fontSize: 14,
-          }}
-        >
-          <option value="Global">Global</option>
-          <option value="Project">Project</option>
-        </select>
-      </div>
-      <div className={styles.formRow}>
-        <label className={styles.label}>Script Content</label>
-        <textarea
-          value={form.content}
-          onChange={e => set('content', e.target.value)}
-          placeholder="#!/bin/bash&#10;echo 'Hello from ShipRight'"
-          rows={12}
-          style={{
-            width: '100%', fontFamily: 'monospace', fontSize: 13,
-            background: '#131D30', color: '#F0F2F5',
-            border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-            padding: '8px 10px', resize: 'vertical',
-          }}
-        />
-      </div>
-
-      <button
-        onClick={() => setShowAdvanced(!showAdvanced)}
-        style={{
-          background: 'none', border: 'none', color: '#C9A84C',
-          cursor: 'pointer', fontSize: 13, marginBottom: 12,
-        }}
-      >
-        {showAdvanced ? '▼ Hide' : '▶ Show'} Advanced
-      </button>
-
-      {showAdvanced && (
-        <>
-          <div className={styles.formRow}>
-            <label className={styles.label}>Default Working Directory</label>
-            <ZestTextbox value={form.workingDirectory || ''} onChange={e => set('workingDirectory', e.target.value || undefined)}
-              placeholder="{ProjectDir}" zest={{ stretch: true }} />
-            <div style={{ fontSize: 12, color: '#637389', marginTop: 4 }}>
-              Default: {'{ProjectDir}'}. Variables: {'{ProjectDir}'} {'{ScriptDir}'} {'{TempDir}'}
-            </div>
-          </div>
-          <div className={styles.formRow}>
-            <label className={styles.label}>Default Variables</label>
-            {(form.variables && Object.keys(form.variables).length > 0) && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}>
-                {Object.entries(form.variables).map(([name, value]) => (
-                  <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', background: '#1A2540', borderRadius: 4, fontSize: 13 }}>
-                    <span style={{ color: '#C9A84C', fontFamily: 'monospace' }}>{'{' + name + '}'}</span>
-                    <span style={{ flex: 1, color: '#F0F2F5', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</span>
-                    <ZestButton onClick={() => removeVariable(name)} zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>×</ZestButton>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div style={{ display: 'flex', gap: 4 }}>
-              <input
-                value={newVarName}
-                onChange={e => setNewVarName(e.target.value)}
-                placeholder="Name"
-                style={{ width: 100, background: '#131D30', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 4, color: '#F0F2F5', padding: '4px 8px', fontSize: 13, fontFamily: 'monospace' }}
-              />
-              <input
-                value={newVarValue}
-                onChange={e => setNewVarValue(e.target.value)}
-                placeholder="Value (e.g. {ProjectDir}/deploy)"
-                style={{ flex: 1, background: '#131D30', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 4, color: '#F0F2F5', padding: '4px 8px', fontSize: 13, fontFamily: 'monospace' }}
-              />
-              <ZestButton onClick={addVariable} disabled={!newVarName.trim()} zest={{ buttonStyle: 'outline' }}>
-                +
-              </ZestButton>
-            </div>
-          </div>
-        </>
-      )}
-
-      <div className={styles.footer}>
-        <ZestButton onClick={handleSubmit} disabled={saving}
-          zest={{ visualOptions: { variant: 'standard' }, buttonStyle: 'solid', semanticType: 'save' }}>
-          {saving ? 'Saving…' : isEdit ? 'Update Script' : 'Create Script'}
-        </ZestButton>
-        <ZestButton onClick={onCancel} zest={{ buttonStyle: 'outline', semanticType: 'cancel' }}>
-          Cancel
-        </ZestButton>
-      </div>
-    </div>
-  );
-}
-
 function CredentialForm({ initial, isEdit, onSave, onCancel, allTags }: {
   initial: CredentialInput;
   isEdit: boolean;
@@ -1067,12 +769,12 @@ function CredentialForm({ initial, isEdit, onSave, onCancel, allTags }: {
   return (
     <div>
       <div className={styles.formRow}>
-        <label className={styles.label}>Name <span style={{ color: '#C9A84C' }}>*</span></label>
+        <label className={styles.label}>Name <span className={moved.s13}>*</span></label>
         <ZestTextbox value={form.name} onChange={e => set('name', e.target.value)}
           placeholder="e.g. Azure DevOps PAT" zest={{ stretch: true }} />
       </div>
       <div className={styles.formRow}>
-        <label className={styles.label}>Value (PAT / Token / Password) <span style={{ color: '#C9A84C' }}>*</span></label>
+        <label className={styles.label}>Value (PAT / Token / Password) <span className={moved.s13}>*</span></label>
         <ZestTextbox value={form.value} onChange={e => set('value', e.target.value)}
           placeholder="ghp_xxxxxxxxxxxxxx" zest={{ stretch: true }} />
       </div>
@@ -1080,7 +782,7 @@ function CredentialForm({ initial, isEdit, onSave, onCancel, allTags }: {
         <label className={styles.label}>Host Pattern (optional)</label>
         <ZestTextbox value={form.hostPattern ?? ''} onChange={e => set('hostPattern', e.target.value || '')}
           placeholder="e.g. dev.azure.com or github.com" zest={{ stretch: true }} />
-        <div style={{ fontSize: 12, color: '#637389', marginTop: 4 }}>
+        <div className={moved.s15}>
           Used to select this credential automatically. Leave empty for manual assignment.
         </div>
       </div>

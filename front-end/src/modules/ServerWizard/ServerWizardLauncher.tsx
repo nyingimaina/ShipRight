@@ -15,7 +15,7 @@ interface Props {
   onFinished?: () => void;
 }
 
-/** The "Guided setup" button, and the wizard it opens. Lives beside the existing New Server button, which keeps working as before. */
+/** The "Add a server" button, and the wizard it opens: the main way to add one. */
 export default function ServerWizardLauncher({ onFinished }: Props) {
   const [open, setOpen] = useState<{ existingId?: string } | null>(null);
 
@@ -27,7 +27,7 @@ export default function ServerWizardLauncher({ onFinished }: Props) {
 
   return (
     <>
-      <ZestButton onClick={() => setOpen({})} zest={{ buttonStyle: 'outline' }}>Guided setup</ZestButton>
+      <ZestButton onClick={() => setOpen({})} zest={{ semanticType: 'add' }}>Add a server</ZestButton>
       {open && (
         <ServerWizard
           key={open.existingId ?? 'new'}

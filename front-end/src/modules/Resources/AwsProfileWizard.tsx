@@ -9,6 +9,7 @@ import InfoTip from '@/shared/components/InfoTip';
 import AwsCliInstallButton from '@/shared/components/AwsCliInstallButton';
 import { guidedErrorFor } from '@/shared/awsGuided';
 import { useServerMode } from '@/shared/serverInfo';
+import moved from './AwsProfileWizard.moved.module.css';
 
 export type AwsProfileWizardInput = {
   id?: string;
@@ -165,7 +166,7 @@ export default function AwsProfileWizard({
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
+      <div className={moved.s1}>
         {[1, 2, 3, 4].map(i => (
           <div
             key={i}
@@ -181,26 +182,26 @@ export default function AwsProfileWizard({
 
       {step === 1 && (
         <div>
-          <div style={{ fontSize: 13, color: '#F0F2F5' }}>Where do the AWS credentials live?</div>
-          <div style={{ fontSize: 12, color: '#8EA0B8', marginTop: 4 }}>
+          <div className={moved.s2}>Where do the AWS credentials live?</div>
+          <div className={moved.s3}>
             This only decides how you tell ShipRight which keys to use — builds fetch the ECR token with <code>aws</code> on {whereLabel}.
           </div>
-          <div style={boxStyle}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className={moved.s4}>
+            <div className={moved.s5}>
               <ZestButton onClick={importSource} disabled={loadingSource}
                 zest={{ visualOptions: { variant: 'standard' }, buttonStyle: 'solid', semanticType: 'refresh' }}>
                 {loadingSource ? 'Searching…' : source ? 'Scan again' : 'Find profiles on this machine'}
               </ZestButton>
             </div>
             {source && !source.fileExists && (
-              <div style={{ marginTop: 10, fontSize: 12, color: '#E0A63C' }}>
+              <div className={moved.s6}>
                 No AWS credentials file found on {whereLabel}.
                 Run <code>aws configure</code> there, or paste explicit access keys instead.
               </div>
             )}
             {source && source.fileExists && (
-              <div style={{ marginTop: 10 }}>
-                <div style={{ fontSize: 12, color: '#8EA0B8', marginBottom: 6 }}>
+              <div className={moved.s7}>
+                <div className={moved.s8}>
                   Found {source.profiles.length} profile{source.profiles.length === 1 ? '' : 's'} in{' '}
                   ~/.aws/credentials{source.kind === 'Wsl' ? ' (inside WSL)' : ''}:
                 </div>
@@ -210,7 +211,7 @@ export default function AwsProfileWizard({
                     const p = source.profiles.find(x => x.name === e.target.value);
                     if (p) applyImportedProfile(p);
                   }}
-                  style={selectStyle}
+                  className={moved.s9}
                   aria-label="Import a profile"
                 >
                   <option value="" disabled>Choose a profile to import…</option>
@@ -221,7 +222,7 @@ export default function AwsProfileWizard({
                   ))}
                 </select>
                 {source.profiles.some(p => p.unsupportedReason) && (
-                  <div style={{ marginTop: 8, fontSize: 11, color: '#E0A63C' }}>
+                  <div className={moved.s10}>
                     One or more profiles use SSO / credential_process — those cannot be injected as plain env vars.
                   </div>
                 )}
@@ -232,7 +233,7 @@ export default function AwsProfileWizard({
 Alternatively, create an IAM access key in AWS and paste it in the next step instead.`}
             </InfoTip>
           </div>
-          <div className="wizard-footer" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14 }}>
+          <div className={["wizard-footer", moved.s11].filter(Boolean).join(' ')}>
             <ZestButton onClick={onCancel} zest={{ buttonStyle: 'outline', semanticType: 'cancel' }}>Cancel</ZestButton>
             <ZestButton onClick={() => setStep(2)} zest={{ buttonStyle: 'solid', semanticType: 'submit' }}>
               Skip — paste keys
@@ -243,13 +244,13 @@ Alternatively, create an IAM access key in AWS and paste it in the next step ins
 
       {step === 2 && (
         <div>
-          <div style={{ fontSize: 13, color: '#F0F2F5' }}>Who is this profile?</div>
+          <div className={moved.s2}>Who is this profile?</div>
           <div className="formRow">
             <label className="wizard-label">Credential Source</label>
             <select
               value={mode}
               onChange={e => setMode(e.target.value as 'profile' | 'keys')}
-              style={selectStyle}
+              className={moved.s9}
               aria-label="Credential source"
             >
               <option value="profile">Named profile (from ~/.aws/credentials)</option>
@@ -287,7 +288,7 @@ Alternatively, create an IAM access key in AWS and paste it in the next step ins
               </InfoTip>
             </>
           )}
-          <div className="wizard-footer" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14 }}>
+          <div className={["wizard-footer", moved.s11].filter(Boolean).join(' ')}>
             <ZestButton onClick={() => setStep(1)} zest={{ buttonStyle: 'outline', semanticType: 'cancel' }}>Back</ZestButton>
             <ZestButton onClick={() => setStep(3)} zest={{ buttonStyle: 'solid', semanticType: 'submit' }}>Next</ZestButton>
           </div>
@@ -296,7 +297,7 @@ Alternatively, create an IAM access key in AWS and paste it in the next step ins
 
       {step === 3 && (
         <div>
-          <div style={{ fontSize: 13, color: '#F0F2F5' }}>Region &amp; verify</div>
+          <div className={moved.s2}>Region &amp; verify</div>
           <div className="formRow">
             <label className="wizard-label">Default Region</label>
             <ZestTextbox value={form.defaultRegion ?? ''} onChange={e => set('defaultRegion', e.target.value)}
@@ -312,24 +313,18 @@ Alternatively, create an IAM access key in AWS and paste it in the next step ins
             </ZestButton>
           </div>
           {guide && (
-            <div style={{
-              marginTop: 10, border: '1px solid rgba(224,102,102,0.5)', borderRadius: 6,
-              padding: '8px 10px', fontSize: 12, background: 'rgba(224,102,102,0.08)',
-            }}>
-              <div style={{ color: '#E06060', fontWeight: 600 }}>{guide.title}</div>
-              {guide.hint && <div style={{ color: '#C7D2E0', marginTop: 4 }}>{guide.hint}</div>}
+            <div className={moved.s12}>
+              <div className={moved.s13}>{guide.title}</div>
+              {guide.hint && <div className={moved.s14}>{guide.hint}</div>}
               {result?.errorCode === 'aws-cli-missing' && <AwsCliInstallButton onInstalled={() => testConnection()} />}
             </div>
           )}
           {result?.ok && (
-            <div style={{
-              marginTop: 10, border: '1px solid rgba(76,201,140,0.5)', borderRadius: 6,
-              padding: '8px 10px', fontSize: 12, background: 'rgba(76,201,140,0.08)', color: '#7CD9A8',
-            }}>
+            <div className={moved.s15}>
               Connected ✓ {result.arn ? `(identity: ${result.arn})` : ''}
             </div>
           )}
-          <div className="wizard-footer" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14 }}>
+          <div className={["wizard-footer", moved.s11].filter(Boolean).join(' ')}>
             <ZestButton onClick={() => setStep(2)} zest={{ buttonStyle: 'outline', semanticType: 'cancel' }}>Back</ZestButton>
             <ZestButton onClick={() => setStep(4)} zest={{ buttonStyle: 'solid', semanticType: 'submit' }}>Next</ZestButton>
           </div>
@@ -341,7 +336,7 @@ Alternatively, create an IAM access key in AWS and paste it in the next step ins
 
       {step === 4 && (
         <div>
-          <div style={{ fontSize: 13, color: '#F0F2F5' }}>Name &amp; save</div>
+          <div className={moved.s2}>Name &amp; save</div>
           <div className="formRow">
             <label className="wizard-label">Name</label>
             <ZestTextbox value={form.name} onChange={e => set('name', e.target.value)}
@@ -351,7 +346,7 @@ Alternatively, create an IAM access key in AWS and paste it in the next step ins
             <label className="wizard-label">Tags</label>
             <TagsInput value={form.tags ?? []} onChange={setTags} allTags={allTags} id="wiz-tags" />
           </div>
-          <div className="wizard-footer" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14 }}>
+          <div className={["wizard-footer", moved.s11].filter(Boolean).join(' ')}>
             <ZestButton onClick={() => setStep(3)} zest={{ buttonStyle: 'outline', semanticType: 'cancel' }}>Back</ZestButton>
             <ZestButton onClick={handleSubmit} disabled={saving}
               zest={{ visualOptions: { variant: 'standard' }, buttonStyle: 'solid', semanticType: 'save' }}>

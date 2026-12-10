@@ -6,6 +6,7 @@ import {
   RiGitBranchLine,
   RiHardDriveLine,
   RiHeartPulseLine,
+  RiHome5Line,
   RiLinksLine,
   RiListCheck,
   RiRobot2Line,
@@ -20,11 +21,9 @@ import {
 /**
  * The navigation, as data.
  *
- * Six destinations, each answering one question a person actually asks: what am I building (Projects), what is it
- * running on (Servers), how did it get there (Deploy), what is happening now (Operate), who and what do I share
- * (Workspace), and how is the app set up (Settings). Anything that used to sit beside those — AI keys, shared
- * resources, the Windows-only utilities — is a setting or a shared asset, so it lives inside the group that owns it
- * instead of competing for attention at the top level.
+ * The top level is what people come to do: see what is left to set up (Home), work with their apps (Projects), the
+ * machines those run on (Servers) and keeping the data safe (Backups). Specialist tools sit under Advanced so they
+ * can be found without competing for a newcomer's attention.
  */
 
 export interface MenuInput {
@@ -72,20 +71,28 @@ function allowed(id: string, mode: string | null, isAdmin: boolean): boolean {
 
 export function visibleMenu({ mode, isAdmin, go }: MenuInput): ISidekickMenuItem[] {
   const groups: ISidekickMenuItem[] = [
+    leaf('home', 'Home', <RiHome5Line size={18} />, '/', go, {
+      searchTerms: 'home start setup checklist',
+      description: 'What to do next',
+    }),
     leaf('projects', 'Projects', <RiStackLine size={18} />, '/projects', go, {
       searchTerms: 'projects apps environments',
-      description: 'What runs on your servers',
+      description: 'Your apps',
     }),
     leaf('servers', 'Servers', <RiServerLine size={18} />, '/servers', go, {
       searchTerms: 'servers hosts ssh machines',
-      description: 'The machines ShipRight owns',
+      description: 'Where your apps run',
     }),
-    group('deploy', 'Deploy', <RiListCheck size={18} />, {
-      searchTerms: 'deploy build pipelines history watch bootstrap release',
-      description: 'How code gets built and released',
+    leaf('backups', 'Backups', <RiCalendarCheckLine size={18} />, '/backups', go, {
+      searchTerms: 'backups schedules databases restore decrypt',
+      description: 'Copies of your data',
+    }),
+    group('advanced', 'Advanced', <RiBox3Line size={18} />, {
+      searchTerms: 'advanced pipelines history watch monitoring terminal databases tailscale resources',
+      description: 'Specialist tools',
     }, [
       leaf('pipelines', 'Pipelines', <RiListCheck size={17} />, '/pipelines', go, {
-        searchTerms: 'pipelines build deploy scripts',
+        searchTerms: 'pipelines build deploy steps release',
       }),
       leaf('watch-branch', 'Watch Branch', <RiGitBranchLine size={17} />, '/watch-branch', go, {
         searchTerms: 'watch branch auto build ci',
@@ -93,36 +100,20 @@ export function visibleMenu({ mode, isAdmin, go }: MenuInput): ISidekickMenuItem
       leaf('history', 'History', <RiTimeLine size={17} />, '/history', go, {
         searchTerms: 'history builds deploys',
       }),
-    ]),
-    group('operate', 'Operate', <RiHeartPulseLine size={18} />, {
-      searchTerms: 'operate monitoring terminal databases backups health data',
-      description: 'Look inside, back up and fix what is running',
-    }, [
       leaf('monitoring', 'Monitoring', <RiHeartPulseLine size={17} />, '/monitoring', go, {
         searchTerms: 'monitoring health cpu ram disk',
       }),
       leaf('terminal', 'Terminal', <RiTerminalBoxLine size={17} />, '/terminal', go, {
         searchTerms: 'terminal ssh shell',
       }),
-      leaf('backups', 'Backups', <RiCalendarCheckLine size={17} />, '/backups', go, {
-        searchTerms: 'backups schedules databases restore decrypt',
-      }),
       leaf('databases', 'Databases', <RiDatabase2Line size={17} />, '/databases', go, {
         searchTerms: 'databases db sql query',
-      }),
-    ]),
-    group('workspace', 'Workspace', <RiBox3Line size={18} />, {
-      searchTerms: 'workspace tailscale team people resources keys registries scripts',
-      description: 'The people and shared assets you work with',
-    }, [
-      leaf('team', 'Team', <RiTeamLine size={17} />, '/team', go, {
-        searchTerms: 'team people teammates roles',
       }),
       leaf('tailnets', 'Tailscale', <RiLinksLine size={17} />, '/tailnets', go, {
         searchTerms: 'tailscale tailnet vpn private network',
       }),
       leaf('resources', 'Resources', <RiBox3Line size={17} />, '/resources', go, {
-        searchTerms: 'resources shared registry script credential keys',
+        searchTerms: 'resources shared registry credential keys',
       }),
     ]),
     group('settings', 'Settings', <RiSettings3Line size={18} />, {
@@ -131,6 +122,9 @@ export function visibleMenu({ mode, isAdmin, go }: MenuInput): ISidekickMenuItem
     }, [
       leaf('preferences', 'Preferences', <RiSettings3Line size={17} />, '/settings', go, {
         searchTerms: 'settings preferences time zone companies appearance account install',
+      }),
+      leaf('team', 'Team', <RiTeamLine size={17} />, '/team', go, {
+        searchTerms: 'team people teammates roles',
       }),
       leaf('ai', 'AI', <RiRobot2Line size={17} />, '/ai', go, {
         searchTerms: 'ai hakiri keys models provider explain',

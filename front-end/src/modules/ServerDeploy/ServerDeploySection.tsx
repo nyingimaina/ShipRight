@@ -5,6 +5,7 @@ import { api, sseUrl } from '@/shared/ApiService';
 import HoverTip from '@/shared/components/HoverTip';
 import { envFileWarnings } from './envFileWarnings';
 import styles from './Styles/ServerDeploySection.module.css';
+import { useConfirmDeploy } from '@/shared/components/ui/useConfirmDeploy';
 
 export interface IServerDeployValues {
   composeRepoUrl?: string;
@@ -28,6 +29,7 @@ interface Props {
 interface OutLine { id: number; kind: 'log' | 'ok' | 'error'; text: string; }
 
 export default function ServerDeploySection({ serverId, values, onChange, showActions = true }: Props) {
+  const confirmDeploy = useConfirmDeploy();
   const [lines, setLines] = useState<OutLine[]>([]);
   const [running, setRunning] = useState(false);
   const esRef = useRef<EventSource | null>(null);
@@ -152,7 +154,7 @@ export default function ServerDeploySection({ serverId, values, onChange, showAc
       {showActions && <div className={styles.actions}>
         <ZestButton onClick={() => start('bootstrap')} disabled={!serverId || running}
           zest={{ buttonStyle: 'outline' }}>Prepare server</ZestButton>
-        <ZestButton onClick={() => start('deploy')} disabled={!serverId || running}
+        <ZestButton onClick={async () => { if (await confirmDeploy()) await start('deploy'); }} disabled={!serverId || running}
           zest={{ visualOptions: { variant: 'standard' }, buttonStyle: 'solid' }}>Deploy now</ZestButton>
       </div>}
       {showActions && !serverId && <p className={styles.hint}>Save the server first, then these actions become available. Actions use the saved settings.</p>}

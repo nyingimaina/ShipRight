@@ -5,6 +5,7 @@ import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import FilePicker from '@/modules/FilePicker/FilePicker';
 import { IServerConfig } from '@/shared/types/IProject';
 import styles from '../Styles/ProjectSetupWizard.module.css';
+import moved from './ServerAtom.moved.module.css';
 
 export interface ServerDraft {
   host: string;
@@ -29,7 +30,6 @@ export default function ServerAtom({
 }: Props) {
   const [showSshPicker, setShowSshPicker] = useState(false);
   const [showRemotePicker, setShowRemotePicker] = useState(false);
-  const [legacyMode, setLegacyMode] = useState(false);
 
   const applyGlobalServer = (id: string) => {
     onServerIdChange(id);
@@ -50,11 +50,11 @@ export default function ServerAtom({
     <>
       {globalServers.length > 0 && (
         <div className={styles.section}>
-          <span className={styles.sectionTitle}>Linked Server <span style={{ color: '#637389', fontWeight: 400 }}>(optional)</span></span>
+          <span className={styles.sectionTitle}>Linked Server <span className={moved.s1}>(optional)</span></span>
           <div className={styles.fieldRow}>
             <label className={styles.fieldLabel}>Choose a global server to pre-fill the fields below.</label>
             <select value={serverId} onChange={e => applyGlobalServer(e.target.value)}
-              style={{ background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '6px 10px', width: '100%' }}>
+              className={moved.s2}>
               <option value="">— Manual entry —</option>
               {globalServers.map(s => (
                 <option key={s.id} value={s.id!}>{s.name || s.host}</option>
@@ -69,7 +69,7 @@ export default function ServerAtom({
         <div className={styles.fieldRow}>
           <label className={styles.fieldLabel}>Host (IP or hostname)</label>
           <ZestTextbox value={draft.host} onChange={e => onDraftChange({ host: e.target.value })}
-            placeholder="3.130.65.46" zest={{ stretch: true }} />
+            placeholder="203.0.113.10" zest={{ stretch: true }} />
           {errors['server.host'] && <p className={styles.errorText}>{errors['server.host']}</p>}
         </div>
 
@@ -90,7 +90,7 @@ export default function ServerAtom({
               />
             : <div className={styles.inputRow}>
                 <ZestTextbox value={draft.sshKeyPath} onChange={e => onDraftChange({ sshKeyPath: e.target.value })}
-                  placeholder="/home/nyingi/.../.pem" zest={{ stretch: true }} />
+                  placeholder="/home/you/.ssh/key.pem" zest={{ stretch: true }} />
                 <ZestButton onClick={() => setShowSshPicker(true)} zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>Browse</ZestButton>
               </div>
           }
@@ -109,7 +109,7 @@ export default function ServerAtom({
               />
             : <div className={styles.inputRow}>
                 <ZestTextbox value={draft.remoteWorkingDir} onChange={e => onDraftChange({ remoteWorkingDir: e.target.value })}
-                  placeholder="/home/ubuntu/jattac-sms-gateway-docker" zest={{ stretch: true }} />
+                  placeholder="/home/ubuntu/my-app" zest={{ stretch: true }} />
                 <ZestButton
                   onClick={() => setShowRemotePicker(true)}
                   zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}
@@ -121,20 +121,6 @@ export default function ServerAtom({
           {errors['server.remoteWorkingDir'] && <p className={styles.errorText}>{errors['server.remoteWorkingDir']}</p>}
         </div>
 
-        <div className={styles.fieldRow} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <label className={styles.fieldLabel} style={{ marginBottom: 0 }}>Legacy project</label>
-          <input type="checkbox" checked={legacyMode} onChange={e => setLegacyMode(e.target.checked)}
-            style={{ accentColor: '#C9A84C', width: 16, height: 16 }} />
-          <span style={{ fontSize: 12, color: '#637389' }}>Show rebuild script field</span>
-        </div>
-        {legacyMode && (
-          <div className={styles.fieldRow}>
-            <label className={styles.fieldLabel}>Rebuild script</label>
-            <ZestTextbox value={draft.rebuildScript} onChange={e => onDraftChange({ rebuildScript: e.target.value })}
-              placeholder="rebuild.sh" zest={{ stretch: true }} />
-            {errors['server.rebuildScript'] && <p className={styles.errorText}>{errors['server.rebuildScript']}</p>}
-          </div>
-        )}
       </div>
     </>
   );

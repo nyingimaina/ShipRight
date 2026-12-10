@@ -1,5 +1,6 @@
 import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import styles from './Styles/ProjectConfigForm.module.css';
+import moved from './WatchBranchSection.moved.module.css';
 
 export interface WatchBranchFields {
   watchBranch?: string;
@@ -37,20 +38,20 @@ export default function WatchBranchSection({ fields, onChange }: Props) {
     onChange({ ...fields, ...patch });
 
   return (
-    <div style={{ marginTop: 24, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 20 }}>
-      <div className={styles.formRow} style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
-        <label className={styles.label} style={{ marginBottom: 0 }}>Watch branch for auto-build</label>
+    <div className={moved.s1}>
+      <div className={[styles.formRow, moved.s2].filter(Boolean).join(' ')}>
+        <label className={[styles.label, moved.s3].filter(Boolean).join(' ')}>Watch branch for auto-build</label>
         <input
           type="checkbox"
           checked={enabled}
           onChange={e => set({ watchBranch: e.target.checked ? 'master' : undefined })}
-          style={{ accentColor: '#C9A84C', width: 16, height: 16 }}
+          className={moved.s4}
         />
       </div>
 
       {enabled && (
         <>
-          <p style={{ margin: '4px 0 12px', fontSize: 12, color: 'var(--text-secondary)' }}>
+          <p className={moved.s5}>
             ShipRight polls the remote every N minutes. When the branch HEAD advances, a build is triggered automatically.
           </p>
           <div className={styles.formRow}>
@@ -68,7 +69,7 @@ export default function WatchBranchSection({ fields, onChange }: Props) {
             <select
               value={fields.watchPollSeconds}
               onChange={e => set({ watchPollSeconds: Number(e.target.value) })}
-              style={selectStyle}
+              className={moved.s6}
             >
               {POLL_OPTIONS.map(o => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -80,7 +81,7 @@ export default function WatchBranchSection({ fields, onChange }: Props) {
             <select
               value={fields.watchSteps}
               onChange={e => set({ watchSteps: e.target.value })}
-              style={selectStyle}
+              className={moved.s6}
             >
               {STEP_OPTIONS.map(o => (
                 <option key={o.value} value={o.value}>{o.label}</option>

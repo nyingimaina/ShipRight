@@ -69,64 +69,6 @@ public static class ResourceRouter
             return Results.Ok(new { message = "Registry resource deleted." });
         });
 
-        // ── Script Resources ─────────────────────────────────────────────────
-
-        app.MapGet("/api/resources/scripts", async (IScriptResourceStore store) =>
-        {
-            var resources = await store.GetAllAsync();
-            return Results.Ok(resources);
-        });
-
-        app.MapGet("/api/resources/scripts/{id}", async (Guid id, IScriptResourceStore store) =>
-        {
-            var resource = await store.GetByIdAsync(id);
-            return resource is not null ? Results.Ok(resource) : Results.NotFound();
-        });
-
-        app.MapPost("/api/resources/scripts", async (ScriptResource resource, IScriptResourceStore store) =>
-        {
-            if (string.IsNullOrWhiteSpace(resource.Name))
-                return Results.BadRequest(new { isError = true, field = "name", message = "Name is required." });
-
-            var saved = resource with { Id = resource.Id == Guid.Empty ? Guid.NewGuid() : resource.Id };
-            await store.SaveAsync(saved);
-            return Results.Created($"/api/resources/scripts/{saved.Id}", saved);
-        });
-
-        app.MapPut("/api/resources/scripts/{id}", async (Guid id, ScriptResource resource, IScriptResourceStore store) =>
-        {
-            var existing = await store.GetByIdAsync(id);
-            if (existing is null)
-                return Results.NotFound(new { isError = true, message = $"Script resource '{id}' not found." });
-
-            var saved = resource with { Id = id, ModifiedAt = DateTime.UtcNow };
-            await store.SaveAsync(saved);
-            return Results.Ok(saved);
-        });
-
-        app.MapDelete("/api/resources/scripts/{id}", async (
-            Guid id, IScriptResourceStore store, IProjectStore projectStore) =>
-        {
-            var existing = await store.GetByIdAsync(id);
-            if (existing is null)
-                return Results.NotFound(new { isError = true, message = $"Script resource '{id}' not found." });
-
-            var projects = await projectStore.GetAllAsync();
-            var referencingProjects = projects.Where(p =>
-                p.Server.RebuildScriptResourceId == id).ToList();
-
-            if (referencingProjects.Count > 0)
-                return Results.Conflict(new
-                {
-                    isError = true,
-                    message = $"Resource is referenced by {referencingProjects.Count} project(s). Unlink them first.",
-                    projectIds = referencingProjects.Select(p => p.Id).ToList(),
-                });
-
-            await store.DeleteAsync(id);
-            return Results.Ok(new { message = "Script resource deleted." });
-        });
-
         // ── Credential Resources ──────────────────────────────────────────────
 
         app.MapGet("/api/resources/credentials", async (ICredentialResourceStore store) =>

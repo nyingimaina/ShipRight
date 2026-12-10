@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import moved from './TagsInput.moved.module.css';
 
 export interface TagsInputProps {
   value: string[];
@@ -74,11 +75,11 @@ export default function TagsInput({
       }}
     >
       {value.map(tag => (
-        <span key={tag} style={chipStyle}>
+        <span key={tag} className={moved.s1}>
           {tag}
           <button
             type="button"
-            style={chipRemoveStyle}
+            className={moved.s2}
             onClick={() => removeTag(tag)}
             aria-label={`Remove tag ${tag}`}
           >
@@ -93,16 +94,7 @@ export default function TagsInput({
         onBlur={() => addTag(text)}
         list={id ? `${id}-datalist` : undefined}
         placeholder={value.length === 0 ? placeholder : ''}
-        style={{
-          flex: 1,
-          minWidth: 80,
-          background: 'transparent',
-          border: 'none',
-          outline: 'none',
-          color: '#F0F2F5',
-          fontSize: 13,
-          padding: '4px 2px',
-        }}
+        className={moved.s3}
       />
       {allTags.length > 0 && id && (
         <datalist id={`${id}-datalist`}>

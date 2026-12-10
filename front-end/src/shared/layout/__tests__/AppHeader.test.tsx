@@ -73,3 +73,26 @@ describe('AppHeader', () => {
     expect(screen.getByRole('banner')).toHaveClass(styles.bar);
   });
 });
+
+describe('AppHeader in plain words', () => {
+  beforeEach(() => {
+    (useHostSwap as jest.Mock).mockReturnValue({ swap: null, refresh: jest.fn() });
+  });
+
+  const reading = (over: object) => (useSystemStats as jest.Mock).mockReturnValue({
+    stats: { diskUsedPercent: 10, ramUsedPercent: 10, processCpuPercent: 1, processCount: 1, available: true, capturedAtUtc: '', ...over },
+  });
+
+  it('shows no identity on a desktop app, where nobody signs in', () => {
+    user = null;
+    reading({});
+    render(<AppHeader />);
+    expect(screen.getByRole('banner')).not.toHaveTextContent('Signed in');
+  });
+
+  it('says which thing is running out, not just that something is', () => {
+    reading({ diskUsedPercent: 93 });
+    render(<AppHeader />);
+    expect(screen.getByRole('status')).toHaveTextContent('disk 93% full');
+  });
+});

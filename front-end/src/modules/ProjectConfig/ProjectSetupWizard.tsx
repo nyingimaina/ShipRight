@@ -19,6 +19,7 @@ import WatchAtom, { WatchDraft } from './atoms/WatchAtom';
 import AdvancedAtom from './atoms/AdvancedAtom';
 import { ProjectDraft, ServiceDraft, GitRepoDraft } from './atoms/types';
 import styles from './Styles/ProjectSetupWizard.module.css';
+import moved from './ProjectSetupWizard.moved.module.css';
 
 interface Props {
   existing?: IProject;
@@ -66,7 +67,7 @@ function draftFrom(existing: IProject | undefined): ProjectDraft {
       sshKeyPath: existing?.server.sshKeyPath ?? '',
       remoteWorkingDir: existing?.server.remoteWorkingDir ?? '',
       rebuildScript: existing?.server.rebuildScript ?? '',
-      deployMode: existing?.server.deployMode ?? 'GitScript',
+      deployMode: existing?.server.deployMode ?? 'GitCompose',
     },
     serverId: existing?.serverId ?? '',
     databaseEnabled: !!existing?.database,
@@ -230,7 +231,7 @@ export default function ProjectSetupWizard({ existing, onSaved, onCancel }: Prop
         services: [],
         gitRepos: [],
         wsl: { workingDir: '' },
-        server: { host: '', username: 'ubuntu', sshKeyPath: '', remoteWorkingDir: '', rebuildScript: '', deployMode: 'GitScript' },
+        server: { host: '', username: 'ubuntu', sshKeyPath: '', remoteWorkingDir: '', rebuildScript: '', deployMode: 'GitCompose' },
         database: undefined,
         timeZone: draft.timeZone,
       });
@@ -277,7 +278,7 @@ export default function ProjectSetupWizard({ existing, onSaved, onCancel }: Prop
       {step !== 'type' && !existing && (
         <div className={styles.steps} data-testid="wizard-steps">
           {['server', 'pick', 'review'].map((s, i) => (
-            <div key={s} style={{ display: 'contents' }}>
+            <div key={s} className={moved.s1}>
               {i > 0 && <div className={styles.stepDotLine} />}
               <div className={`${styles.stepDot} ${i < stepIndex ? styles.stepDotDone : i === stepIndex ? styles.stepDotActive : ''}`} />
             </div>

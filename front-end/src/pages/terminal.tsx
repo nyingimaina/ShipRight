@@ -6,17 +6,9 @@ import AppShell from '@/modules/AppShell/AppShell';
 import { api } from '@/shared/ApiService';
 import { IServerConfig } from '@/shared/types/IProject';
 import styles from './Styles/Terminal.module.css';
+import { selectStyles } from '@/shared/components/ui/selectStyles';
 
 const SshTerminal = dynamic(() => import('@/shared/components/RemoteTerminal/RemoteTerminal'), { ssr: false });
-
-const selectStyles = {
-  control:     (b: object) => ({ ...b, background: '#1A2640', border: '1px solid rgba(255,255,255,0.08)', minHeight: 36, minWidth: 280 }),
-  menu:        (b: object) => ({ ...b, background: '#1A2640', zIndex: 20 }),
-  option:      (b: object, s: { isFocused: boolean }) => ({ ...b, background: s.isFocused ? '#1F2E4A' : 'transparent', color: '#F0F2F5' }),
-  singleValue: (b: object) => ({ ...b, color: '#F0F2F5' }),
-  placeholder: (b: object) => ({ ...b, color: '#637389' }),
-  input:       (b: object) => ({ ...b, color: '#F0F2F5' }),
-};
 
 export default function TerminalPage() {
   const [servers, setServers] = useState<IServerConfig[]>([]);

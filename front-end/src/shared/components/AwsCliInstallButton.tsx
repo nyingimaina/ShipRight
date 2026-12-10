@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/shared/ApiService';
 import type { IAwsCliInstallResult } from '@/shared/types/IProject';
+import moved from './AwsCliInstallButton.moved.module.css';
 
 export interface AwsCliInstallButtonProps {
   onInstalled?: () => void;
@@ -59,31 +60,31 @@ export default function AwsCliInstallButton({ onInstalled }: AwsCliInstallButton
   const failed = result && !result.success && !result.requiresManualInstall;
 
   return (
-    <div style={{ marginTop: 4 }}>
-      <button type="button" style={buttonStyle} disabled={busy} onClick={() => install('auto')}>
+    <div className={moved.s1}>
+      <button type="button" className={moved.s2} disabled={busy} onClick={() => install('auto')}>
         {busy ? 'Installing…' : 'Install AWS CLI'}
       </button>
 
       {result?.success && (
-        <div role="status" style={{ marginTop: 6, fontSize: 12, color: '#7CD9A8' }}>
+        <div role="status" className={moved.s3}>
           ✓ {result.message}
         </div>
       )}
 
       {manual && (
-        <div style={{ marginTop: 6, fontSize: 12, color: '#E0A63C' }}>
+        <div className={moved.s4}>
           {result.message}
-          <code style={codeStyle}>{result.command}</code>
-          <button type="button" style={buttonStyle} disabled={busy} onClick={() => install('pip')}>
+          <code className={moved.s5}>{result.command}</code>
+          <button type="button" className={moved.s2} disabled={busy} onClick={() => install('pip')}>
             {busy ? 'Installing…' : 'Try without sudo (pip)'}
           </button>
         </div>
       )}
 
       {failed && (
-        <div role="alert" style={{ marginTop: 6, fontSize: 12, color: '#E06060' }}>
+        <div role="alert" className={moved.s6}>
           {result.message}
-          {result.outputTail && <code style={codeStyle}>{result.outputTail}</code>}
+          {result.outputTail && <code className={moved.s5}>{result.outputTail}</code>}
         </div>
       )}
     </div>

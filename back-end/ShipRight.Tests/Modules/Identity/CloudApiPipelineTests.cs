@@ -46,7 +46,6 @@ public class CloudApiPipelineTests
     [DataRow("POST", "/api/builds/abc/explain")]
     [DataRow("GET", "/api/servers")]
     [DataRow("POST", "/api/servers")]
-    [DataRow("GET", "/api/resources/scripts")]
     [DataRow("GET", "/api/resources/credentials")]
     [DataRow("GET", "/api/team")]
     [DataRow("POST", "/api/team")]
@@ -337,7 +336,7 @@ public class CloudApiPipelineTests
         Assert.AreNotEqual(HttpStatusCode.Forbidden, (await op.Post("/api/builds/start", new { projectId = "x" })).Status);
         Assert.AreNotEqual(HttpStatusCode.Forbidden, (await op.Post("/api/builds/abc/deploy", new { })).Status);
         foreach (var (method, url) in new[] { ("POST", "/api/servers"), ("PUT", "/api/servers/abc"), ("DELETE", "/api/servers/abc"),
-                     ("POST", "/api/projects"), ("DELETE", "/api/projects/abc"), ("POST", "/api/resources/scripts"), ("GET", "/api/team") })
+                     ("POST", "/api/projects"), ("DELETE", "/api/projects/abc"), ("POST", "/api/resources/registries"), ("GET", "/api/team") })
             Assert.AreEqual(HttpStatusCode.Forbidden, (await op.Send(new HttpMethod(method), url, method == "GET" ? null : new { })).Status, $"{method} {url}");
     }
 
@@ -348,7 +347,7 @@ public class CloudApiPipelineTests
         var admin = await SignedIn(_factory.Seed(NewEmail("admin")));
 
         foreach (var (method, url) in new[] { ("GET", "/api/team"), ("POST", "/api/servers"), ("POST", "/api/projects"),
-                     ("POST", "/api/builds/start"), ("POST", "/api/resources/scripts"), ("GET", "/api/resources/credentials") })
+                     ("POST", "/api/builds/start"), ("POST", "/api/resources/registries"), ("GET", "/api/resources/credentials") })
             Assert.AreNotEqual(HttpStatusCode.Forbidden, (await admin.Send(new HttpMethod(method), url, method == "GET" ? null : new { })).Status, $"{method} {url}");
     }
 

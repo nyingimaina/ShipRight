@@ -47,6 +47,8 @@ const values = {
   envFile: 'A=1',
 };
 
+beforeEach(() => { window.confirm = jest.fn(() => true); });
+
 describe('ServerDeploySection', () => {
   it('keeps the remote deploy settings folded away until they are wanted', () => {
     render(<ServerDeploySection serverId="s1" values={values} onChange={jest.fn()} />);

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import ZestButton from 'jattac.libs.web.zest-button';
 import HoverTip from '@/shared/components/HoverTip';
+import moved from './CopyBox.moved.module.css';
 
 interface Props {
   /** What is being copied, used for the button's accessible name. */
@@ -41,15 +42,15 @@ export default function CopyBox({ label, text, where = 'Run this on the server',
   };
 
   return (
-    <div style={box}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 12px', borderBottom: '1px solid var(--border-subtle)' }}>
-        <span style={{ fontSize: 12, fontWeight: 600 }}>
+    <div className={moved.s1}>
+      <div className={moved.s2}>
+        <span className={moved.s3}>
           {where}
           {tip && <HoverTip label={label}>{tip}</HoverTip>}
         </span>
         <ZestButton onClick={copy} aria-label={`Copy ${label}`} zest={{ ...NOBUSY, semanticType: 'copy', buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>{copied ? 'Copied ✓' : 'Copy'}</ZestButton>
       </div>
-      <pre style={pre}>{text}</pre>
+      <pre className={moved.s4}>{text}</pre>
     </div>
   );
 }

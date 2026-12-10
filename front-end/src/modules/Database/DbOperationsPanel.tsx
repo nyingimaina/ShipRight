@@ -9,6 +9,7 @@ import { api, sseUrl } from '@/shared/ApiService';
 import { useElapsedTimer, fmtElapsed } from '@/shared/hooks/useElapsedTimer';
 import { IDatabaseConfig, IProject } from '@/shared/types/IProject';
 import styles from './DbOperationsPanel.module.css';
+import moved from './DbOperationsPanel.moved.module.css';
 
 const SqlQueryPanel = dynamic(() => import('./SqlQueryPanel'), { ssr: false });
 
@@ -126,7 +127,7 @@ export default function DbOperationsPanel({ apiBase, dbConfig, projectId, projec
         ) : (
         <>
           <div className={`${styles.dbOpSection}${dbStatus === 'running' ? ' alive' : ''}`}>
-            <div className={styles.buildActions} style={{ alignItems: 'center' }}>
+            <div className={[styles.buildActions, moved.s1].filter(Boolean).join(' ')}>
               <ZestButton
                 zest={{ visualOptions: { variant: 'standard' }, semanticType: 'submit' }}
                 onClick={startBackup}
@@ -146,11 +147,11 @@ export default function DbOperationsPanel({ apiBase, dbConfig, projectId, projec
             {(dbStatus === 'running' || dbLogs.length > 0) && (
               <LogViewer lines={toLogEntries(dbLogs)} isLive={dbStatus === 'running'} />
             )}
-            {dbStatus === 'success' && <p style={{ color: '#3D9970', fontSize: 13, marginTop: 8 }}>{dbMessage}</p>}
-            {dbStatus === 'error'   && <p style={{ color: '#B84040', fontSize: 13, marginTop: 8 }}>{dbMessage}</p>}
+            {dbStatus === 'success' && <p className={moved.s2}>{dbMessage}</p>}
+            {dbStatus === 'error'   && <p className={moved.s3}>{dbMessage}</p>}
           </div>
 
-          <div style={{ marginTop: 16 }}>
+          <div className={moved.s4}>
             <h3 className={styles.sectionTitle}>Backups</h3>
             <BackupFiles
               key={revision}

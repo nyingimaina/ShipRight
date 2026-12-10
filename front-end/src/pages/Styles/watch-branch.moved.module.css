@@ -1,0 +1,5 @@
+.s1.s1 { width: 100%; border-collapse: collapse; }
+.s2.s2 { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+.s3.s3 { padding: 8px 12px; border-bottom: 1px solid var(--border-subtle); font-size: 13px; }
+.s4.s4 { background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-medium); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+.s5.s5 { font-size: 11px; }

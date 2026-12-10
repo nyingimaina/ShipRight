@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import ZestButton from 'jattac.libs.web.zest-button';
 import AdoptSetup from './AdoptSetup';
+import moved from './AdoptLauncher.moved.module.css';
 
 interface Props {
   /** Called after a project was created, so the page can reload its list. */
@@ -23,8 +24,8 @@ export default function AdoptLauncher({ onSaved }: Props) {
     <>
       <ZestButton onClick={() => setOpen(true)} zest={{ buttonStyle: 'outline' }}>Adopt Docker setup</ZestButton>
       {open && (
-        <div style={overlay}>
-          <div role="dialog" aria-modal="true" aria-label="Adopt a project that already has Docker files" style={dialog}>
+        <div className={moved.s1}>
+          <div role="dialog" aria-modal="true" aria-label="Adopt a project that already has Docker files" className={moved.s2}>
             <AdoptSetup onCancel={() => setOpen(false)} onSaved={() => { setOpen(false); onSaved?.(); }} />
           </div>
         </div>

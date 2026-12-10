@@ -1,6 +1,7 @@
 import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import styles from '../Styles/ProjectSetupWizard.module.css';
 import { ProjectType } from '@/shared/types/IProject';
+import moved from './ProjectIdentityAtom.moved.module.css';
 
 export interface IdentityState {
   name: string;
@@ -28,7 +29,7 @@ export default function ProjectIdentityAtom({ state, onChange, errors, showModeC
   return (
     <>
       {showModeChoice && (
-        <div style={{ display: 'flex', gap: 14, margin: '16px 0' }}>
+        <div className={moved.s1}>
           <button
             type="button"
             onClick={() => onChange({ type: 'Pipeline' })}
@@ -40,8 +41,8 @@ export default function ProjectIdentityAtom({ state, onChange, errors, showModeC
               borderRadius: 10, padding: '18px 16px', textAlign: 'left',
               transition: 'border-color .15s, background .15s',
             }}>
-            <div style={{ fontSize: 15, fontWeight: 600, color: '#F0F2F5', marginBottom: 6 }}>Pipeline</div>
-            <div style={{ fontSize: 12, color: '#637389', lineHeight: 1.5 }}>
+            <div className={moved.s2}>Pipeline</div>
+            <div className={moved.s3}>
               Full guided wizard — detect source code, configure services, set up your server and database.
             </div>
           </button>
@@ -56,8 +57,8 @@ export default function ProjectIdentityAtom({ state, onChange, errors, showModeC
               borderRadius: 10, padding: '18px 16px', textAlign: 'left',
               transition: 'border-color .15s, background .15s',
             }}>
-            <div style={{ fontSize: 15, fontWeight: 600, color: '#F0F2F5', marginBottom: 6 }}>Freeform</div>
-            <div style={{ fontSize: 12, color: '#637389', lineHeight: 1.5 }}>
+            <div className={moved.s2}>Freeform</div>
+            <div className={moved.s3}>
               Pick only what you need — Docker build, Git repos, deployment server, database.
             </div>
           </button>
@@ -67,7 +68,7 @@ export default function ProjectIdentityAtom({ state, onChange, errors, showModeC
       <div className={styles.section}>
         <span className={styles.sectionTitle}>Project</span>
         <div className={styles.fieldRow}>
-          <label className={styles.fieldLabel}>Name <span style={{ color: '#C9A84C' }}>*</span></label>
+          <label className={styles.fieldLabel}>Name <span className={moved.s4}>*</span></label>
           <ZestTextbox value={state.name} onChange={e => onChange({ name: e.target.value })}
             placeholder="e.g. SMS Gateway" zest={{ stretch: true }} />
           {errors['name'] && <p className={styles.errorText}>{errors['name']}</p>}
@@ -76,20 +77,20 @@ export default function ProjectIdentityAtom({ state, onChange, errors, showModeC
           <label className={styles.fieldLabel}>Time Zone</label>
           <ZestTextbox value={state.timeZone} onChange={e => onChange({ timeZone: e.target.value })}
             placeholder="America/New_York" zest={{ stretch: true }} />
-          <p style={{ margin: '4px 0 0', fontSize: 11, color: '#637389' }}>
+          <p className={moved.s5}>
             Defaults to this browser&apos;s timezone. Use an IANA timezone name.
           </p>
         </div>
       </div>
 
       {type === 'Freeform' && (
-        <div style={{ background: '#0D1625', borderRadius: 8, padding: '14px 16px', marginBottom: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: '#A8B8CC', marginBottom: 10 }}>Features</div>
+        <div className={moved.s6}>
+          <div className={moved.s7}>Features</div>
           {FEATURES.map(f => (
-            <label key={f.key} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, cursor: 'pointer', fontSize: 13, color: '#C9D6E3' }}>
+            <label key={f.key} className={moved.s8}>
               <input type="checkbox" checked={features[f.key]}
                 onChange={e => onChange({ features: { ...features, [f.key]: e.target.checked } })}
-                style={{ accentColor: '#C9A84C', width: 16, height: 16 }} />
+                className={moved.s9} />
               {f.label}
             </label>
           ))}

@@ -20,6 +20,10 @@ import { api } from '@/shared/ApiService';
 import { useServerMode } from '@/shared/serverInfo';
 import { IProject, IProjectGroup } from '@/shared/types/IProject';
 import styles from './Styles/ProjectList.module.css';
+import AppMoreMenu from '@/shared/components/ui/AppMoreMenu';
+import { useConfirm } from '@/shared/components/ui/confirm';
+import ProjectHealth, { HealthBackup } from '@/modules/Projects/ProjectHealth';
+import ScriptDeployBanner from '@/modules/Projects/ScriptDeployBanner';
 
 // undefined = pane closed | IProject = editing an existing project. A new project is its own full page.
 type WizardTarget = IProject | undefined;
@@ -52,6 +56,8 @@ const messageOf = (e: unknown, fallback: string): string => {
 export default function ProjectList() {
   const router = useRouter();
   const mode = useServerMode();
+  const confirm = useConfirm();
+  const [backups, setBackups] = useState<Record<string, HealthBackup>>({});
   const [projects, setProjects] = useState<IProject[]>([]);
   const [groups, setGroups] = useState<IProjectGroup[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,6 +80,12 @@ export default function ProjectList() {
 
   useEffect(() => { load(); }, []);
 
+  useEffect(() => {
+    Promise.resolve(api.get<{ projects?: (HealthBackup & { projectId: string })[] }>('/api/backups/coverage'))
+      .then(c => setBackups(Object.fromEntries((c?.projects ?? []).map(x => [x.projectId, x]))))
+      .catch(() => undefined);
+  }, []);
+
   // The old ?new=true link opens the one wizard, on its own page, with no history entry left behind.
   useEffect(() => {
     if (router.query.new === 'true') void router.replace('/projects/new');
@@ -89,6 +101,17 @@ export default function ProjectList() {
   if (detailId) return <ProjectDetailPanel projectId={detailId} onBack={closeDetail} />;
 
   const handleDelete = async (id: string, name: string) => {
+    const yes = await confirm({
+      title: `Delete ${name}?`,
+      points: [
+        'ShipRight forgets this project and its settings. This cannot be undone.',
+        'The app keeps running on your server, with no downtime.',
+        'To keep a copy first, choose Export.',
+      ],
+      confirmLabel: 'Delete project',
+      danger: true,
+    });
+    if (!yes) return;
     try {
       await api.delete(`/api/projects/${id}`);
       toast.success(`'${name}' deleted.`);
@@ -139,6 +162,7 @@ export default function ProjectList() {
         </div>
       </div>
       <p className={styles.meta}>{summary(p)}</p>
+      <ProjectHealth projectId={p.id} backup={backups[p.id]} />
       <div className={styles.chips}>
         {p.services.slice(0, MAX_CHIPS).map(s => <span key={s.name} className={styles.chip}>{s.name}</span>)}
         {p.services.length > MAX_CHIPS && <span className={styles.chipMore}>+{p.services.length - MAX_CHIPS}</span>}
@@ -238,18 +262,26 @@ export default function ProjectList() {
               </p>
             </div>
             <div className={styles.actions}>
-              {mode !== 'cloud' && <AdoptLauncher onSaved={load} />}
-              <ZestButton onClick={() => setGroupPane({ mode: 'new' })} zest={{ buttonStyle: 'outline', semanticType: 'add' }}>
-                New group
-              </ZestButton>
-              <ZestButton onClick={() => setImportOpen(true)} zest={{ buttonStyle: 'outline', semanticType: 'import' }}>
-                Import
-              </ZestButton>
-              <ZestButton onClick={openNew} zest={{ semanticType: 'new' }}>
-                New Project
-              </ZestButton>
+              <AppMoreMenu>
+                {mode !== 'cloud' && <AdoptLauncher onSaved={load} />}
+                <ZestButton onClick={() => setGroupPane({ mode: 'new' })} zest={{ buttonStyle: 'outline', semanticType: 'add' }}>
+                  New group
+                </ZestButton>
+                {(loading || projects.length > 0) && (
+                  <ZestButton onClick={() => setImportOpen(true)} zest={{ buttonStyle: 'outline', semanticType: 'import' }}>
+                    Import
+                  </ZestButton>
+                )}
+              </AppMoreMenu>
+              {(loading || projects.length > 0) && (
+                <ZestButton onClick={openNew} zest={{ semanticType: 'new' }}>
+                  New Project
+                </ZestButton>
+              )}
             </div>
           </header>
+
+          <ScriptDeployBanner projects={projects} onSwitched={() => void load()} />
 
           {!loading && projects.length === 0 && (
             <section className={styles.empty}>

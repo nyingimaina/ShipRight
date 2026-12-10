@@ -75,7 +75,7 @@ public class DeployBackwardCompatibilityTests
             // Stores that deploy never touches are null, exactly as FailureCleaningBuildOrchestratorTests does.
             var resolution = new ResourceResolutionService(null!, null!, processRunner: new NoopRunner());
             Orchestrator = new BuildOrchestrator(Builds, Projects, Bus, new NoopRunner(), Ssh, resolution,
-                null!, null!, null!, null!);
+                null!, null!);
         }
 
         public async Task<BuildRecord> SeedAsync(ProjectConfig project, params (string Service, string Image, string Version)[] versions)
@@ -157,26 +157,17 @@ public class DeployBackwardCompatibilityTests
     // ── the exact deploy command per mode ────────────────────────────────────
 
     [TestMethod]
-    public async Task GitScript_PullsTheDeployBranchThenRunsTheRebuildScript()
+    public async Task AScriptModeProject_IsRefused_AndNothingRunsOnTheServer()
     {
         var rig = new Rig();
         var rec = await rig.SeedAsync(Project(DeployMode.GitScript), ("api", "owner/api", "1.2.3"));
 
         await rig.Orchestrator.DeployAsync(rec.Id);
 
-        Assert.AreEqual("cd /app && git pull origin master && bash rebuild.sh", rig.Ssh.Commands.Single());
-        Assert.AreEqual(("10.0.0.5", "deploy", "/keys/k"), rig.Ssh.Targets.Single());
-    }
-
-    [TestMethod]
-    public async Task GitScript_UsesTheConfiguredDeployBranch()
-    {
-        var rig = new Rig();
-        var rec = await rig.SeedAsync(Project(DeployMode.GitScript, branch: "release"), ("api", "owner/api", "1.2.3"));
-
-        await rig.Orchestrator.DeployAsync(rec.Id);
-
-        Assert.AreEqual("cd /app && git pull origin release && bash rebuild.sh", rig.Ssh.Commands.Single());
+        Assert.AreEqual(0, rig.Ssh.Commands.Count);
+        var saved = (await rig.Builds.GetByIdAsync(rec.Id))!;
+        Assert.AreEqual(BuildStatus.DeployFailed, saved.Status);
+        StringAssert.Contains(saved.ErrorSummary, "GitCompose or EnvCompose");
     }
 
     [TestMethod]
@@ -245,7 +236,7 @@ public class DeployBackwardCompatibilityTests
     public async Task ASuccessfulDeploy_MarksTheBuildDeployed_AndStampsTheTime()
     {
         var rig = new Rig();
-        var rec = await rig.SeedAsync(Project(DeployMode.GitScript), ("api", "owner/api", "1.2.3"));
+        var rec = await rig.SeedAsync(Project(DeployMode.GitCompose), ("api", "owner/api", "1.2.3"));
 
         await rig.Orchestrator.DeployAsync(rec.Id);
 
@@ -260,7 +251,7 @@ public class DeployBackwardCompatibilityTests
     {
         var rig = new Rig();
         rig.Ssh.ExitCode = 3;
-        var rec = await rig.SeedAsync(Project(DeployMode.GitScript), ("api", "owner/api", "1.2.3"));
+        var rec = await rig.SeedAsync(Project(DeployMode.GitCompose), ("api", "owner/api", "1.2.3"));
 
         await rig.Orchestrator.DeployAsync(rec.Id);
 
@@ -275,7 +266,7 @@ public class DeployBackwardCompatibilityTests
     {
         var rig = new Rig();
         rig.Ssh.Throw = new IOException("connection reset");
-        var rec = await rig.SeedAsync(Project(DeployMode.GitScript), ("api", "owner/api", "1.2.3"));
+        var rec = await rig.SeedAsync(Project(DeployMode.GitCompose), ("api", "owner/api", "1.2.3"));
 
         await rig.Orchestrator.DeployAsync(rec.Id);
 

@@ -122,13 +122,19 @@ public static class CloudDiRegistrar
         services.AddSingleton<ComposeRepoService>();
         services.AddSingleton<MariaDbProvider>();
         services.AddSingleton<SqlServerProvider>();
-        services.AddSingleton<IDbProviderResolver>(sp => new DbProviderResolver(
+        services.AddSingleton<IDbProviderResolver>(sp => new GuardedDbProviderResolver(new DbProviderResolver(
             sp.GetRequiredService<MariaDbProvider>(),
-            sp.GetRequiredService<SqlServerProvider>()));
+            sp.GetRequiredService<SqlServerProvider>())));
         services.AddSingleton<DatabaseOrchestrator>();
         services.AddSingleton<DatabaseBackupService>();
         services.AddTailscaleNetworking(DataDirectory.Resolve());
         services.AddBackupArchive(DataDirectory.Resolve());
+
+        // Hosted: each company encrypts with its own key. Replaces the single keyring registered just above.
+        services.AddSingleton<BackupKeyring>(sp => new CompanyBackupKeyring(DataDirectory.Resolve(),
+            sp.GetRequiredService<ICompanyContext>(),
+            projectId => sp.GetRequiredService<CompanyScope>()
+                .InsertCompanyAsync(Guid.TryParse(projectId, out var id) ? id : null)));
         services.AddSingleton<IRemoteHostProvider, LinuxSshProvider>();
         services.AddSingleton<IMonitoringProvider, LinuxSshMonitoringProvider>();
         services.AddSingleton<IHostStatsProvider, HostStatsService>();
@@ -161,7 +167,6 @@ public static class CloudDiRegistrar
         services.AddSingleton<AwsProfileValidator>();
         services.AddSingleton<ResourceResolutionService>();
         services.AddProjectBundle();
-        services.AddSingleton<ScriptExecutor>();
         services.AddSingleton<RegistryRotationCoordinator>();
         services.AddSingleton<BuildMachineImagePruner>();
         services.AddSingleton<WslDiskService>();

@@ -7,6 +7,8 @@ import { IKeyFilePage, IKeyFileResource } from '@/shared/types/IProject';
 import { formatDate } from '@/shared/time';
 import KeyFileForm, { KeyFileFormErrors, KeyFileFormValues } from './KeyFileForm';
 import styles from '@/pages/Styles/Resources.module.css';
+import { useConfirm } from '@/shared/components/ui/confirm';
+import moved from './KeyFilesPanel.moved.module.css';
 
 const PAGE_SIZE = 20;
 
@@ -16,6 +18,7 @@ const PAGE_SIZE = 20;
  * distinct states (UX-001).
  */
 export default function KeyFilesPanel() {
+  const confirm = useConfirm();
   const [items, setItems] = useState<IKeyFileResource[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -68,7 +71,11 @@ export default function KeyFilesPanel() {
   };
 
   const handleDelete = async (r: IKeyFileResource) => {
-    if (!window.confirm(`Delete key file '${r.name}'? This cannot be undone.`)) return;
+    if (!await confirm({
+      title: `Delete key file '${r.name}'?`,
+      points: ['This cannot be undone.', 'Anything that signs in with this key will stop working until you give it another.'],
+      confirmLabel: 'Delete key file', danger: true,
+    })) return;
     try {
       await api.delete(`/api/resources/key-files/${r.id}`);
       toast.success(`'${r.name}' deleted.`);
@@ -84,14 +91,14 @@ export default function KeyFilesPanel() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+      <div className={moved.s1}>
         <ZestButton onClick={openNew} zest={{ visualOptions: { variant: 'standard' }, semanticType: 'add' }}>
           New Key File
         </ZestButton>
       </div>
 
       {paneOpen && (
-        <div className={styles.card} style={{ marginBottom: 20 }}>
+        <div className={[styles.card, moved.s2].filter(Boolean).join(' ')}>
           <KeyFileForm
             initial={editing !== 'new' ? { name: (editing as IKeyFileResource).name, tags: (editing as IKeyFileResource).tags } : undefined}
             isEdit={editing !== 'new'}
@@ -107,8 +114,8 @@ export default function KeyFilesPanel() {
       )}
 
       {!loading && error && (
-        <div style={{ textAlign: 'center', padding: '24px 0' }}>
-          <p role="alert" style={{ color: '#FF6B6B', marginBottom: 12 }}>{error}</p>
+        <div className={moved.s3}>
+          <p role="alert" className={moved.s4}>{error}</p>
           <ZestButton onClick={() => load(page)} zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
             Retry
           </ZestButton>
@@ -130,16 +137,16 @@ export default function KeyFilesPanel() {
           {items.map(r => (
             <div key={r.id} className={styles.card}>
               <div className={styles.cardTop}>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <h3 className={styles.cardTitle} style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                <div className={moved.s5}>
+                  <h3 className={[styles.cardTitle, moved.s6].filter(Boolean).join(' ')}>
                     {r.name}
                   </h3>
                   <p className={styles.cardDetail}>Created: {formatDate(r.createdAt)}</p>
                   <p className={styles.cardDetail}>Modified: {formatDate(r.modifiedAt)}</p>
                   {r.tags && r.tags.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                    <div className={moved.s7}>
                       {r.tags.map(tag => (
-                        <span key={tag} style={{ fontSize: 12, padding: '2px 6px', borderRadius: 4, background: 'rgba(201,168,76,0.15)', color: '#C9A84C' }}>
+                        <span key={tag} className={moved.s8}>
                           {tag}
                         </span>
                       ))}
@@ -157,7 +164,7 @@ export default function KeyFilesPanel() {
       )}
 
       {!loading && !error && pageCount > 1 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'center', marginTop: 16 }}>
+        <div className={moved.s9}>
           <ZestButton
             onClick={() => load(page - 1)}
             disabled={page <= 1}

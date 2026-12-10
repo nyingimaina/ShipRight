@@ -4,6 +4,7 @@ import ZestButton from 'jattac.libs.web.zest-button';
 import { api } from '@/shared/ApiService';
 import type { IPipelineResource, IPipelineStep } from '@/shared/types/IProject';
 import styles from './Styles/StepPicker.module.css';
+import moved from './PipelineSelector.moved.module.css';
 
 interface Props {
   projectId: string;
@@ -49,13 +50,13 @@ export default function PipelineSelector({ projectId, initialPipelineId, onSelec
 
       {loading && (
         <div className={styles.list}>
-          <div style={{ padding: '16px', color: '#637389', textAlign: 'center' }}>Loading pipelines...</div>
+          <div className={moved.s1}>Loading pipelines...</div>
         </div>
       )}
 
       {!loading && pipelines.length === 0 && (
         <div className={styles.list}>
-          <div style={{ padding: '16px', color: '#637389', textAlign: 'center' }}>
+          <div className={moved.s1}>
             No pipelines configured.{' '}
              <Link href="/pipelines" style={{ color: '#C9A84C' }}>Create one</Link> or use custom steps.
           </div>
@@ -65,8 +66,8 @@ export default function PipelineSelector({ projectId, initialPipelineId, onSelec
       {!loading && pipelines.length > 0 && (
         <div className={styles.list}>
           {pipelines.map(p => (
-            <label key={p.id} className={styles.row} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
+            <label key={p.id} className={[styles.row, moved.s2].filter(Boolean).join(' ')}>
+              <div className={moved.s3}>
                 <input
                   type="radio"
                   name="pipeline"
@@ -75,9 +76,9 @@ export default function PipelineSelector({ projectId, initialPipelineId, onSelec
                   onChange={() => setSelectedId(p.id)}
                 />
                 <span className={styles.label}>{p.name}</span>
-                <span style={{ fontSize: 11, color: '#637389', marginLeft: 'auto' }}>{p.scope}</span>
+                <span className={moved.s4}>{p.scope}</span>
               </div>
-              <div style={{ fontSize: 12, color: '#8B95A5', paddingLeft: 24 }}>
+              <div className={moved.s5}>
                 {getStepSummary(p.steps)}
               </div>
             </label>

@@ -29,6 +29,8 @@ import DbOperationsPanel from '@/modules/Database/DbOperationsPanel';
 import { IDatabaseConfig, IProject } from '@/shared/types/IProject';
 import { IDeployment, IServiceVersion } from '@/shared/types/IBuildRecord';
 import styles from './ProjectDetailPanel.module.css';
+import { useConfirm } from '@/shared/components/ui/confirm';
+import moved from './ProjectDetailPanel.moved.module.css';
 
 function toLogEntries(lines: string[]): LogEntry[] {
   return lines.map((line, i) => ({
@@ -47,6 +49,7 @@ interface Props {
 }
 
 export default function ProjectDetailPanel({ projectId, onBack }: Props) {
+  const confirm = useConfirm();
   const router = useRouter();
   const [project, setProject] = useState<IProject | null>(null);
   const [versions, setVersions] = useState<IServiceVersion[]>([]);
@@ -160,6 +163,19 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
   const tabItems = visibleTabs(project);
   // A database-only project has a server but no code: no build, no deploy, just the database and its backups.
   const databaseOnly = !!project.database && project.services.length === 0 && project.gitRepos.length === 0;
+
+  const confirmThenRollback = async (buildId: string) => {
+    const yes = await confirm({
+      title: 'Roll back to this release?',
+      points: [
+        'Your server switches back to this earlier version. People using the app may notice a short interruption.',
+        'Your database is not changed.',
+        'To return to the newer version, release it again.',
+      ],
+      confirmLabel: 'Roll back',
+    });
+    if (yes) await startRollback(buildId);
+  };
 
   const startRollback = async (buildId: string) => {
     rollbackEsRef.current?.close();
@@ -351,7 +367,7 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
       <AppShell>
         <div className={styles.titleRow}>
           <h1 className={styles.heading}>{project.name}</h1>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className={moved.s1}>
             {companyCount > 1 && (
               <ZestButton onClick={() => setMoveOpen(true)}
                 zest={{ visualOptions: { size: 'sm' }, buttonStyle: 'outline' }}>
@@ -512,8 +528,8 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
             {summary?.lastBuild && (
               <section className={styles.section}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: showBuildLog ? 12 : 0 }}>
-                  <h2 className={styles.sectionTitle} style={{ margin: 0 }}>Last Build Log</h2>
-                  <span style={{ fontSize: 12, color: '#637389' }}>{summary.lastBuild.status}</span>
+                  <h2 className={[styles.sectionTitle, moved.s2].filter(Boolean).join(' ')}>Last Build Log</h2>
+                  <span className={moved.s3}>{summary.lastBuild.status}</span>
                   <ZestButton
                     zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}
                     onClick={() => {
@@ -526,7 +542,7 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
                 </div>
                 {showBuildLog && (
                   buildLogLoading
-                    ? <p style={{ fontSize: 12, color: '#637389', fontFamily: "var(--font-mono), monospace" }}>Loading…</p>
+                    ? <p className={moved.s4}>Loading…</p>
                     : <LogViewer lines={buildLogLines} />
                 )}
               </section>
@@ -536,34 +552,30 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
             <section className={styles.section}>
               <h2 className={styles.sectionTitle}>Deployment History</h2>
               {deployments.length === 0 ? (
-                <p style={{ fontSize: 13, color: '#637389' }}>No deployments recorded yet.</p>
+                <p className={moved.s5}>No deployments recorded yet.</p>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+                <div className={moved.s6}>
                   {deployments.map((dep, idx) => (
-                    <div key={dep.id} style={{ display: 'flex', alignItems: 'center', gap: 12,
-                      padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 11, color: '#637389', flexShrink: 0, fontFamily: "var(--font-mono), monospace" }}>
+                    <div key={dep.id} className={moved.s7}>
+                      <span className={moved.s8}>
                         {formatDateTime(dep.deployedAt)}
                       </span>
-                      <span style={{ fontFamily: "var(--font-mono), monospace", fontSize: 12, color: '#C9A84C', flexShrink: 0 }}>
+                      <span className={moved.s9}>
                         {dep.gitTag || '—'}
                       </span>
                       {dep.versions.map(v => (
-                        <span key={v.serviceName} style={{ fontSize: 11, background: 'rgba(74,127,168,0.15)',
-                          border: '1px solid rgba(74,127,168,0.3)', borderRadius: 4,
-                          padding: '2px 6px', color: '#7AACE0', fontFamily: "var(--font-mono), monospace" }}>
+                        <span key={v.serviceName} className={moved.s10}>
                           {v.serviceName}:{v.newVersion}
                         </span>
                       ))}
                       {dep.isRollback && (
-                        <span style={{ fontSize: 10, color: '#C9943A', background: 'rgba(201,148,58,0.12)',
-                          border: '1px solid rgba(201,148,58,0.3)', borderRadius: 4, padding: '2px 6px' }}>
+                        <span className={moved.s11}>
                           ↩ rollback
                         </span>
                       )}
                       <ZestButton
                         zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}
-                        onClick={() => startRollback(dep.id)}
+                        onClick={() => confirmThenRollback(dep.id)}
                         disabled={
                           idx === 0 ||
                           rollbackStatus === 'running' ||
@@ -584,10 +596,9 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
 
               {/* Rollback log */}
               {rollbackStatus !== 'idle' && (
-                <div className={`${styles.liveOpCard}${rollbackStatus === 'running' ? ' alive' : ''}`}
-                  style={{ marginTop: 12 }}>
+                <div className={[`${styles.liveOpCard}${rollbackStatus === 'running' ? ' alive' : ''}`, moved.s12].filter(Boolean).join(' ')}>
                   {rollbackStatus === 'running' && (
-                    <div className="elapsedBar" style={{ marginBottom: 8 }}>
+                    <div className={["elapsedBar", moved.s13].filter(Boolean).join(' ')}>
                       <span className="elapsedDot" />
                       <span className="elapsedTime">{fmtElapsed(rollbackElapsed)}</span>
                       <span>rolling back…</span>
@@ -596,8 +607,8 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
                   {rollbackLogs.length > 0 && (
                     <LogViewer lines={toLogEntries(rollbackLogs)} isLive={rollbackStatus === 'running'} />
                   )}
-                  {rollbackStatus === 'success' && <p style={{ color: '#3D9970', fontSize: 13, marginTop: 8 }}>{rollbackMessage}</p>}
-                  {rollbackStatus === 'error'   && <p style={{ color: '#B84040', fontSize: 13, marginTop: 8 }}>{rollbackMessage}</p>}
+                  {rollbackStatus === 'success' && <p className={moved.s14}>{rollbackMessage}</p>}
+                  {rollbackStatus === 'error'   && <p className={moved.s15}>{rollbackMessage}</p>}
                 </div>
               )}
             </section>
@@ -609,7 +620,7 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
             {!project.database ? (
               <>
                 <h2 className={styles.sectionTitle}>Database</h2>
-                <p style={{ fontSize: 13, color: '#637389', marginBottom: 12 }}>
+                <p className={moved.s16}>
                   No database configured for this project.
                 </p>
 
@@ -623,27 +634,24 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
                 )}
 
                 {inferResult && (
-                  <div style={{ background: '#131D30', border: '1px solid rgba(74,127,168,0.35)',
-                    borderRadius: 10, padding: '16px 20px', marginTop: 4, display: 'flex',
-                    flexDirection: 'column', gap: 10 }}>
-                    <p style={{ fontSize: 13, color: '#4A7FA8', fontWeight: 600, margin: 0 }}>
+                  <div className={moved.s17}>
+                    <p className={moved.s18}>
                       Found in docker-compose.yml
                     </p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div className={moved.s19}>
                       {inferResult.detected.map((d, i) => (
-                        <span key={i} style={{ fontSize: 12, color: '#A8B8CC',
-                          fontFamily: "var(--font-mono), monospace" }}>
+                        <span key={i} className={moved.s20}>
                           {d}
                         </span>
                       ))}
                     </div>
                     {!inferResult.config.containerName && (
-                      <p style={{ fontSize: 12, color: '#C9943A', margin: 0 }}>
+                      <p className={moved.s21}>
                         Container name could not be matched — use the Edit page to set it after saving,
                         or click Detect containers in the wizard.
                       </p>
                     )}
-                    <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                    <div className={moved.s22}>
                       <ZestButton
                         zest={{ visualOptions: { variant: 'standard' } }}
                         onClick={saveInferredConfig}
@@ -665,8 +673,8 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
 
                 {/* Container name row */}
                 {!fixingContainer ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                    <span style={{ fontSize: 12, color: '#637389' }}>Container:</span>
+                  <div className={moved.s23}>
+                    <span className={moved.s3}>Container:</span>
                     <span style={{ fontFamily: "var(--font-mono), monospace", fontSize: 12,
                       color: project.database.containerName ? '#C9A84C' : '#B84040' }}>
                       {project.database.containerName || '(not set)'}
@@ -678,18 +686,15 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
                     </ZestButton>
                   </div>
                 ) : (
-                  <div style={{ marginBottom: 14, background: '#0D1625', border: '1px solid rgba(255,255,255,0.08)',
-                    borderRadius: 8, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <p style={{ margin: 0, fontSize: 12, color: '#637389' }}>
+                  <div className={moved.s24}>
+                    <p className={moved.s25}>
                       {containerOptions.length === 0 ? 'Detecting running containers…' : 'Select the database container:'}
                     </p>
                     {containerOptions.length > 0 && (
                       <select
                         value={selectedContainer}
                         onChange={e => setSelectedContainer(e.target.value)}
-                        style={{ background: '#131D30', border: '1px solid rgba(255,255,255,0.12)',
-                          borderRadius: 6, padding: '6px 10px', color: '#C9D6E3',
-                          fontFamily: "var(--font-mono), monospace", fontSize: 12 }}>
+                        className={moved.s26}>
                         <option value="">— pick container —</option>
                         {containerOptions.map(c => (
                           <option key={c.name} value={c.name}>
@@ -698,7 +703,7 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
                         ))}
                       </select>
                     )}
-                    <div style={{ display: 'flex', gap: 8 }}>
+                    <div className={moved.s27}>
                       <ZestButton
                         zest={{ visualOptions: { variant: 'standard', size: 'sm' } }}
                         onClick={saveContainer}
@@ -733,21 +738,19 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
             <h2 className={styles.sectionTitle}>Container Logs</h2>
 
             {/* Container picker */}
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
+            <div className={moved.s28}>
               {logContainers.length > 0 ? (
                 <select
                   value={logContainer}
                   onChange={e => setLogContainer(e.target.value)}
-                  style={{ background: '#131D30', border: '1px solid rgba(255,255,255,0.12)',
-                    borderRadius: 6, padding: '6px 10px', color: '#C9D6E3',
-                    fontFamily: "var(--font-mono), monospace", fontSize: 12, minWidth: 220 }}>
+                  className={moved.s29}>
                   <option value="">— pick container —</option>
                   {logContainers.map(c => (
                     <option key={c.name} value={c.name}>{c.name}  ({c.image})</option>
                   ))}
                 </select>
               ) : (
-                <span style={{ fontSize: 12, color: '#637389', fontFamily: "var(--font-mono), monospace" }}>
+                <span className={moved.s4}>
                   {logLoadingContainers ? 'Detecting…' : 'No containers detected yet'}
                 </span>
               )}
@@ -760,7 +763,7 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
             </div>
 
             {/* Stream controls */}
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
+            <div className={moved.s28}>
               {!logActive ? (
                 <ZestButton
                   zest={{ visualOptions: { variant: 'standard' } }}
@@ -783,7 +786,7 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
                 </ZestButton>
               )}
               {logActive && (
-                <div className="elapsedBar" style={{ marginLeft: 4 }}>
+                <div className={["elapsedBar", moved.s30].filter(Boolean).join(' ')}>
                   <span className="elapsedDot" />
                   <span className="elapsedTime">{fmtElapsed(logElapsed)}</span>
                   <span>streaming</span>
@@ -804,9 +807,9 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
         {activeTab === 'terminal' && (
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>SSH Terminal</h2>
-            <p style={{ marginBottom: 16, fontSize: 13, color: '#637389' }}>
+            <p className={moved.s31}>
               Run arbitrary commands on{' '}
-              <span style={{ fontFamily: "var(--font-mono), monospace", color: '#C9D6E3' }}>
+              <span className={moved.s32}>
                 {project.server.username}@{project.server.host}
               </span>
             </p>
@@ -817,7 +820,7 @@ export default function ProjectDetailPanel({ projectId, onBack }: Props) {
                 serverLabel={`${project.server.username}@${project.server.host}`}
               />
             ) : (
-              <p style={{ color: '#C9943A', fontSize: 13 }}>
+              <p className={moved.s33}>
                 No server configured for this project. Edit the project to add server details.
               </p>
             )}

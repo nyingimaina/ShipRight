@@ -53,7 +53,7 @@ describe('Resources page', () => {
     query = { tab: 'credentials' };
     render(<ResourcesPage />);
 
-    expect(await screen.findByRole('button', { name: 'Add one' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Add a credential' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Credentials (0)' })).toHaveAttribute('data-active', 'true');
     expect(screen.getByRole('button', { name: 'Docker Registries (0)' })).toHaveAttribute('data-active', 'false');
   });
@@ -69,9 +69,16 @@ describe('Resources page', () => {
     render(<ResourcesPage />);
     await screen.findAllByRole('button');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Scripts (0)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Credentials (0)' }));
 
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/resources/?tab=scripts', undefined, { shallow: true }));
-    expect(screen.getByRole('button', { name: 'Scripts (0)' })).toHaveAttribute('data-active', 'true');
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/resources/?tab=credentials', undefined, { shallow: true }));
+    expect(screen.getByRole('button', { name: 'Credentials (0)' })).toHaveAttribute('data-active', 'true');
+  });
+
+  it('offers no way to write scripts, because ShipRight does not run them', async () => {
+    render(<ResourcesPage />);
+    await screen.findAllByRole('button');
+
+    expect(screen.queryByRole('button', { name: /script/i })).not.toBeInTheDocument();
   });
 });

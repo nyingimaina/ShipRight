@@ -53,6 +53,8 @@ beforeEach(() => {
   });
 });
 
+beforeEach(() => { window.confirm = jest.fn(() => true); });
+
 describe('Server detail page', () => {
   it('Files tab lists the server files', async () => {
     mocked.get.mockImplementation(async (url: string) => {

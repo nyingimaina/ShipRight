@@ -8,6 +8,7 @@ import { IProject } from '@/shared/types/IProject';
 import {
   AdoptionPlan, buildAdoptedProjectInput, canCreate, ComposeMode, ComposePreview, needsChoice, serviceFacts, suggestAdoptedName,
 } from './adopt';
+import moved from './AdoptSetup.moved.module.css';
 
 interface Props {
   /** Open straight on a folder (for example the one already picked in the guided flow). */
@@ -123,18 +124,18 @@ export default function AdoptSetup({ initialRoot, onSaved, onCancel }: Props) {
 
   if (!plan) {
     return (
-      <div style={wrap}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>Adopt a project that already has Docker files</h2>
-        <p style={muted}>
+      <div className={moved.s1}>
+        <h2 className={moved.s2}>Adopt a project that already has Docker files</h2>
+        <p className={moved.s3}>
           Pick the folder. ShipRight reads its Dockerfiles (whatever they are called) and its compose file, and sets the project up with
           what it finds, without creating Dockerfiles of its own.
         </p>
         <FilePicker dirsOnly storageKey="project-root" label="Project folder" onSelect={setRootPath} />
-        {rootPath && <p style={muted}>{rootPath}</p>}
-        {error && <p role="alert" style={err}>{error}</p>}
-        <div style={{ display: 'flex', gap: 8 }}>
+        {rootPath && <p className={moved.s3}>{rootPath}</p>}
+        {error && <p role="alert" className={moved.s4}>{error}</p>}
+        <div className={moved.s5}>
           <button type="button" style={primary} disabled={!rootPath || busy} onClick={() => look(rootPath, {})}>{busy ? 'Looking…' : 'Look at this folder'}</button>
-          <button type="button" style={btn} onClick={onCancel}>Cancel</button>
+          <button type="button" className={moved.s6} onClick={onCancel}>Cancel</button>
         </div>
       </div>
     );
@@ -142,10 +143,10 @@ export default function AdoptSetup({ initialRoot, onSaved, onCancel }: Props) {
 
   if (plan.services.length === 0) {
     return (
-      <div style={wrap}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>ShipRight could not find a Docker setup here</h2>
-        {plan.warnings.map(w => <p key={w} style={muted}>{w}</p>)}
-        <div><button type="button" style={btn} onClick={() => { setPlan(null); setChoices({}); setIncluded(new Set()); }}>Choose a different folder</button></div>
+      <div className={moved.s1}>
+        <h2 className={moved.s2}>ShipRight could not find a Docker setup here</h2>
+        {plan.warnings.map(w => <p key={w} className={moved.s3}>{w}</p>)}
+        <div><button type="button" className={moved.s6} onClick={() => { setPlan(null); setChoices({}); setIncluded(new Set()); }}>Choose a different folder</button></div>
       </div>
     );
   }
@@ -153,26 +154,26 @@ export default function AdoptSetup({ initialRoot, onSaved, onCancel }: Props) {
   const changes = preview?.changes ?? [];
 
   return (
-    <div style={wrap}>
-      <h2 style={{ margin: 0, fontSize: 16 }}>ShipRight found an existing Docker setup</h2>
-      <p style={muted}>{plan.root}</p>
+    <div className={moved.s1}>
+      <h2 className={moved.s2}>ShipRight found an existing Docker setup</h2>
+      <p className={moved.s3}>{plan.root}</p>
 
       {plan.services.map(s => (
-        <div key={s.name} style={card}>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
+        <div key={s.name} className={moved.s7}>
+          <label className={moved.s8}>
             <input type="checkbox" aria-label={`Adopt ${s.name}`} checked={included.has(s.name)} disabled={needsChoice(s)} onChange={() => toggle(s.name)} />
             <strong>{s.name}</strong>
-            <span style={muted}>{s.confidence === 'High' ? 'sure' : s.confidence === 'Medium' ? 'fairly sure' : 'please check'}</span>
+            <span className={moved.s3}>{s.confidence === 'High' ? 'sure' : s.confidence === 'Medium' ? 'fairly sure' : 'please check'}</span>
           </label>
-          <div style={{ marginLeft: 24, marginTop: 6, display: 'grid', gap: 3 }}>
+          <div className={moved.s9}>
             {serviceFacts(s).map(f => <div key={f}>{f}</div>)}
-            <div style={muted}>
+            <div className={moved.s3}>
               {s.versionFile ? `Version file: ${s.versionFile}` : `ShipRight will create ${s.suggestedVersionFile} (starting at 0.1.0)`}
             </div>
-            {s.reasons.map(r => <div key={r} style={muted}>{r}</div>)}
+            {s.reasons.map(r => <div key={r} className={moved.s3}>{r}</div>)}
             {s.alternatives.length > 0 && (
               <div>
-                <select aria-label={`Dockerfile for ${s.name}`} style={input} value="" onChange={e => choose(s.name, e.target.value)}>
+                <select aria-label={`Dockerfile for ${s.name}`} className={moved.s10} value="" onChange={e => choose(s.name, e.target.value)}>
                   <option value="">{needsChoice(s) ? 'Pick the Dockerfile that builds it…' : 'Use a different Dockerfile…'}</option>
                   {s.alternatives.map(a => <option key={a} value={a}>{a}</option>)}
                 </select>
@@ -180,47 +181,47 @@ export default function AdoptSetup({ initialRoot, onSaved, onCancel }: Props) {
             )}
             {s.argsNeedingAValue.map(a => (
               <div key={a}>
-                <label htmlFor={`arg-${s.name}-${a}`} style={muted}>Build argument {a} has no value in the Dockerfile</label>
-                <input id={`arg-${s.name}-${a}`} aria-label={`Value for ${a} in ${s.name}`} style={input} placeholder="Value to build with"
+                <label htmlFor={`arg-${s.name}-${a}`} className={moved.s3}>Build argument {a} has no value in the Dockerfile</label>
+                <input id={`arg-${s.name}-${a}`} aria-label={`Value for ${a} in ${s.name}`} className={moved.s10} placeholder="Value to build with"
                   value={argValues[s.name]?.[a] ?? ''} onChange={e => setArg(s.name, a, e.target.value)} />
               </div>
             ))}
-            {s.otherStages.length > 0 && <div style={muted}>This Dockerfile also ends in: {s.otherStages.join(', ')}. Each could be its own image later.</div>}
+            {s.otherStages.length > 0 && <div className={moved.s3}>This Dockerfile also ends in: {s.otherStages.join(', ')}. Each could be its own image later.</div>}
           </div>
         </div>
       ))}
 
       {plan.thirdParty.length > 0 && (
-        <div style={card}><strong>Left alone</strong> <span style={muted}>ShipRight does not build these:</span> <span>{plan.thirdParty.join(', ')}</span></div>
+        <div className={moved.s7}><strong>Left alone</strong> <span className={moved.s3}>ShipRight does not build these:</span> <span>{plan.thirdParty.join(', ')}</span></div>
       )}
       {plan.unusedDockerfiles.length > 0 && (
-        <div style={card}>
+        <div className={moved.s7}>
           <strong>Not used by anything ShipRight can see</strong>
-          <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{plan.unusedDockerfiles.map(u => <li key={u}>{u}</li>)}</ul>
+          <ul className={moved.s11}>{plan.unusedDockerfiles.map(u => <li key={u}>{u}</li>)}</ul>
         </div>
       )}
-      {plan.warnings.map(w => <p key={w} style={muted}>{w}</p>)}
+      {plan.warnings.map(w => <p key={w} className={moved.s3}>{w}</p>)}
 
       {plan.composeFile && (
-        <div style={card}>
+        <div className={moved.s7}>
           <strong>Your compose file</strong>
           <HoverTip label="Your compose file">ShipRight deploys by giving each service its own image tag. Your compose file may need a small change for that. Nothing is changed unless you tick the box, and a backup copy is kept.</HoverTip>
-          <div role="radiogroup" aria-label="How will you deploy?" style={{ display: 'grid', gap: 4, margin: '8px 0' }}>
+          <div role="radiogroup" aria-label="How will you deploy?" className={moved.s12}>
             <label><input type="radio" name="adopt-mode" checked={mode === 'registry'} onChange={() => setMode('registry')} /> Push images to a registry (ShipRight&apos;s usual deploy)</label>
             <label><input type="radio" name="adopt-mode" checked={mode === 'build-on-server'} onChange={() => setMode('build-on-server')} /> Build on the server</label>
           </div>
-          {changes.length === 0 && preview && <p style={muted}>Your compose file already works with ShipRight.</p>}
+          {changes.length === 0 && preview && <p className={moved.s3}>Your compose file already works with ShipRight.</p>}
           {changes.length > 0 && (
             <>
-              <ul style={{ margin: '4px 0', paddingLeft: 18, display: 'grid', gap: 4 }}>
+              <ul className={moved.s13}>
                 {changes.map((c, i) => (
                   <li key={`${c.service}-${c.kind}-${i}`}>
-                    <span style={muted}>{c.service} ({c.kind}): </span><code>{c.after}</code>
+                    <span className={moved.s3}>{c.service} ({c.kind}): </span><code>{c.after}</code>
                   </li>
                 ))}
               </ul>
-              {preview?.notes.map(n => <p key={n} style={muted}>{n}</p>)}
-              <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              {preview?.notes.map(n => <p key={n} className={moved.s3}>{n}</p>)}
+              <label className={moved.s14}>
                 <input type="checkbox" aria-label="Update my compose file (a backup is kept)" checked={updateCompose} onChange={e => setUpdateCompose(e.target.checked)} />
                 Update my compose file (a backup is kept)
               </label>
@@ -229,17 +230,17 @@ export default function AdoptSetup({ initialRoot, onSaved, onCancel }: Props) {
         </div>
       )}
 
-      <p style={muted}>Commit these changes before your first build: ShipRight builds only from saved versions of your code.</p>
+      <p className={moved.s3}>Commit these changes before your first build: ShipRight builds only from saved versions of your code.</p>
 
       <div>
-        <label htmlFor="adopt-name" style={muted}>Project name</label>
-        <input id="adopt-name" style={input} value={name} onChange={e => setName(e.target.value)} />
+        <label htmlFor="adopt-name" className={moved.s3}>Project name</label>
+        <input id="adopt-name" className={moved.s10} value={name} onChange={e => setName(e.target.value)} />
       </div>
 
-      {error && <p role="alert" style={err}>{error}</p>}
-      <div style={{ display: 'flex', gap: 8 }}>
+      {error && <p role="alert" className={moved.s4}>{error}</p>}
+      <div className={moved.s5}>
         <button type="button" style={primary} disabled={busy || !canCreate(plan, included, name)} onClick={create}>{busy ? 'Working…' : 'Create project'}</button>
-        <button type="button" style={btn} onClick={onCancel}>Cancel</button>
+        <button type="button" className={moved.s6} onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );

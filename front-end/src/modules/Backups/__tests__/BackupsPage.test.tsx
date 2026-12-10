@@ -182,3 +182,19 @@ describe('BackupsPage', () => {
     expect(screen.getByRole('link', { name: 'Go to Projects' })).toHaveAttribute('href', '/projects');
   });
 });
+
+describe('Backups page honesty', () => {
+  it('does not claim success when nothing has ever run', async () => {
+    (api.get as jest.Mock).mockImplementation((url: string) => {
+      if (url.includes('coverage')) return Promise.resolve({ projects: [], capturedAt: '' });
+      if (url.includes('history')) return Promise.resolve({ records: [], count: 0 });
+      if (url.includes('summary')) return Promise.resolve({ totalRuns: 0, successfulRuns: 0, failedRuns: 0, successRate: 100, avgDurationMs: 0, totalSizeBytes: 0 });
+      if (url.includes('overflow')) return Promise.resolve({ items: [], count: 0 });
+      if (url.includes('inflight')) return Promise.resolve({ inflight: null });
+      return Promise.resolve(null);
+    });
+    render(<BackupsPage />);
+    expect(await screen.findByText('No backups have run yet')).toBeInTheDocument();
+    expect(screen.queryByText('100%')).not.toBeInTheDocument();
+  });
+});

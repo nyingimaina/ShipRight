@@ -1,0 +1,4 @@
+.s1.s1 { align-items: center; }
+.s2.s2 { color: var(--success); font-size: 13px; margin-top: 8px; }
+.s3.s3 { color: var(--error); font-size: 13px; margin-top: 8px; }
+.s4.s4 { margin-top: 16px; }

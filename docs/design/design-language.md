@@ -172,6 +172,23 @@ asset belongs inside the destination that owns it rather than beside it.
 
 ---
 
+### Shared pieces and rules (December 2026)
+
+Use `shared/components/ui`:
+
+- `AppEmptyState`: what this is, why you would use it, one next step.
+- `AppInlineAlert`: what happened, why, and the action that fixes it. Never show an empty result when a request failed.
+- `AppMoreMenu`: every action on a screen that is not the primary one.
+- `useConfirm`: before anything irreversible or disruptive. The points say what changes, expected downtime and how to undo. If there is no undo, say so. Do not use `window.confirm`.
+
+Navigation is Home, Projects, Servers, Backups, then Advanced and Settings. A new specialist tool goes under Advanced. Ctrl+K (and the Search button) reaches every destination; it is ignored inside the terminal.
+
+Home is a setup checklist with one button, for the next unfinished step.
+
+A project card carries one sentence of health ("Released 2 days ago · backed up 3 hours ago"). It states only what ShipRight knows: "Released", not "Live", because nothing checks the app is still running.
+
+Machine readings are folded under "Server health"; the top bar speaks only when something needs attention, and names it.
+
 ## 5. Page recipes
 
 ### 5.1 Wizard
@@ -375,3 +392,9 @@ Before opening a PR that touches UI:
 - A toggle that silently disables a security rule.
 - A modal that says only “Are you sure?”.
 - A custom button with a new colour because the page felt special.
+
+## 13. Styling note (December 2026)
+
+Page layout uses `AppPageHeader`, `AppCard` and `AppField`. Dropdowns use the shared `selectStyles` so they follow the theme.
+
+`*.moved.module.css` files hold styles lifted from inline attributes. They are a stopgap: when a screen is next redesigned, replace them with the shared pieces and delete the file. Do not add to them.

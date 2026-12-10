@@ -1,0 +1,6 @@
+.s1.s1 { color: var(--text-muted); font-size: 12px; }
+.s2.s2 { color: var(--error); font-size: 12px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+.s3.s3 { color: var(--text-secondary); font-size: 12px; }
+.s4.s4 { font-size: 12px; }
+.s5.s5 { color: var(--text-secondary); font-size: 12px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.s6.s6 { color: var(--error); font-size: 12px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }

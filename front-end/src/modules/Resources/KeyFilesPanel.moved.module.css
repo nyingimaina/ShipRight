@@ -1,0 +1,9 @@
+.s1.s1 { display: flex; justify-content: flex-end; margin-bottom: 16px; }
+.s2.s2 { margin-bottom: 20px; }
+.s3.s3 { text-align: center; padding: 24px 0; }
+.s4.s4 { color: var(--error); margin-bottom: 12px; }
+.s5.s5 { min-width: 0; flex: 1; }
+.s6.s6 { overflow-wrap: anywhere; word-break: break-word; }
+.s7.s7 { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.s8.s8 { font-size: 12px; padding: 2px 6px; border-radius: 4px; background: rgba(var(--accent-rgb),0.15); color: var(--accent); }
+.s9.s9 { display: flex; align-items: center; gap: 12px; justify-content: center; margin-top: 16px; }

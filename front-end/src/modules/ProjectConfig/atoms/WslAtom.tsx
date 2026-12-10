@@ -3,6 +3,7 @@ import ZestButton from 'jattac.libs.web.zest-button';
 import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import FilePicker from '@/modules/FilePicker/FilePicker';
 import styles from '../Styles/ProjectSetupWizard.module.css';
+import moved from './WslAtom.moved.module.css';
 
 interface Props {
   workingDir: string;
@@ -15,13 +16,13 @@ export default function WslAtom({ workingDir, errors, onWorkingDirChange }: Prop
 
   return (
     <div className={styles.section}>
-      <span className={styles.sectionTitle}>Docker Compose directory <span style={{ color: '#C9A84C' }}>*</span></span>
+      <span className={styles.sectionTitle}>Docker Compose directory <span className={moved.s1}>*</span></span>
       <p className={styles.stepSub}>Where is the docker-compose.yml for this project? (WSL path)</p>
       {showPicker
         ? <FilePicker dirsOnly storageKey="wsl-dir" onSelect={p => { onWorkingDirChange(uncToLinuxPath(p)); setShowPicker(false); }} />
-        : <div style={{ display: 'flex', gap: 8 }}>
+        : <div className={moved.s2}>
             <ZestTextbox value={workingDir} onChange={e => onWorkingDirChange(e.target.value)}
-              placeholder="/home/nyingi/work/jattac/docker/..." zest={{ stretch: true }} />
+              placeholder="/home/you/my-app" zest={{ stretch: true }} />
             <ZestButton onClick={() => setShowPicker(true)} zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>Browse</ZestButton>
           </div>
       }

@@ -149,7 +149,7 @@ public static class FsRouter
                 return Results.BadRequest(new { isError = true, message = "Choose a file to upload." });
 
             await using var content = file.OpenReadStream();
-            var result = FsUpload.Save(form["directory"], file.FileName, content, file.Length);
+            var result = FsUpload.SaveToFullPath(form["directory"], file.FileName, content, file.Length);
             return result.Error is null
                 ? Results.Ok(new { path = result.Path })
                 : Results.Json(new { isError = true, message = result.Error }, statusCode: result.Status);

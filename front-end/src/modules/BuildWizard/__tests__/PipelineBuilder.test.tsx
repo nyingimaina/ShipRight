@@ -86,6 +86,12 @@ describe('PipelineBuilder', () => {
     mockApi.put.mockResolvedValue({});
   });
 
+  it('offers no script step, because ShipRight does not run scripts', () => {
+    render(<PipelineBuilder {...defaultProps} />);
+    expect(screen.queryByRole('button', { name: /script/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+ Build' })).toBeInTheDocument();
+  });
+
   it('renders pipeline name input and scope selector', () => {
     render(<PipelineBuilder {...defaultProps} />);
     expect(screen.getByPlaceholderText('Pipeline name...')).toBeInTheDocument();

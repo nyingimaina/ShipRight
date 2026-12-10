@@ -4,6 +4,7 @@ import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import { api } from '@/shared/ApiService';
 import { IPathChange, IPathRefreshPlan, IPathRefreshResponse } from '@/shared/types/IPathRefresh';
 import styles from '../Styles/ProjectSetupWizard.module.css';
+import moved from './RefreshProjectAtom.moved.module.css';
 
 interface Props {
   projectId: string;
@@ -65,7 +66,7 @@ export default function RefreshProjectAtom({ projectId, defaultRootPath, onAppli
   return (
     <div className={styles.section}>
       <span className={styles.sectionTitle}>Refresh paths from folder</span>
-      <p style={{ margin: 0, fontSize: 12, color: '#637389' }}>
+      <p className={moved.s1}>
         Looks at the folder again and updates each service&apos;s version file and build context. Nothing else in the
         project is changed, and credentials are never touched.
       </p>
@@ -85,9 +86,9 @@ export default function RefreshProjectAtom({ projectId, defaultRootPath, onAppli
       </div>
 
       {error && <p className={styles.errorText}>{error}</p>}
-      {done && <p style={{ margin: 0, fontSize: 13 }}>Paths updated and saved.</p>}
+      {done && <p className={moved.s2}>Paths updated and saved.</p>}
 
-      {plan && count === 0 && <p style={{ margin: 0, fontSize: 13 }}>Everything is already up to date.</p>}
+      {plan && count === 0 && <p className={moved.s2}>Everything is already up to date.</p>}
 
       {plan && count > 0 && (
         <>
@@ -119,12 +120,12 @@ export default function RefreshProjectAtom({ projectId, defaultRootPath, onAppli
       )}
 
       {plan && plan.notFoundInFolder.length > 0 && (
-        <p style={{ margin: 0, fontSize: 12, color: '#637389' }}>
+        <p className={moved.s1}>
           Not found in this folder (left as they are): {plan.notFoundInFolder.join(', ')}
         </p>
       )}
       {plan && plan.newInFolder.length > 0 && (
-        <p style={{ margin: 0, fontSize: 12, color: '#637389' }}>
+        <p className={moved.s1}>
           Found in the folder but not in this project (not added): {plan.newInFolder.join(', ')}
         </p>
       )}

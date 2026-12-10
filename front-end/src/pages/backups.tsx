@@ -11,6 +11,8 @@ import { BackupStorageInfo, fmtBytes } from '@/modules/Backups/backupTypes';
 import { api } from '@/shared/ApiService';
 import { formatDateTime, formatRelative } from '@/shared/time';
 import styles from './Styles/Backups.module.css';
+import AppInlineAlert from '@/shared/components/ui/AppInlineAlert';
+import moved from './Styles/backups.moved.module.css';
 
 interface CoverageProject {
   projectId: string;
@@ -173,10 +175,14 @@ export default function BackupsPage() {
         )}
 
         {storage?.insideDataDirectory && (
-          <p className={styles.hint}>
-            Backups are stored inside the app data directory ({storage.root}). A data reset or
-            <code> docker compose down -v</code> would delete them. Set <code>SHIPRIGHT__BACKUP_DIR</code> to a mounted host folder.
-          </p>
+          <AppInlineAlert title="Your backups share a disk with ShipRight">
+            Resetting ShipRight’s data would delete them. Keep them in a separate folder.
+            <details>
+              <summary>Technical details</summary>
+              Stored in {storage.root}. A data reset or <code>docker compose down -v</code> deletes them. Set{' '}
+              <code>SHIPRIGHT__BACKUP_DIR</code> to a mounted host folder.
+            </details>
+          </AppInlineAlert>
         )}
 
         {inflight && (
@@ -204,8 +210,10 @@ export default function BackupsPage() {
           </div>
           <div className={styles.card}>
             <div className={styles.cardLabel}>Success rate</div>
-            <div className={styles.cardValue}>{summary?.successRate ?? 100}%</div>
-            <div className={styles.cardSub}>{summary?.successfulRuns ?? 0} ok / {summary?.totalRuns ?? 0} total</div>
+            <div className={styles.cardValue}>{summary?.totalRuns ? `${summary.successRate}%` : '—'}</div>
+            <div className={styles.cardSub}>
+              {summary?.totalRuns ? `${summary.successfulRuns} ok / ${summary.totalRuns} total` : 'No backups have run yet'}
+            </div>
           </div>
           <div className={styles.card}>
             <div className={styles.cardLabel}>Failed</div>
@@ -322,8 +330,8 @@ export default function BackupsPage() {
                       <td>
                         <Link href={projectBackupsHref(r.projectId)} className={styles.rowLink}>{r.projectName}</Link>
                       </td>
-                      <td style={{ color: '#637389', fontSize: 12 }}>{ago(r.failedAt)}</td>
-                      <td style={{ color: '#F44336', fontSize: 12, maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.errorMessage}</td>
+                      <td className={moved.s1}>{ago(r.failedAt)}</td>
+                      <td className={moved.s2}>{r.errorMessage}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -367,18 +375,18 @@ export default function BackupsPage() {
                       <td>
                         <Link href={projectBackupsHref(r.projectId)} className={styles.rowLink}>{r.projectName}</Link>
                       </td>
-                      <td style={{ color: '#A8B8CC', fontSize: 12 }}>{r.databaseName}</td>
+                      <td className={moved.s3}>{r.databaseName}</td>
                       <td>
                         <span className={styles.statusDot + ' ' + (r.status === 'completed' ? styles.statusOk : styles.statusFail)} />
                         {r.status}
                       </td>
-                      <td style={{ color: '#637389', fontSize: 12 }}>{ago(r.startedAt)}</td>
-                      <td style={{ fontSize: 12 }}>{fmtMs(r.durationMs)}</td>
-                      <td style={{ color: '#A8B8CC', fontSize: 12 }}>{fmtBytes(r.backupSizeBytes)}</td>
-                      <td style={{ color: '#A8B8CC', fontSize: 12, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <td className={moved.s1}>{ago(r.startedAt)}</td>
+                      <td className={moved.s4}>{fmtMs(r.durationMs)}</td>
+                      <td className={moved.s3}>{fmtBytes(r.backupSizeBytes)}</td>
+                      <td className={moved.s5}>
                         {r.backupFileName || '—'}
                       </td>
-                      <td style={{ color: '#F44336', fontSize: 12, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <td className={moved.s6}>
                         {r.errorMessage || '-'}
                       </td>
                     </tr>

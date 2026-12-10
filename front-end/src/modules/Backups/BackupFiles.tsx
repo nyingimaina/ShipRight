@@ -4,6 +4,7 @@ import ZestButton from 'jattac.libs.web.zest-button';
 import { api, apiUrl } from '@/shared/ApiService';
 import { BackupFile, BackupListing, fmtBytes, fmtDate, fmtExact, fmtWhen, retentionLabel } from './backupTypes';
 import styles from './BackupFiles.module.css';
+import { useConfirm } from '@/shared/components/ui/confirm';
 
 interface Props {
   projectId: string;
@@ -37,6 +38,7 @@ export default function BackupFiles({
   onChanged,
   onRestoreStarted,
 }: Props) {
+  const confirm = useConfirm();
   const base = apiBase ?? `/api/projects/${projectId}/db`;
   const [listing, setListing] = useState<BackupListing | null>(null);
   const [loading, setLoading] = useState(true);
@@ -86,10 +88,11 @@ export default function BackupFiles({
   };
 
   const restore = async (file: BackupFile) => {
-    const confirmed = window.confirm(
-      `Restore ${file.databaseName} from ${file.fileName}?\n\n` +
-      `This replaces the database with the contents of this backup (${fmtWhen(file.createdAt)}).`,
-    );
+    const confirmed = await confirm({
+      title: `Restore ${file.databaseName} from ${file.fileName}?`,
+      points: [`This replaces the database with the contents of this backup (${fmtWhen(file.createdAt)}). Anything added since is lost.`, 'People using the app may see errors while the restore runs.', 'ShipRight does not take a copy first. To be able to undo this, back up the database now, before restoring.'],
+      confirmLabel: 'Restore', danger: true,
+    });
     if (!confirmed) return;
 
     setBusy(file.fileName);
@@ -110,7 +113,11 @@ export default function BackupFiles({
   };
 
   const remove = async (file: BackupFile) => {
-    if (!window.confirm(`Delete ${file.fileName}? This cannot be undone.`)) return;
+    if (!await confirm({
+      title: `Delete ${file.fileName}?`,
+      points: ['This cannot be undone.'],
+      confirmLabel: 'Delete backup', danger: true,
+    })) return;
 
     setBusy(file.fileName);
     try {

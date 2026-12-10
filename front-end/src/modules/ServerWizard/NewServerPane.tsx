@@ -52,7 +52,7 @@ export default function NewServerPane({ onCreated, onCancel }: Props) {
         sshKeyPath: '',
         remoteWorkingDir: folder.trim() || suggestFolder(username, name),
         rebuildScript: 'rebuild.sh',
-        deployMode: 'GitScript',
+        deployMode: 'GitCompose',
       });
       setCreated(server);
       await generateKey(server);

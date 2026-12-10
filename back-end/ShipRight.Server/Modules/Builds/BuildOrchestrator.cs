@@ -15,6 +15,8 @@ using ShipRight.Modules.Resources.Models;
 using ShipRight.Modules.Resources.Stores;
 using ResourcePipelineStep = ShipRight.Modules.Resources.Models.PipelineStep;
 
+using ShipRight.Shared.Security;
+
 namespace ShipRight.Modules.Builds;
 
 public record StartBuildRequest(string ProjectId, List<ServiceVersionInput> ServiceVersions, string? PipelineResourceId = null, string? Initiator = null);
@@ -31,9 +33,7 @@ public class BuildOrchestrator
     private readonly ISshRunner _ssh;
     private readonly ResourceResolutionService _resourceResolution;
     private readonly IPipelineResourceStore _pipelineStore;
-    private readonly IScriptResourceStore _scriptStore;
     private readonly ICredentialResourceStore _credentialStore;
-    private readonly ScriptExecutor _scriptExecutor;
     private readonly RegistryRotationCoordinator? _registryRotation;
     private readonly BuildMachineImagePruner? _localImagePruner;
     private ComposeRepoService? _composeRepo;
@@ -57,7 +57,7 @@ public class BuildOrchestrator
 
     public BuildOrchestrator(IBuildStore buildStore, IProjectStore projectStore,
         BuildEventBus bus, IProcessRunner runner, ISshRunner ssh, ResourceResolutionService resourceResolution,
-        IPipelineResourceStore pipelineStore, IScriptResourceStore scriptStore, ICredentialResourceStore credentialStore, ScriptExecutor scriptExecutor,
+        IPipelineResourceStore pipelineStore, ICredentialResourceStore credentialStore,
         RegistryRotationCoordinator? registryRotation = null, BuildMachineImagePruner? localImagePruner = null,
         ComposeRepoService? composeRepo = null)
     {
@@ -68,9 +68,7 @@ public class BuildOrchestrator
         _ssh = ssh;
         _resourceResolution = resourceResolution;
         _pipelineStore = pipelineStore;
-        _scriptStore = scriptStore;
         _credentialStore = credentialStore;
-        _scriptExecutor = scriptExecutor;
         _registryRotation = registryRotation;
         _localImagePruner = localImagePruner;
         _composeRepo = composeRepo;
@@ -143,6 +141,16 @@ public class BuildOrchestrator
 
         var effectiveMode = deployModeOverride ?? project.Server.DeployMode;
 
+        if (effectiveMode == DeployMode.GitScript)
+        {
+            record.Status = BuildStatus.DeployFailed;
+            record.ErrorSummary = ScriptsRemoved.DeployMode;
+            await ctx.EmitLogAsync($"[ERROR] {ScriptsRemoved.DeployMode}", "shipright");
+            await _buildStore.SaveAsync(record);
+            await ctx.DeployCompletedAsync();
+            return;
+        }
+
         try
         {
             await ctx.EmitLogAsync($"Connecting to {project.Server.Username}@{project.Server.Host}…", "ssh");
@@ -157,8 +165,7 @@ public class BuildOrchestrator
                     cmd = BuildEnvComposeDeployCmd(project, record.Versions);
                     break;
                 default:
-                    cmd = await BuildGitScriptDeployCmd(project);
-                    break;
+                    throw new InvalidOperationException(ScriptsRemoved.DeployMode);
             }
             var modeLabel = deployModeOverride is not null
                 ? $"{effectiveMode} (override; project default: {project.Server.DeployMode})"
@@ -1005,29 +1012,19 @@ public class BuildOrchestrator
                 record.Id, pipeline.Name, pipeline.Steps.Count);
             await ctx.EmitLogAsync($"Custom pipeline: {pipeline.Name} ({pipeline.Steps.Count} steps)", "shipright");
 
-            var stepGroups = PipelineExecutor.GroupStepsByPosition(pipeline.Steps);
-
-            // ── Pre-build script steps ──────────────────────────────────────────
-            foreach (var step in stepGroups.PreBuild)
-                await ExecuteScriptStepAsync(ctx, record, project, step, pipeline.Variables, SaveStep, ct);
+            // Refused before anything is built, so a pipeline never runs with one of its checks silently missing.
+            if (pipeline.Steps.FirstOrDefault(s => s.Type == PipelineStepType.Script) is { } scriptStep)
+                throw new InvalidOperationException(ScriptsRemoved.Step(scriptStep.Label));
 
             // ── Build step ──────────────────────────────────────────────────────
             var hasBuild = pipeline.Steps.Any(s => s.Type == PipelineStepType.Build);
             if (hasBuild)
                 await RunDockerBuildAsync(ctx, record, project, SaveStep, useBuildKit: false, ct);
 
-            // ── Pre-push script steps ───────────────────────────────────────────
-            foreach (var step in stepGroups.PrePush)
-                await ExecuteScriptStepAsync(ctx, record, project, step, pipeline.Variables, SaveStep, ct);
-
             // ── Push step (inline — avoids _bus.Complete from PushAsync) ────────
             var hasPush = pipeline.Steps.Any(s => s.Type == PipelineStepType.Push);
             if (hasPush)
                 await RunCustomPushAsync(record, project, ctx, SaveStep, ct);
-
-            // ── Pre-deploy script steps ─────────────────────────────────────────
-            foreach (var step in stepGroups.PreDeploy)
-                await ExecuteScriptStepAsync(ctx, record, project, step, pipeline.Variables, SaveStep, ct);
 
             // ── Deploy step (inline — avoids _bus.Complete from DeployAsync) ────
             var hasDeploy = pipeline.Steps.Any(s => s.Type == PipelineStepType.Deploy);
@@ -1037,10 +1034,6 @@ public class BuildOrchestrator
                 var deployMode = deployStep.DeployMode ?? project.Server.DeployMode;
                 await RunCustomDeployAsync(record, project, ctx, deployMode, ct);
             }
-
-            // ── Post-deploy script steps ────────────────────────────────────────
-            foreach (var step in stepGroups.PostDeploy)
-                await ExecuteScriptStepAsync(ctx, record, project, step, pipeline.Variables, SaveStep, ct);
 
             // ── Build complete ──────────────────────────────────────────────────
             var currentStatus = record.Status;
@@ -1272,7 +1265,7 @@ public class BuildOrchestrator
         {
             DeployMode.GitCompose => BuildGitComposeDeployCmd(project),
             DeployMode.EnvCompose => BuildEnvComposeDeployCmd(project, record.Versions),
-            _ => await BuildGitScriptDeployCmd(project),
+            _ => throw new InvalidOperationException(ScriptsRemoved.DeployMode),
         };
 
         var exitCode = await _ssh.RunAsync(
@@ -1294,76 +1287,6 @@ public class BuildOrchestrator
         record.DeployedAt = DateTime.UtcNow;
         await _buildStore.SaveAsync(record);
         await ctx.EmitLogAsync("Deploy completed.", "shipright");
-    }
-
-    private async Task ExecuteScriptStepAsync(PipelineContext ctx, BuildRecord record,
-        ProjectConfig project, ResourcePipelineStep step, Dictionary<string, string> pipelineVariables, Func<Task> save, CancellationToken ct)
-    {
-        var stepNum = (record.CurrentStepNumber ?? 0) + 1;
-        var stepLabel = step.Label ?? "Script";
-
-        await ctx.StepStartedAsync(stepNum, stepLabel);
-
-        if (step.ScriptResourceId is not Guid scriptId)
-        {
-            await ctx.EmitLogAsync($"Script step '{stepLabel}' has no ScriptResourceId — skipping", "shipright");
-            await ctx.StepCompletedAsync(stepNum, stepLabel);
-            return;
-        }
-
-        var script = await _scriptStore.GetByIdAsync(scriptId);
-        if (script is null)
-        {
-            var msg = $"Script resource '{scriptId}' not found for step '{stepLabel}'";
-            if (step.ContinueOnError)
-            {
-                await ctx.EmitLogAsync($"[WARN] {msg} — skipping (continue on error)", "shipright");
-                await ctx.StepCompletedAsync(stepNum, stepLabel, success: false);
-                return;
-            }
-            throw new InvalidOperationException(msg);
-        }
-
-        await ctx.EmitLogAsync($"Running script: {script.Name} ({script.Platform}, {script.Target})", "shipright");
-
-        var envVars = new Dictionary<string, string>
-        {
-            ["GIT_BRANCH"] = project.GitRepos.FirstOrDefault()?.DeployBranch ?? "",
-            ["PROJECT_ID"] = project.Id,
-            ["PROJECT_NAME"] = project.Name,
-        };
-
-        // Resolve variables in script content and working directory
-        var scriptDir = ScriptExecutor.GetTargetDirectory(script.Target, project.Server);
-        var resolvedContent = VariableResolver.Resolve(script.Content, pipelineVariables, project, scriptDir);
-        var resolvedWorkingDir = VariableResolver.ResolveWorkingDirectory(
-            step.WorkingDirectory, pipelineVariables, project, scriptDir);
-
-        var result = await _scriptExecutor.ExecuteAsync(
-            script,
-            workingDir: resolvedWorkingDir,
-            envVars: envVars,
-            serverConfig: project.Server,
-            onOutput: line => ctx.EmitLogAsync(line, "script"),
-            resolvedContent: resolvedContent,
-            ct: ct);
-
-        if (result.ExitCode != 0)
-        {
-            var msg = $"Script '{script.Name}' failed (exit code {result.ExitCode}): {result.Error}";
-            if (step.ContinueOnError)
-            {
-                await ctx.EmitLogAsync($"[WARN] {msg} — continuing (continue on error)", "shipright");
-                await ctx.StepCompletedAsync(stepNum, stepLabel, success: false);
-                await save();
-                return;
-            }
-            throw new InvalidOperationException(msg);
-        }
-
-        await ctx.EmitLogAsync($"Script '{script.Name}' completed successfully", "shipright");
-        await ctx.StepCompletedAsync(stepNum, stepLabel);
-        await save();
     }
 
     protected virtual async Task RunDockerBuildAsync(PipelineContext ctx, BuildRecord record,
@@ -1620,24 +1543,14 @@ public class BuildOrchestrator
         await _projectStore.SaveAsync(updated);
     }
 
-    /// <summary>
-    /// GitScript: git pull the compose repo on the server, then run the configured script.
-    /// The script is responsible for any docker operations it needs.
-    /// </summary>
-    private async Task<string> BuildGitScriptDeployCmd(ProjectConfig project)
-    {
-        var branch = project.GitRepos.FirstOrDefault()?.DeployBranch ?? "master";
-        var script = await _resourceResolution.ResolveRebuildScriptAsync(project.Server);
-        return $"cd {project.Server.RemoteWorkingDir} && git pull origin {branch} && bash {script}";
-    }
+    private static void GuardDeployInput(ProjectConfig project) =>
+        ShellInputGuard.Deploy(project.Server.RemoteWorkingDir,
+            project.GitRepos.FirstOrDefault()?.DeployBranch ?? "master",
+            project.Services.Select(s => s.ComposeServiceName).Where(n => !string.IsNullOrWhiteSpace(n))!);
 
-    /// <summary>
-    /// GitCompose: git pull the compose repo (which has updated image tags from Step 5),
-    /// then pull and restart. Uses targeted --no-deps restart when all built services
-    /// have a ComposeServiceName configured (avoids restarting nginx/minio/etc.).
-    /// </summary>
     private static string BuildGitComposeDeployCmd(ProjectConfig project)
     {
+        GuardDeployInput(project);
         var branch = project.GitRepos.FirstOrDefault()?.DeployBranch ?? "master";
         var svcNames = GetTargetedServiceNames(project.Services);
         var composeUp = svcNames is not null
@@ -1653,6 +1566,7 @@ public class BuildOrchestrator
     /// </summary>
     private static string BuildEnvComposeDeployCmd(ProjectConfig project, List<ServiceVersion> versions)
     {
+        GuardDeployInput(project);
         var envVars = string.Join(" ", versions.Select(v =>
         {
             var key = Regex.Replace(v.ServiceName.ToUpperInvariant(), @"[^A-Z0-9]", "_") + "_TAG";

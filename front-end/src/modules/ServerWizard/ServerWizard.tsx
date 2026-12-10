@@ -10,6 +10,7 @@ import {
   LoginRoute, looksLikeTailnet, nextStep, prevStep, ROUTES, SshKeyStatus, statusSymbol, STEP_ORDER, STEP_TITLES,
   StepId, stepNumber, validateWhere, WhereForm, withTimeout,
 } from './wizardLogic';
+import moved from './ServerWizard.moved.module.css';
 
 interface Props {
   /** Open on an existing server (to fix or re-test its connection) instead of creating a new one. */
@@ -176,7 +177,7 @@ export default function ServerWizard({ existingServerId, onClose, onFinished }: 
         await api.put(`/api/servers/${serverId}`, { ...current, ...body });
       } else {
         const created = await api.post<ServerRecord>('/api/servers', {
-          ...body, sshKeyPath: '', rebuildScript: 'rebuild.sh', deployMode: 'GitScript',
+          ...body, sshKeyPath: '', rebuildScript: 'rebuild.sh', deployMode: 'GitCompose',
         });
         setServerId(created.id ?? null);
       }
@@ -221,16 +222,16 @@ export default function ServerWizard({ existingServerId, onClose, onFinished }: 
 
   const routeScreen = (
     <div>
-      <p style={muted}>Pick the one that matches how you can get into this server today. ShipRight uses this to show only the steps you need.</p>
-      <div role="radiogroup" aria-label="How do you log in?" style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+      <p className={moved.s1}>Pick the one that matches how you can get into this server today. ShipRight uses this to show only the steps you need.</p>
+      <div role="radiogroup" aria-label="How do you log in?" className={moved.s2}>
         {ROUTES.map(r => (
           <label key={r.id} style={{
             display: 'block', padding: '10px 12px', borderRadius: 8, cursor: 'pointer',
             border: `1px solid ${route === r.id ? '#C9A84C' : 'var(--border-subtle)'}`,
           }}>
-            <input type="radio" name="route" checked={route === r.id} onChange={() => setRoute(r.id)} style={{ marginRight: 8 }} />
+            <input type="radio" name="route" checked={route === r.id} onChange={() => setRoute(r.id)} className={moved.s3} />
             <strong>{r.title}</strong>
-            <span style={{ display: 'block', marginLeft: 22, marginTop: 4, fontSize: 12, color: 'var(--text-muted)' }}>{r.blurb}</span>
+            <span className={moved.s4}>{r.blurb}</span>
           </label>
         ))}
       </div>
@@ -238,14 +239,14 @@ export default function ServerWizard({ existingServerId, onClose, onFinished }: 
   );
 
   const field = (id: keyof WhereForm, text: string, tip: string, placeholder: string) => (
-    <div style={{ marginTop: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 4 }}>
+    <div className={moved.s5}>
+      <div className={moved.s6}>
         <label htmlFor={`wiz-${id}`} style={{ ...label, marginBottom: 0 }}>{text}</label>
         <HoverTip label={text}>{tip}</HoverTip>
       </div>
-      <input id={`wiz-${id}`} style={input} value={form[id]} placeholder={placeholder}
+      <input id={`wiz-${id}`} className={moved.s7} value={form[id]} placeholder={placeholder}
         onChange={e => set(id, e.target.value)} aria-invalid={!!errors[id]} />
-      {errors[id] && <div role="alert" style={err}>{errors[id]}</div>}
+      {errors[id] && <div role="alert" className={moved.s8}>{errors[id]}</div>}
     </div>
   );
 
@@ -254,24 +255,24 @@ export default function ServerWizard({ existingServerId, onClose, onFinished }: 
       {field('name', 'Name', 'Any name that helps you recognise this server, for example "Production web".', 'Production web')}
       {field('host', 'Address', 'Where this computer finds the server.\nA cloud server: its public IP address (the cloud console shows it).\nTailscale: its Tailscale name or 100.x address (run "tailscale status").\nLeave out ssh:// and the port.', route === 'tailscale' ? 'myserver.tailnet-name.ts.net or 100.x.x.x' : '203.0.113.10')}
       {route === 'tailscale' && !looksLikeTailnet(form.host) && form.host.trim() !== '' && (
-        <p style={muted}>That does not look like a Tailscale address. That is fine if it works, but Tailscale names end in .ts.net and addresses start with 100.</p>
+        <p className={moved.s1}>That does not look like a Tailscale address. That is fine if it works, but Tailscale names end in .ts.net and addresses start with 100.</p>
       )}
-      <div style={{ marginTop: 12 }}>
+      <div className={moved.s5}>
         <label htmlFor="wiz-tailnet" style={{ ...label, marginBottom: 4 }}>Network</label>
         {tailnets.length > 0 ? (
           <>
-            <select id="wiz-tailnet" style={input} value={form.tailnetId ?? ''}
+            <select id="wiz-tailnet" className={moved.s7} value={form.tailnetId ?? ''}
               onChange={e => set('tailnetId', e.target.value)}>
               <option value="">Direct network</option>
               {tailnets.map(t => <option key={t.id} value={t.id}>{t.name}{t.online ? '' : ' (offline)'}</option>)}
             </select>
-            <p style={muted}>
+            <p className={moved.s1}>
               Choose a tenant Tailscale network when this server is only reachable through it.
               {' '}<a href="/tailnets#tailscale-setup" target="_blank" rel="noreferrer">Setup help ↗</a>
             </p>
           </>
         ) : (
-          <p style={muted}>
+          <p className={moved.s1}>
             Direct network. If this server is private,
             {' '}<a href="/tailnets#tailscale-setup" target="_blank" rel="noreferrer">set up Tailscale ↗</a>.
           </p>
@@ -284,24 +285,24 @@ export default function ServerWizard({ existingServerId, onClose, onFinished }: 
 
   const identityScreen = (
     <div>
-      <p style={muted}>
+      <p className={moved.s1}>
         Before ShipRight trusts this server, check it really is yours. The server shows a fingerprint, a short code that identifies it.
       </p>
       {!hostKey && !hostKeyError && <p role="status">Asking the server to identify itself…</p>}
       {hostKeyError && (
         <div>
-          <p role="alert" style={err}>{hostKeyError}</p>
+          <p role="alert" className={moved.s8}>{hostKeyError}</p>
           <ZestButton onClick={() => setScanNonce(n => n + 1)} zest={{ ...NOBUSY, semanticType: 'refresh', buttonStyle: 'outline' }}>Try again</ZestButton>
         </div>
       )}
       {hostKey && (
         <div>
-          <p style={{ margin: '12px 0 4px', fontWeight: 600 }}>The server says it is:</p>
-          <code style={{ display: 'block', padding: '8px 10px', borderRadius: 6, background: 'rgba(255,255,255,0.05)', wordBreak: 'break-all' }}>{hostKey.sha256}</code>
-          <p style={muted}>{hostKey.message}</p>
+          <p className={moved.s9}>The server says it is:</p>
+          <code className={moved.s10}>{hostKey.sha256}</code>
+          <p className={moved.s1}>{hostKey.message}</p>
           {hostKey.state === 'changed' && (
-            <label style={{ display: 'block', marginTop: 10, color: '#E08A8A' }}>
-              <input type="checkbox" checked={confirmChange} onChange={e => setConfirmChange(e.target.checked)} style={{ marginRight: 6 }} />
+            <label className={moved.s11}>
+              <input type="checkbox" checked={confirmChange} onChange={e => setConfirmChange(e.target.checked)} className={moved.s12} />
               I know why this changed and want to trust the new identity
             </label>
           )}
@@ -322,20 +323,20 @@ export default function ServerWizard({ existingServerId, onClose, onFinished }: 
     <div>
       {keyError && (
         <div>
-          <p role="alert" style={err}>{keyError}</p>
+          <p role="alert" className={moved.s8}>{keyError}</p>
           <ZestButton onClick={() => { keyStarted.current = false; setKeyError(null); setKeyNonce(n => n + 1); }} zest={{ ...NOBUSY, semanticType: 'refresh', buttonStyle: 'outline' }}>Try again</ZestButton>
         </div>
       )}
       {!keyStatus && !keyError && <p role="status">Preparing the key for this server…</p>}
       {keyStatus && accessDone && (
-        <p role="status" style={{ color: '#4CAF50' }}>ShipRight can use its key on this server. Continue to test the connection.</p>
+        <p role="status" className={moved.s13}>ShipRight can use its key on this server. Continue to test the connection.</p>
       )}
       {keyStatus && !accessDone && !manual && route === 'password' && (
         <div>
-          <p style={muted}>Enter the server password once. ShipRight adds its own key to the server and does not keep the password.</p>
+          <p className={moved.s1}>Enter the server password once. ShipRight adds its own key to the server and does not keep the password.</p>
           <label htmlFor="wiz-password" style={{ ...label, marginTop: 12 }}>Server password</label>
-          <input id="wiz-password" type="password" style={input} value={password} onChange={e => setPassword(e.target.value)} autoComplete="off" />
-          <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input id="wiz-password" type="password" className={moved.s7} value={password} onChange={e => setPassword(e.target.value)} autoComplete="off" />
+          <div className={moved.s14}>
             <ZestButton disabled={busy || !password} onClick={() => authorize({ password })} zest={{ ...NOBUSY, semanticType: 'add' }}>
               {busy ? 'Adding the key…' : 'Add the key'}
             </ZestButton>
@@ -345,14 +346,14 @@ export default function ServerWizard({ existingServerId, onClose, onFinished }: 
       )}
       {keyStatus && !accessDone && !manual && route === 'pemfile' && (
         <div>
-          <p style={muted}>Choose the key file you saved in ShipRight. It is used once to add a key that belongs to ShipRight.</p>
+          <p className={moved.s1}>Choose the key file you saved in ShipRight. It is used once to add a key that belongs to ShipRight.</p>
           <label htmlFor="wiz-keyfile" style={{ ...label, marginTop: 12 }}>Saved key file</label>
-          <select id="wiz-keyfile" style={input} value={keyFileId} onChange={e => setKeyFileId(e.target.value)}>
+          <select id="wiz-keyfile" className={moved.s7} value={keyFileId} onChange={e => setKeyFileId(e.target.value)}>
             <option value="">Choose a key file…</option>
             {keyFiles.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
           </select>
-          {keyFiles.length === 0 && <p style={muted}>No key files saved yet. Add your .pem file under Resources, then Key files, and come back.</p>}
-          <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
+          {keyFiles.length === 0 && <p className={moved.s1}>No key files saved yet. Add your .pem file under Resources, then Key files, and come back.</p>}
+          <div className={moved.s15}>
             <ZestButton disabled={busy || !keyFileId} onClick={() => authorize({ mode: 'keyfile', keyFileResourceId: keyFileId })} zest={{ ...NOBUSY, semanticType: 'add' }}>
               {busy ? 'Adding the key…' : 'Add the key'}
             </ZestButton>
@@ -362,7 +363,7 @@ export default function ServerWizard({ existingServerId, onClose, onFinished }: 
       )}
       {keyStatus && manual && !keyStatus.authorized && (
         <div>
-          <p style={muted}>
+          <p className={moved.s1}>
             ShipRight made its own key for this server. Add it to the server by running the line below{route === 'tailscale'
               ? ', in any terminal that can reach the server over Tailscale.'
               : ', in any terminal on the server (your cloud provider\'s web console works too).'}
@@ -370,12 +371,12 @@ export default function ServerWizard({ existingServerId, onClose, onFinished }: 
           {pubKeyOk
             ? <CopyBox label="the command that adds the key" text={handCommand}
                 tip="This adds ShipRight's public key to the list of keys allowed to log in (a file called authorized_keys). It is safe to run more than once. It only adds a key; it does not change anything else." />
-            : <p role="alert" style={err}>The key ShipRight made could not be read. Go back and try again.</p>}
+            : <p role="alert" className={moved.s8}>The key ShipRight made could not be read. Go back and try again.</p>}
           <Switch checked={accessDone} onChange={setAccessDone} label="I have added the key to the server" />
-          {!accessDone && <p style={muted}>Turn on the switch once you have run the command on the server. Next unlocks after that.</p>}
+          {!accessDone && <p className={moved.s1}>Turn on the switch once you have run the command on the server. Next unlocks after that.</p>}
         </div>
       )}
-      {notice && <p role="alert" style={err}>{notice}</p>}
+      {notice && <p role="alert" className={moved.s8}>{notice}</p>}
     </div>
   );
 
@@ -391,17 +392,17 @@ export default function ServerWizard({ existingServerId, onClose, onFinished }: 
       {result && (
         <div>
           <p role="status" style={{ fontWeight: 600, color: canFinish(result) ? '#4CAF50' : '#E08A8A' }}>{result.summary}</p>
-          <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0' }}>
+          <ul className={moved.s16}>
             {result.items.map(item => {
               const s = statusSymbol(item.status);
               return (
-                <li key={item.id} style={{ padding: '8px 0', borderTop: '1px solid var(--border-subtle)' }}>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                <li key={item.id} className={moved.s17}>
+                  <div className={moved.s18}>
                     <span role="img" aria-label={s.label} style={{ color: s.color, fontWeight: 700, width: 16 }}>{s.symbol}</span>
-                    <div style={{ flex: 1 }}>
+                    <div className={moved.s19}>
                       <strong>{item.title}</strong>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{item.message}</div>
-                      {item.fix && item.status !== 'pass' && <div style={{ fontSize: 12, marginTop: 4 }}>{item.fix}</div>}
+                      <div className={moved.s20}>{item.message}</div>
+                      {item.fix && item.status !== 'pass' && <div className={moved.s21}>{item.fix}</div>}
                       {item.command && <CopyBox label={`the command for ${item.title}`} text={item.command} />}
                       {item.status === 'fail' && item.id === 'reach' && (
                         <ZestButton onClick={() => setStep('where')} zest={{ ...NOBUSY, semanticType: 'edit', buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>Change the address</ZestButton>
@@ -440,26 +441,26 @@ export default function ServerWizard({ existingServerId, onClose, onFinished }: 
     }
     if (step === 'access') next = <ZestButton disabled={!accessDone} onClick={() => setStep('test')} zest={{ ...NOBUSY, semanticType: 'next' }}>Next</ZestButton>;
     if (step === 'test') next = (
-      <span style={{ display: 'flex', gap: 8 }}>
+      <span className={moved.s18}>
         <ZestButton disabled={testing} onClick={() => setTestNonce(n => n + 1)} zest={{ ...NOBUSY, semanticType: 'refresh', buttonStyle: 'outline' }}>Test again</ZestButton>
         <ZestButton disabled={!canFinish(result) || testing} onClick={() => serverId && onFinished(serverId)} zest={{ ...NOBUSY, semanticType: 'approve' }}>Finish</ZestButton>
       </span>
     );
-    return <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 18 }}>{back}{next}</div>;
+    return <div className={moved.s22}>{back}{next}</div>;
   };
 
   return (
-    <div style={overlay}>
-      <div role="dialog" aria-modal="true" aria-label="Connect a server" style={dialog}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>Connect a server</h2>
+    <div className={moved.s23}>
+      <div role="dialog" aria-modal="true" aria-label="Connect a server" className={moved.s24}>
+        <div className={moved.s25}>
+          <h2 className={moved.s26}>Connect a server</h2>
           <ZestButton onClick={onClose} aria-label="Close" zest={{ ...NOBUSY, semanticType: 'close', buttonStyle: 'text', visualOptions: { size: 'sm' } }} />
         </div>
         <p style={{ ...muted, marginTop: 4 }}>
           Step {stepNumber(step)} of {STEP_ORDER.length}: {STEP_TITLES[step]}
         </p>
-        <div style={{ marginTop: 8 }}>{screens[step]}</div>
-        {step !== 'access' && notice && <p role="alert" style={err}>{notice}</p>}
+        <div className={moved.s27}>{screens[step]}</div>
+        {step !== 'access' && notice && <p role="alert" className={moved.s8}>{notice}</p>}
         {footer()}
       </div>
     </div>

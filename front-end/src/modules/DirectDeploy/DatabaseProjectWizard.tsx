@@ -117,7 +117,7 @@ export default function DatabaseProjectWizard() {
           sshKeyPath: selectedServer.sshKeyPath,
           remoteWorkingDir: selectedServer.remoteWorkingDir,
           rebuildScript: selectedServer.rebuildScript,
-          deployMode: 'GitScript',
+          deployMode: 'GitCompose',
         },
         database,
         services: [],

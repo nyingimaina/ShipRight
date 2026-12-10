@@ -16,6 +16,8 @@ import StepPicker, { BuildStep } from './StepPicker';
 import PipelineSelector from './PipelineSelector';
 import type { IPipelineResource, ICredentialResource, IProjectInput, IProject } from '@/shared/types/IProject';
 import styles from './Styles/BuildWizard.module.css';
+import { useConfirm } from '@/shared/components/ui/confirm';
+import moved from './BuildWizard.moved.module.css';
 
 interface Props {
   projectId: string;
@@ -107,6 +109,7 @@ const fmtExpected = (s: number | null | undefined) => {
 };
 
 export default function BuildWizard({ projectId, projectName, currentVersions, defaultDeployMode, isOpen, onClose, initialBuildId, initialPipeline, onVersionCreated }: Props) {
+  const confirm = useConfirm();
   const [phase, setPhase] = useState<Phase>('versions');
   const [deployModeOverride, setDeployModeOverride] = useState<DeployMode>(defaultDeployMode);
   const [newVersions, setNewVersions] = useState<Record<string, string>>({});
@@ -462,6 +465,20 @@ export default function BuildWizard({ projectId, projectName, currentVersions, d
     try { await api.post(`/api/builds/${buildId}/cancel`, {}); } catch { /* already done */ }
   };
 
+  // A person pressing Deploy sees what it will do first. The automatic chain was agreed when it was set up.
+  const confirmThenDeploy = async () => {
+    const yes = await confirm({
+      title: 'Put this release live?',
+      points: [
+        'Your server switches to the new version. People using the app may notice a short interruption while it restarts.',
+        'If something is wrong, open the project and choose “Roll back” on the previous release.',
+        'Rolling back restores the app, not your database.',
+      ],
+      confirmLabel: 'Deploy',
+    });
+    if (yes) await handleDeploy();
+  };
+
   const handleDeploy = async () => {
     if (!buildId) return;
     handledPauseKeys.current.clear();
@@ -790,22 +807,21 @@ export default function BuildWizard({ projectId, projectName, currentVersions, d
                       <div className={styles.deployInfo}>Pushed to registry — ready to deploy</div>
                       <div className={styles.deployTag}>{buildRecord?.gitTag}</div>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                    <div className={moved.s1}>
                       <select
                         value={deployModeOverride}
                         onChange={e => setDeployModeOverride(e.target.value as DeployMode)}
-                        style={{ background: '#131D30', color: '#C9D6E3', border: '1px solid rgba(255,255,255,0.12)',
-                          borderRadius: 6, padding: '5px 10px', fontSize: 12, width: '100%' }}>
-                        <option value="GitScript">Git + Script</option>
+                        className={moved.s2}>
+                        <option value="GitScript" disabled>Script (removed) — choose another</option>
                         <option value="GitCompose">Git + Compose</option>
                         <option value="EnvCompose">Env + Compose</option>
                       </select>
                       {deployModeOverride !== defaultDeployMode && (
-                        <span style={{ fontSize: 11, color: '#C9943A' }}>
+                        <span className={moved.s3}>
                           Override — project default: {defaultDeployMode}
                         </span>
                       )}
-                      <ZestButton onClick={handleDeploy} disabled={activeOp !== 'idle'}
+                      <ZestButton onClick={confirmThenDeploy} disabled={activeOp !== 'idle'}
                         zest={{ visualOptions: { variant: 'standard' }, busyOptions: { handleInternally: true } }}>
                         Deploy to Production
                       </ZestButton>
@@ -829,18 +845,17 @@ export default function BuildWizard({ projectId, projectName, currentVersions, d
                       <div className={styles.deployInfo}>✗ Deployment failed</div>
                       <div className={styles.deployTag}>{buildRecord?.gitTag}</div>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                    <div className={moved.s1}>
                       <select
                         value={deployModeOverride}
                         onChange={e => setDeployModeOverride(e.target.value as DeployMode)}
-                        style={{ background: '#131D30', color: '#C9D6E3', border: '1px solid rgba(255,255,255,0.12)',
-                          borderRadius: 6, padding: '5px 10px', fontSize: 12, width: '100%' }}>
-                        <option value="GitScript">Git + Script</option>
+                        className={moved.s2}>
+                        <option value="GitScript" disabled>Script (removed) — choose another</option>
                         <option value="GitCompose">Git + Compose</option>
                         <option value="EnvCompose">Env + Compose</option>
                       </select>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <ZestButton onClick={handleDeploy} disabled={activeOp !== 'idle'}
+                      <div className={moved.s4}>
+                        <ZestButton onClick={confirmThenDeploy} disabled={activeOp !== 'idle'}
                           zest={{ visualOptions: { variant: 'standard' }, busyOptions: { handleInternally: true } }}>
                           Retry Deploy
                         </ZestButton>
@@ -1035,14 +1050,11 @@ function CredentialPane({ credentialHost, projectId, credentials, selectedCreden
   };
 
   return (
-    <div style={{
-      marginTop: 12, padding: 16, background: '#1A2540', borderRadius: 8,
-      border: '1px solid rgba(201,168,76,0.3)',
-    }}>
-      <div style={{ marginBottom: 8, fontSize: 14, color: '#C9A84C', fontWeight: 600 }}>
+    <div className={moved.s5}>
+      <div className={moved.s6}>
         Credential Required for {credentialHost}
       </div>
-      <div style={{ fontSize: 12, color: '#637389', marginBottom: 12 }}>
+      <div className={moved.s7}>
         Git push needs authentication. Select an existing credential or create a new one.
       </div>
 
@@ -1051,25 +1063,21 @@ function CredentialPane({ credentialHost, projectId, credentials, selectedCreden
           <select
             value={selectedCredentialId}
             onChange={e => onSelectCredential(e.target.value)}
-            style={{
-              width: '100%', background: '#131D30', color: '#F0F2F5',
-              border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6,
-              padding: '8px 12px', fontSize: 14, marginBottom: 8,
-            }}
+            className={moved.s8}
           >
             <option value="">Select credential…</option>
             {credentials.map(c => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+          <div className={moved.s9}>
             <ZestButton onClick={handleApplyExisting} disabled={!selectedCredentialId || saving}
               zest={{ visualOptions: { size: 'sm' }, buttonStyle: 'outline' }}>
               {saving ? 'Applying…' : 'Apply & Retry'}
             </ZestButton>
             <button
               onClick={() => setMode('create')}
-              style={{ background: 'none', border: 'none', color: '#C9A84C', cursor: 'pointer', fontSize: 12 }}
+              className={moved.s10}
             >
               Create new
             </button>
@@ -1081,20 +1089,20 @@ function CredentialPane({ credentialHost, projectId, credentials, selectedCreden
         <>
           <ZestTextbox value={newName} onChange={e => onNewNameChange(e.target.value)}
             placeholder="Credential name" zest={{ stretch: true, zSize: 'sm' }} />
-          <div style={{ height: 8 }} />
+          <div className={moved.s11} />
           <ZestTextbox value={newValue} onChange={e => onNewValueChange(e.target.value)}
             placeholder="PAT / token / password" zest={{ stretch: true, zSize: 'sm' }} />
-          <div style={{ fontSize: 11, color: '#637389', marginTop: 4, marginBottom: 8 }}>
+          <div className={moved.s12}>
             Will be stored encrypted (AES-256-GCM) and bound to repos in this project.
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className={moved.s4}>
             <ZestButton onClick={handleCreateAndApply} disabled={!newName.trim() || !newValue.trim() || saving}
               zest={{ visualOptions: { size: 'sm' }, buttonStyle: 'outline' }}>
               {saving ? 'Creating…' : 'Create & Apply'}
             </ZestButton>
             <button
               onClick={() => setMode('select')}
-              style={{ background: 'none', border: 'none', color: '#C9A84C', cursor: 'pointer', fontSize: 12 }}
+              className={moved.s10}
             >
               Pick existing
             </button>

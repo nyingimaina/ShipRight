@@ -22,7 +22,6 @@ import { api } from '@/shared/ApiService';
 import type {
   IPipelineResource,
   IPipelineStep,
-  IScriptResource,
   IProject,
   PipelineStepType,
   ScriptPlatform,
@@ -55,7 +54,7 @@ const STEP_LABELS: Record<PipelineStepType, string> = {
 
 const PLATFORM_OPTIONS: ScriptPlatform[] = ['Bash', 'PowerShell', 'Cmd', 'Python', 'Sh'];
 const TARGET_OPTIONS: ExecutionTarget[] = ['Local', 'Remote'];
-const DEPLOY_MODE_OPTIONS: DeployMode[] = ['GitScript', 'GitCompose', 'EnvCompose'];
+const DEPLOY_MODE_OPTIONS: DeployMode[] = ['GitCompose', 'EnvCompose'];
 
 const BUILTIN_VARIABLES = [
   { name: 'ProjectDir', description: 'Project working directory' },
@@ -72,7 +71,6 @@ export default function PipelineBuilder({ pipeline, initialProjectId, onCreatePr
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [projectId, setProjectId] = useState<string | undefined>(pipeline?.projectId ?? initialProjectId);
   const [projects, setProjects] = useState<IProject[]>([]);
-  const [scripts, setScripts] = useState<IScriptResource[]>([]);
   const [saving, setSaving] = useState(false);
   const [variables, setVariables] = useState<Record<string, string>>(pipeline?.variables || {});
   const [showVariables, setShowVariables] = useState(false);
@@ -83,12 +81,6 @@ export default function PipelineBuilder({ pipeline, initialProjectId, onCreatePr
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
-
-  useEffect(() => {
-    api.get<IScriptResource[]>('/api/resources/scripts')
-      .then(setScripts)
-      .catch(() => toast.error('Failed to load scripts'));
-  }, []);
 
   useEffect(() => {
     if (scope === 'Project') {
@@ -114,7 +106,7 @@ export default function PipelineBuilder({ pipeline, initialProjectId, onCreatePr
       type,
       label: type === 'Script' ? '' : STEP_LABELS[type],
       scriptResourceId: type === 'Script' ? undefined : undefined,
-      deployMode: type === 'Deploy' ? 'GitScript' : undefined,
+      deployMode: type === 'Deploy' ? 'GitCompose' : undefined,
       continueOnError: false,
     };
 
@@ -194,10 +186,8 @@ export default function PipelineBuilder({ pipeline, initialProjectId, onCreatePr
       return;
     }
 
-    // Validate script steps have resources
-    const scriptStepsMissingResource = steps.filter(s => s.type === 'Script' && !s.scriptResourceId);
-    if (scriptStepsMissingResource.length > 0) {
-      toast.error('All script steps must have a script resource selected.');
+    if (steps.some(s => s.type === 'Script')) {
+      toast.error('ShipRight no longer runs scripts. Remove the script steps before saving.');
       return;
     }
 
@@ -331,7 +321,6 @@ export default function PipelineBuilder({ pipeline, initialProjectId, onCreatePr
                     onRemove={() => removeStep(step.id)}
                     onMoveUp={() => moveStep(step.id, 'up')}
                     onMoveDown={() => moveStep(step.id, 'down')}
-                    scripts={scripts}
                   />
                 ))}
               </div>
@@ -345,9 +334,6 @@ export default function PipelineBuilder({ pipeline, initialProjectId, onCreatePr
           )}
 
           <div className={styles.addButtons}>
-            <ZestButton onClick={() => addStep('Script')} zest={{ buttonStyle: 'outline' }}>
-              + Script
-            </ZestButton>
             <ZestButton onClick={() => addStep('Build')} zest={{ buttonStyle: 'outline' }}>
               + Build
             </ZestButton>
@@ -364,7 +350,6 @@ export default function PipelineBuilder({ pipeline, initialProjectId, onCreatePr
           {selectedStep ? (
             <StepConfig
               step={selectedStep}
-              scripts={scripts}
               onChange={(updates) => updateStep(selectedStep.id, updates)}
             />
           ) : (
@@ -388,14 +373,13 @@ export default function PipelineBuilder({ pipeline, initialProjectId, onCreatePr
   );
 }
 
-function SortableStep({ step, isSelected, onSelect, onRemove, onMoveUp, onMoveDown, scripts }: {
+function SortableStep({ step, isSelected, onSelect, onRemove, onMoveUp, onMoveDown }: {
   step: IPipelineStep;
   isSelected: boolean;
   onSelect: () => void;
   onRemove: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
-  scripts: IScriptResource[];
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: step.id });
 
@@ -404,14 +388,6 @@ function SortableStep({ step, isSelected, onSelect, onRemove, onMoveUp, onMoveDo
     transition,
     opacity: isDragging ? 0.5 : 1,
   };
-
-  const scriptName = step.type === 'Script' && step.scriptResourceId
-    ? scripts.find(s => s.id === step.scriptResourceId)?.name || 'Unknown script'
-    : null;
-
-  const platform = step.type === 'Script' && step.scriptResourceId
-    ? scripts.find(s => s.id === step.scriptResourceId)?.platform || 'Bash'
-    : null;
 
   return (
     <div
@@ -427,11 +403,8 @@ function SortableStep({ step, isSelected, onSelect, onRemove, onMoveUp, onMoveDo
       <div className={styles.stepInfo}>
         <span className={styles.stepLabel}>
           {step.label || STEP_LABELS[step.type]}
-          {scriptName && <span className={styles.scriptName}> — {scriptName}</span>}
+          {step.type === 'Script' && <span className={styles.scriptName}> — no longer runs</span>}
         </span>
-        {platform && (
-          <span className={styles.stepMeta}>{platform} | {step.continueOnError ? 'continue on error' : 'abort on error'}</span>
-        )}
       </div>
       <div className={styles.stepActions}>
         <button className={styles.arrowBtn} onClick={(e) => { e.stopPropagation(); onMoveUp(); }}>↑</button>
@@ -442,55 +415,17 @@ function SortableStep({ step, isSelected, onSelect, onRemove, onMoveUp, onMoveDo
   );
 }
 
-function StepConfig({ step, scripts, onChange }: {
+function StepConfig({ step, onChange }: {
   step: IPipelineStep;
-  scripts: IScriptResource[];
   onChange: (updates: Partial<IPipelineStep>) => void;
 }) {
   if (step.type === 'Script') {
     return (
       <div className={styles.configContent}>
-        <h3 className={styles.configTitle}>Script Step Configuration</h3>
-        <div className={styles.configField}>
-          <label>Label</label>
-          <input
-            value={step.label || ''}
-            onChange={e => onChange({ label: e.target.value })}
-            placeholder="e.g. Pre-build checks"
-          />
-        </div>
-        <div className={styles.configField}>
-          <label>Script Resource</label>
-          <select
-            value={step.scriptResourceId || ''}
-            onChange={e => onChange({ scriptResourceId: e.target.value || undefined })}
-          >
-            <option value="">Select a script...</option>
-            {scripts.map(s => (
-              <option key={s.id} value={s.id}>{s.name} ({s.platform})</option>
-            ))}
-          </select>
-        </div>
-        <div className={styles.configField}>
-          <label>Working Directory</label>
-          <input
-            type="text"
-            value={step.workingDirectory || ''}
-            onChange={e => onChange({ workingDirectory: e.target.value || undefined })}
-            placeholder="{ProjectDir}"
-          />
-          <div className={styles.fieldHint}>Default: {'{ProjectDir}'}. Variables: {'{ProjectDir}'} {'{ScriptDir}'} {'{TempDir}'}</div>
-        </div>
-        <div className={styles.configField}>
-          <label>
-            <input
-              type="checkbox"
-              checked={step.continueOnError || false}
-              onChange={e => onChange({ continueOnError: e.target.checked })}
-            />
-            {' '}Continue on error
-          </label>
-        </div>
+        <h3 className={styles.configTitle}>Script step (no longer runs)</h3>
+        <p className={styles.configNote}>
+          ShipRight no longer runs scripts. Remove this step, and do that task another way before you run the pipeline.
+        </p>
       </div>
     );
   }
@@ -505,6 +440,9 @@ function StepConfig({ step, scripts, onChange }: {
             value={step.deployMode || 'GitScript'}
             onChange={e => onChange({ deployMode: e.target.value as DeployMode })}
           >
+            {(step.deployMode || 'GitScript') === 'GitScript' && (
+              <option value="GitScript" disabled>Script (removed) — choose another</option>
+            )}
             {DEPLOY_MODE_OPTIONS.map(m => (
               <option key={m} value={m}>{m}</option>
             ))}

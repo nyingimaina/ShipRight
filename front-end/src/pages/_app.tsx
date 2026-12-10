@@ -8,6 +8,7 @@ import RootLayout from '@/shared/layout/RootLayout';
 import UpdateBanner from '@/shared/pwa/UpdateBanner';
 import '@/styles/globals.css';
 import '@xterm/xterm/css/xterm.css';
+import { ConfirmProvider } from '@/shared/components/ui/confirm';
 
 export default function App({ Component, pageProps }: AppProps) {
   useEffect(() => {
@@ -29,11 +30,13 @@ export default function App({ Component, pageProps }: AppProps) {
     <ThemeProvider>
       <AppChromeProviders>
         <div id="app-root">
+          <ConfirmProvider>
           <AuthGuard>
             <RootLayout>
               <Component {...pageProps} />
             </RootLayout>
           </AuthGuard>
+          </ConfirmProvider>
           <Toaster position="bottom-right" />
           <UpdateBanner />
         </div>

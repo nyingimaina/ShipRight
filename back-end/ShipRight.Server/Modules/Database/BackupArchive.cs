@@ -68,7 +68,7 @@ public static class BackupArchive
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
         BackupKey? key = null;
-        if (options.Encrypt) key = await keyring.GetActiveAsync(ct);
+        if (options.Encrypt) key = await keyring.GetActiveForProjectAsync(options.ProjectId, ct);
 
         await using (var file = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None,
                          CopyBuffer, FileOptions.Asynchronous | FileOptions.SequentialScan))

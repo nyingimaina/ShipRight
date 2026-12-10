@@ -20,6 +20,7 @@ import {
   webCandidate, withSupportChoices, WizardState,
 } from './wizard';
 import styles from './Styles/DirectDeploy.module.css';
+import moved from './DirectDeployWizard.moved.module.css';
 
 type Phase = StepId | 'created';
 
@@ -911,7 +912,7 @@ export default function DirectDeployWizard() {
                   </p>
                   <details>
                     <summary className={styles.networkAdvanced}>Change the service or port</summary>
-                    <div className={styles.grid2} style={{ marginTop: 10 }}>
+                    <div className={[styles.grid2, moved.s1].filter(Boolean).join(' ')}>
                       <div>
                         <label className={styles.fieldLabel} htmlFor="dd-proxy-service">Service</label>
                         <input id="dd-proxy-service" className={styles.input} value={state.networking.service}

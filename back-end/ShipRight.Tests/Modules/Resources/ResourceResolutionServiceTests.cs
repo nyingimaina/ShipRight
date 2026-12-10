@@ -162,62 +162,6 @@ public class ResourceResolutionServiceTests
     }
 
     [TestMethod]
-    public async Task ResolveRebuildScript_WhenResourceIdSet_ReturnsScriptContent()
-    {
-        var resourceId = Guid.NewGuid();
-        var store = new StubScriptResourceStore();
-        await store.SaveAsync(new ScriptResource
-        {
-            Id = resourceId,
-            Name = "deploy script",
-            Content = "#!/bin/bash\necho 'deployed'",
-        });
-        var service = new ResourceResolutionService(new StubDockerRegistryResourceStore(), store);
-        var server = new ServerConfig
-        {
-            Host = "1.2.3.4",
-            RebuildScript = "rebuild.sh",
-            RebuildScriptResourceId = resourceId,
-        };
-
-        var script = await service.ResolveRebuildScriptAsync(server);
-
-        Assert.AreEqual("#!/bin/bash\necho 'deployed'", script);
-    }
-
-    [TestMethod]
-    public async Task ResolveRebuildScript_WhenResourceIdNull_ReturnsInlineScript()
-    {
-        var service = new ResourceResolutionService(new StubDockerRegistryResourceStore(), new StubScriptResourceStore());
-        var server = new ServerConfig
-        {
-            Host = "1.2.3.4",
-            RebuildScript = "rebuild.sh",
-            RebuildScriptResourceId = null,
-        };
-
-        var script = await service.ResolveRebuildScriptAsync(server);
-
-        Assert.AreEqual("rebuild.sh", script);
-    }
-
-    [TestMethod]
-    public async Task ResolveRebuildScript_WhenResourceNotFound_ReturnsInlineScript()
-    {
-        var service = new ResourceResolutionService(new StubDockerRegistryResourceStore(), new StubScriptResourceStore());
-        var server = new ServerConfig
-        {
-            Host = "1.2.3.4",
-            RebuildScript = "rebuild.sh",
-            RebuildScriptResourceId = Guid.NewGuid(),
-        };
-
-        var script = await service.ResolveRebuildScriptAsync(server);
-
-        Assert.AreEqual("rebuild.sh", script);
-    }
-
-    [TestMethod]
     public async Task ResolveDockerCredentials_AwsEcr_WithExecutorProvided_ForwardsThroughExecutor()
     {
         var executor = new RecordingExecutor();

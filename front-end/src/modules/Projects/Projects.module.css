@@ -1,0 +1,2 @@
+.health { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+.attention { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--error); }

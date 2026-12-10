@@ -2,6 +2,7 @@ import Link from 'next/link';
 import TimeAgo from 'timeago-react';
 import ZestButton from 'jattac.libs.web.zest-button';
 import styles from './Styles/ProjectCard.module.css';
+import moved from './ProjectCard.moved.module.css';
 
 interface CurrentVersion { serviceName: string; version: string | null; }
 interface LastBuild { id: string; status: string; gitTag: string; startedAt: string; completedAt: string | null; }
@@ -91,7 +92,7 @@ export default function ProjectCard({ summary, onBuild, onPush, onDeploy }: Prop
             ? <><TimeAgo datetime={summary.lastDeployedAt} />
                 {summary.lastDeployedTag && <span className={styles.tagMono}>{summary.lastDeployedTag}</span>}
               </>
-            : <span style={{ color: '#637389' }}>Never deployed</span>
+            : <span className={moved.s1}>Never deployed</span>
           }
         </div>
       </div>

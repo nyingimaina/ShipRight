@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import moved from './HoverTip.moved.module.css';
 
 interface HoverTipProps {
   /** Name of the field this tip explains; used for the accessible button name. */
@@ -36,10 +37,10 @@ export default function HoverTip({ label, children }: HoverTipProps) {
   const close = () => { setHovered(false); setPinned(false); };
 
   return (
-    <span style={wrapStyle}>
+    <span className={moved.s1}>
       <button
         type="button"
-        style={buttonStyle}
+        className={moved.s2}
         aria-label={`Help: ${label}`}
         aria-describedby={open ? id : undefined}
         onMouseEnter={() => setHovered(true)}
@@ -51,7 +52,7 @@ export default function HoverTip({ label, children }: HoverTipProps) {
       >
         ?
       </button>
-      {open && <span id={id} role="tooltip" style={bubbleStyle}>{children}</span>}
+      {open && <span id={id} role="tooltip" className={moved.s3}>{children}</span>}
     </span>
   );
 }

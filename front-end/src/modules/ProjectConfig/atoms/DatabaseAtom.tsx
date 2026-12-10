@@ -5,6 +5,7 @@ import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import { api } from '@/shared/ApiService';
 import { DbProviderType } from '@/shared/types/IProject';
 import styles from '../Styles/ProjectSetupWizard.module.css';
+import moved from './DatabaseAtom.moved.module.css';
 
 export interface DatabaseDraft {
   enabled: boolean;
@@ -79,10 +80,10 @@ export default function DatabaseAtom({ draft, existingId, serverDraft, refreshTo
     return (
       <div className={styles.section}>
         <span className={styles.sectionTitle}>Database (optional)</span>
-        <div className={styles.fieldRow} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <label className={styles.fieldLabel} style={{ marginBottom: 0 }}>Enable database management</label>
+        <div className={[styles.fieldRow, moved.s1].filter(Boolean).join(' ')}>
+          <label className={[styles.fieldLabel, moved.s2].filter(Boolean).join(' ')}>Enable database management</label>
           <input type="checkbox" checked={false} onChange={e => onDraftChange({ enabled: e.target.checked })}
-            style={{ accentColor: '#C9A84C', width: 16, height: 16 }} />
+            className={moved.s3} />
         </div>
       </div>
     );
@@ -91,16 +92,16 @@ export default function DatabaseAtom({ draft, existingId, serverDraft, refreshTo
   return (
     <div className={styles.section}>
       <span className={styles.sectionTitle}>Database (optional)</span>
-      <div className={styles.fieldRow} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <label className={styles.fieldLabel} style={{ marginBottom: 0 }}>Enable database management</label>
+      <div className={[styles.fieldRow, moved.s1].filter(Boolean).join(' ')}>
+        <label className={[styles.fieldLabel, moved.s2].filter(Boolean).join(' ')}>Enable database management</label>
         <input type="checkbox" checked={true} onChange={e => onDraftChange({ enabled: e.target.checked })}
-          style={{ accentColor: '#C9A84C', width: 16, height: 16 }} />
+          className={moved.s3} />
       </div>
       <div className={styles.fieldRow}>
         <label className={styles.fieldLabel}>Provider</label>
         <select value={draft.provider}
           onChange={e => onProviderChange(e.target.value as DbProviderType)}
-          style={{ background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '6px 10px', width: '100%' }}>
+          className={moved.s4}>
           <option value="MariaDb">MariaDB</option>
           <option value="SqlServer">SQL Server</option>
         </select>
@@ -111,7 +112,7 @@ export default function DatabaseAtom({ draft, existingId, serverDraft, refreshTo
           placeholder="root" zest={{ stretch: true }} />
       </div>
       <div className={styles.fieldRow}>
-        <label className={styles.fieldLabel}>Password <span style={{ color: '#637389', fontWeight: 400 }}>(optional)</span></label>
+        <label className={styles.fieldLabel}>Password <span className={moved.s5}>(optional)</span></label>
         <ZestTextbox value={draft.rootPassword} onChange={e => onDraftChange({ rootPassword: e.target.value })}
           placeholder={`Leave blank to use $${draft.provider === 'MariaDb' ? 'MYSQL_ROOT_PASSWORD' : 'SA_PASSWORD'} env var`}
           type="password" zest={{ stretch: true }} />
@@ -123,7 +124,7 @@ export default function DatabaseAtom({ draft, existingId, serverDraft, refreshTo
         ) : containers.length > 0 ? (
           <select value={draft.containerName}
             onChange={e => { onDraftChange({ containerName: e.target.value }); detectDatabases(e.target.value, draft.provider); }}
-            style={{ width: '100%', background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '6px 10px' }}>
+            className={moved.s6}>
             <option value="">Select a container…</option>
             {containers.map(c => <option key={c.name} value={c.name}>{c.name} — {c.image}</option>)}
           </select>
@@ -132,7 +133,7 @@ export default function DatabaseAtom({ draft, existingId, serverDraft, refreshTo
             <ZestTextbox value={draft.containerName} onChange={e => onDraftChange({ containerName: e.target.value })}
               placeholder="e.g. jattac-database" zest={{ stretch: true }} />
             {(serverDraft.host && serverDraft.username && serverDraft.sshKeyPath) && (
-              <p className={styles.stepSub} style={{ marginTop: 4 }}>No containers found on server. Type manually or check Docker is running.</p>
+              <p className={[styles.stepSub, moved.s7].filter(Boolean).join(' ')}>No containers found on server. Type manually or check Docker is running.</p>
             )}
           </>
         )}

@@ -8,6 +8,7 @@ import ZestButton from 'jattac.libs.web.zest-button';
 import { api } from '@/shared/ApiService';
 import { IFsListing, IFsShortcuts, ISshConfig } from '@/shared/types/IFs';
 import styles from './Styles/FilePicker.module.css';
+import moved from './FilePicker.moved.module.css';
 
 interface Props {
   initialPath?: string;
@@ -161,7 +162,7 @@ export default function FilePicker({ initialPath, onSelect, dirsOnly = false, la
 
   return (
     <div>
-      {label && <p style={{ fontSize: 12, color: '#A8B8CC', marginBottom: 6 }}>{label}</p>}
+      {label && <p className={moved.s1}>{label}</p>}
       <div className={styles.wrap}>
         <div className={styles.layout}>
 
@@ -243,7 +244,7 @@ export default function FilePicker({ initialPath, onSelect, dirsOnly = false, la
                   onClick={() => uploadInput.current?.click()}>
                   <RiUpload2Line /> {uploading ? 'Uploading…' : 'Upload'}
                 </button>
-                <input ref={uploadInput} type="file" aria-label="Upload a file" style={{ display: 'none' }}
+                <input ref={uploadInput} type="file" aria-label="Upload a file" className={moved.s2}
                   onChange={e => {
                     const file = e.target.files?.[0];
                     e.currentTarget.value = '';

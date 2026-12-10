@@ -2,7 +2,8 @@ import Head from 'next/head';
 import { useEffect, useState, useCallback } from 'react';
 import AppShell from '@/modules/AppShell/AppShell';
 import { api } from '@/shared/ApiService';
-import styles from './Styles/Backups.module.css';
+import styles from './Styles/WatchBranch.module.css';
+import moved from './Styles/watch-branch.moved.module.css';
 
 interface WatchJob {
   scheduleId: string;
@@ -162,24 +163,24 @@ export default function WatchBranchPage() {
             <section className={styles.section}>
               <h2 className={styles.sectionTitle}>Active Schedules</h2>
               <div className={styles.tableWrapper}>
-                <table className={styles.table} style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <table className={[styles.table, moved.s1].filter(Boolean).join(' ')}>
                   <thead>
                     <tr>
-                      <th style={th}>Job</th>
-                      <th style={th}>Interval</th>
-                      <th style={th}>Last polled</th>
-                      <th style={th}>Next poll</th>
-                      <th style={th}>Total fired</th>
+                      <th className={moved.s2}>Job</th>
+                      <th className={moved.s2}>Interval</th>
+                      <th className={moved.s2}>Last polled</th>
+                      <th className={moved.s2}>Next poll</th>
+                      <th className={moved.s2}>Total fired</th>
                     </tr>
                   </thead>
                   <tbody>
                     {schedules.map(j => (
                       <tr key={j.scheduleId}>
-                        <td style={td}>{j.jobName.replace('WatchBranch-', '')}</td>
-                        <td style={td}>{fmtInterval(j.interval)}</td>
-                        <td style={td}>{j.lastFiredAt ? ago(j.lastFiredAt) : '—'}</td>
-                        <td style={td}>{j.nextFireAt ? ago(j.nextFireAt) : '—'}</td>
-                        <td style={td}>{j.totalFired}</td>
+                        <td className={moved.s3}>{j.jobName.replace('WatchBranch-', '')}</td>
+                        <td className={moved.s3}>{fmtInterval(j.interval)}</td>
+                        <td className={moved.s3}>{j.lastFiredAt ? ago(j.lastFiredAt) : '—'}</td>
+                        <td className={moved.s3}>{j.nextFireAt ? ago(j.nextFireAt) : '—'}</td>
+                        <td className={moved.s3}>{j.totalFired}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -195,11 +196,7 @@ export default function WatchBranchPage() {
               <select
                 value={statusFilter}
                 onChange={e => setStatusFilter(e.target.value)}
-                style={{
-                  background: '#131D30', color: '#F0F2F5',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  borderRadius: 6, padding: '4px 8px', fontSize: 12,
-                }}
+                className={moved.s4}
               >
                 <option value="">All</option>
                 <option value="triggered">Triggered</option>
@@ -216,25 +213,25 @@ export default function WatchBranchPage() {
             )}
             {filteredHistory.length > 0 && (
               <div className={styles.tableWrapper}>
-                <table className={styles.table} style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <table className={[styles.table, moved.s1].filter(Boolean).join(' ')}>
                   <thead>
                     <tr>
-                      <th style={th}>Project / Branch</th>
-                      <th style={th}>Status</th>
-                      <th style={th}>Build</th>
-                      <th style={th}>When</th>
+                      <th className={moved.s2}>Project / Branch</th>
+                      <th className={moved.s2}>Status</th>
+                      <th className={moved.s2}>Build</th>
+                      <th className={moved.s2}>When</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredHistory.map(r => (
                       <tr key={r.id}>
-                        <td style={td}>{r.projectName} / <code>{r.branchName}</code></td>
-                        <td style={td}><StatusBadge s={r.status} /></td>
-                        <td style={td}>{r.triggeredBuildId
-                          ? <code style={{ fontSize: 11 }}>{r.triggeredBuildId.slice(0, 8)}</code>
+                        <td className={moved.s3}>{r.projectName} / <code>{r.branchName}</code></td>
+                        <td className={moved.s3}><StatusBadge s={r.status} /></td>
+                        <td className={moved.s3}>{r.triggeredBuildId
+                          ? <code className={moved.s5}>{r.triggeredBuildId.slice(0, 8)}</code>
                           : '—'}
                         </td>
-                        <td style={td}>{ago(r.triggeredAt)}</td>
+                        <td className={moved.s3}>{ago(r.triggeredAt)}</td>
                       </tr>
                     ))}
                   </tbody>

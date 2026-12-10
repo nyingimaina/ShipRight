@@ -6,6 +6,7 @@ import { api } from '@/shared/ApiService';
 import { ICredentialResource } from '@/shared/types/IProject';
 import styles from '../Styles/ProjectSetupWizard.module.css';
 import { GitRepoDraft, emptyGitRepoDraft } from './types';
+import moved from './GitReposAtom.moved.module.css';
 
 interface Props {
   repos: GitRepoDraft[];
@@ -54,8 +55,8 @@ export default function GitReposAtom({ repos, credentials, errors, onReposChange
       )}
       {repos.map((repo, i) => (
         <div key={i} className={styles.serviceCard}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: '#A8B8CC' }}>Repository {i + 1}</span>
+          <div className={moved.s1}>
+            <span className={moved.s2}>Repository {i + 1}</span>
             <ZestButton onClick={() => removeRepo(i)} zest={{ visualOptions: { variant: 'danger', size: 'sm' } }}>Remove</ZestButton>
           </div>
           <div className={styles.fieldRow}>
@@ -87,7 +88,7 @@ export default function GitReposAtom({ repos, credentials, errors, onReposChange
               zest={{ stretch: true, zSize: 'sm' }}
             />
             {repo.pushArgs && /--force(?:-with-lease)?/i.test(repo.pushArgs) && (
-              <p style={{ margin: '4px 0 0', fontSize: 11, color: '#e8a838' }}>
+              <p className={moved.s3}>
                 ⚠  &quot;--force&quot; will overwrite remote history.
               </p>
             )}
@@ -95,12 +96,12 @@ export default function GitReposAtom({ repos, credentials, errors, onReposChange
           <div className={styles.fieldRow}>
             <span className={styles.fieldLabel}>Credential Resource</span>
             {creatingFor === i ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
+              <div className={moved.s4}>
                 <ZestTextbox value={newName} onChange={e => setNewName(e.target.value)}
                   placeholder="Credential name (e.g. github-pat)" zest={{ stretch: true, zSize: 'sm' }} />
                 <ZestTextbox value={newValue} onChange={e => setNewValue(e.target.value)}
                   placeholder="PAT / token value" type="password" zest={{ stretch: true, zSize: 'sm' }} />
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div className={moved.s5}>
                   <ZestButton onClick={() => createCredential(i)}
                     zest={{ visualOptions: { variant: 'standard', size: 'sm' } }}>Save</ZestButton>
                   <ZestButton onClick={() => { setCreatingFor(null); setNewName(''); setNewValue(''); }}
@@ -108,11 +109,11 @@ export default function GitReposAtom({ repos, credentials, errors, onReposChange
                 </div>
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%' }}>
-                <div style={{ display: 'flex', gap: 4, width: '100%' }}>
+              <div className={moved.s6}>
+                <div className={moved.s7}>
                   <select value={repo.credentialResourceId ?? ''}
                     onChange={e => updateRepo(i, { credentialResourceId: e.target.value || undefined })}
-                    style={{ flex: 1, background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '6px 10px', fontSize: 13 }}>
+                    className={moved.s8}>
                     <option value="">— None —</option>
                     {visibleCredentials.map(c => (
                       <option key={c.id} value={c.id}>{c.name}</option>
@@ -123,7 +124,7 @@ export default function GitReposAtom({ repos, credentials, errors, onReposChange
                 </div>
                 {allTags.length > 0 && (
                   <select value={filterTag} onChange={e => setFilterTag(e.target.value)}
-                    style={{ background: '#131D30', color: '#A8B8CC', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '3px 8px', fontSize: 12 }}>
+                    className={moved.s9}>
                     <option value="">All credentials</option>
                     {allTags.map(t => <option key={t} value={t}>{t}</option>)}
                   </select>

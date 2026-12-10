@@ -16,7 +16,7 @@ public class SnapshotBuildOrchestratorTests
     private sealed class Testable : SnapshotBuildOrchestrator
     {
         public Testable(RecordingRunner runner)
-            : base(null!, null!, new BuildEventBus(), runner, null!, null!, null!, null!, null!, null!) { }
+            : base(null!, null!, new BuildEventBus(), runner, null!, null!, null!, null!) { }
 
         public Task Build(BuildRecord record, ProjectConfig project) =>
             RunDockerBuildAsync(new PipelineContext(record, new BuildEventBus()), record, project, () => Task.CompletedTask);

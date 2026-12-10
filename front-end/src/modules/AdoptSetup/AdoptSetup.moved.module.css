@@ -1,0 +1,14 @@
+.s1.s1 { font-size: 13px; display: flex; flex-direction: column; gap: 12px; }
+.s2.s2 { margin: 0; font-size: 16px; }
+.s3.s3 { margin: 0; font-size: 12px; color: var(--text-muted); }
+.s4.s4 { color: var(--error); font-size: 12px; }
+.s5.s5 { display: flex; gap: 8px; }
+.s6.s6 { padding: 7px 16px; border-radius: 6px; border: 1px solid var(--border-subtle); background: transparent; color: inherit; cursor: pointer; font-size: 13px; }
+.s7.s7 { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-subtle); }
+.s8.s8 { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.s9.s9 { margin-left: 24px; margin-top: 6px; display: grid; gap: 3px; }
+.s10.s10 { padding: 7px 9px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-input, transparent); color: inherit; font-size: 13px; width: 100%; box-sizing: border-box; }
+.s11.s11 { margin: 4px 0 0; padding-left: 18px; }
+.s12.s12 { display: grid; gap: 4px; margin: 8px 0; }
+.s13.s13 { margin: 4px 0; padding-left: 18px; display: grid; gap: 4px; }
+.s14.s14 { display: flex; gap: 8px; align-items: center; }

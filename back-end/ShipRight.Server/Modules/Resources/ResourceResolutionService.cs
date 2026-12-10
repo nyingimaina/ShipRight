@@ -40,15 +40,5 @@ public class ResourceResolutionService
         return await provider.GetLoginCredentialsAsync(host, resource, inlineUser, inlinePass);
     }
 
-    public async Task<string> ResolveRebuildScriptAsync(ServerConfig server)
-    {
-        if (server.RebuildScriptResourceId is Guid resourceId)
-        {
-            var resource = await _scriptStore.GetByIdAsync(resourceId);
-            if (resource is not null)
-                return resource.Content;
-        }
 
-        return server.RebuildScript;
-    }
 }

@@ -22,7 +22,6 @@ public class BuildOrchestratorCustomPipelineTests
     private FakeProcessRunner _runner = null!;
     private FakeSshRunner _ssh = null!;
     private ResourceResolutionService _resourceResolution = null!;
-    private ScriptExecutor _scriptExecutor = null!;
     private TestableBuildOrchestrator _orchestrator = null!;
 
     [TestInitialize]
@@ -38,11 +37,10 @@ public class BuildOrchestratorCustomPipelineTests
         _ssh = new FakeSshRunner();
         _resourceResolution = new ResourceResolutionService(
             _registryStore, _scriptStore, processRunner: _runner);
-        _scriptExecutor = new ScriptExecutor(_runner);
         var credentialStore = new FakeCredentialResourceStore();
         _orchestrator = new TestableBuildOrchestrator(
             _buildStore, _projectStore, _bus, _runner, _ssh,
-            _resourceResolution, _pipelineStore, _scriptStore, credentialStore, _scriptExecutor);
+            _resourceResolution, _pipelineStore, credentialStore);
     }
 
     [TestMethod]
@@ -89,8 +87,9 @@ public class BuildOrchestratorCustomPipelineTests
         await WaitForBuildCompletion(record.Id);
         var saved = await _buildStore.GetByIdAsync(record.Id);
         Assert.IsNotNull(saved);
-        Assert.IsTrue(saved.SucceededSteps.Contains("Pre-build"), "Pre-build step should be in SucceededSteps");
-        Assert.IsTrue(saved.SucceededSteps.Contains("DockerBuild"), "DockerBuild step should be in SucceededSteps");
+        Assert.AreEqual(BuildStatus.BuildFailed, saved.Status);
+        StringAssert.Contains(saved.ErrorSummary, "no longer runs scripts");
+        Assert.IsFalse(saved.SucceededSteps.Contains("DockerBuild"), "Nothing may be built once a script step is refused");
     }
 
     [TestMethod]
@@ -133,9 +132,8 @@ public class BuildOrchestratorCustomPipelineTests
 
         var saved = await _buildStore.GetByIdAsync(record.Id);
         Assert.IsNotNull(saved);
-        Assert.AreEqual(BuildStatus.ImageBuilt, saved.Status);
-        Assert.IsTrue(saved.SucceededSteps.Contains("Run checks"));
-        Assert.IsNotNull(_runner.LastExecutable, "Script executor should have invoked a shell");
+        Assert.AreEqual(BuildStatus.BuildFailed, saved!.Status);
+        StringAssert.Contains(saved.ErrorSummary, "no longer runs scripts");
     }
 
     [TestMethod]
@@ -179,51 +177,6 @@ public class BuildOrchestratorCustomPipelineTests
         var saved = await _buildStore.GetByIdAsync(record.Id);
         Assert.IsNotNull(saved);
         Assert.AreEqual(BuildStatus.BuildFailed, saved.Status);
-    }
-
-    [TestMethod]
-    public async Task StartAsync_WithPipelineResourceId_ScriptFails_ContinueOnErrorTrue_Continues()
-    {
-        var project = CreateProject("proj-4");
-        _projectStore.Add(project);
-
-        var scriptId = Guid.NewGuid();
-        var pipeline = new PipelineResource
-        {
-            Id = Guid.NewGuid(),
-            Name = "Resilient Pipeline",
-            Scope = PipelineScope.Global,
-            Steps =
-            [
-                new() { Type = PipelineStepType.Script, ScriptResourceId = scriptId, Label = "Failable", ContinueOnError = true },
-                new() { Type = PipelineStepType.Build, Label = "Build" },
-            ],
-        };
-        _pipelineStore.Add(pipeline);
-
-        var script = new ScriptResource
-        {
-            Id = scriptId,
-            Name = "Failable",
-            Content = "exit 1",
-            Platform = ScriptPlatform.Bash,
-            Target = ExecutionTarget.Local,
-            Scope = PipelineScope.Global,
-        };
-        _scriptStore.Add(script);
-
-        _runner.SetDefaultResult(new ProcessResult(1, "", "fail", TimeSpan.Zero));
-
-        var request = new StartBuildRequest("proj-4",
-            [new("api", "4.0.0")], pipeline.Id.ToString());
-
-        var record = await _orchestrator.StartAsync(request);
-        await WaitForBuildCompletion(record.Id);
-
-        var saved = await _buildStore.GetByIdAsync(record.Id);
-        Assert.IsNotNull(saved);
-        Assert.AreEqual(BuildStatus.ImageBuilt, saved.Status);
-        Assert.IsTrue(saved.SucceededSteps.Contains("DockerBuild"), "Build step should have run after continue-on-error");
     }
 
     [TestMethod]
@@ -1249,9 +1202,9 @@ public class BuildOrchestratorCustomPipelineTests
         public TestableBuildOrchestrator(
             IBuildStore buildStore, IProjectStore projectStore, BuildEventBus bus,
             IProcessRunner runner, ISshRunner ssh, ResourceResolutionService resourceResolution,
-            IPipelineResourceStore pipelineStore, IScriptResourceStore scriptStore,
-            ICredentialResourceStore credentialStore, ScriptExecutor scriptExecutor)
-            : base(buildStore, projectStore, bus, runner, ssh, resourceResolution, pipelineStore, scriptStore, credentialStore, scriptExecutor) { }
+            IPipelineResourceStore pipelineStore,
+            ICredentialResourceStore credentialStore)
+            : base(buildStore, projectStore, bus, runner, ssh, resourceResolution, pipelineStore, credentialStore) { }
 
         protected override async Task RunDockerBuildAsync(PipelineContext ctx, BuildRecord record,
             ProjectConfig project, Func<Task> save, bool useBuildKit = false, CancellationToken ct = default)

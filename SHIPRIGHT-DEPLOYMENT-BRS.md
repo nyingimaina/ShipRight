@@ -2262,3 +2262,21 @@ Azure DevOps provider, OAuth/App auth, webhooks, registry builds on a worker.
 
 **Definition of done for this BRS:** every MUST has an owner, an acceptance test and a release phase. Any deviation is recorded as a decision with a reason.
 
+
+## 21. Security decisions (December 2026)
+
+1. **ShipRight does not run user-written scripts.** Script resources can no longer be created, pipeline script steps
+   are refused, and the script deploy mode is refused with a message to choose GitCompose or EnvCompose. Saved scripts
+   remain in storage, unused.
+2. **Company creation is unchanged** for now.
+3. **Values written into server commands are allow-listed** (container, database user and name, deploy folder, branch,
+   service); database passwords are escaped.
+4. **The desktop app refuses API calls from other websites** (`Origin` and `Sec-Fetch-Site`).
+5. **Hosted: file paths from a request are not trusted.** Only a key ShipRight made for the caller's company, or one
+   that company had already saved, is accepted. SQL files on the ShipRight server cannot be run.
+6. **Hosted: each company has its own backup key.** The earlier shared key only reads older backups; it is never
+   exported.
+7. **Deferred:** DNS rebinding protection and desktop sign-in. They must be planned so desktop users are not locked
+   out. Until then, item 4 can be bypassed by a rebinding attack, including the terminal.
+
+Still open: build-path restrictions in the hosted version block only system folders and ShipRight's own folders.

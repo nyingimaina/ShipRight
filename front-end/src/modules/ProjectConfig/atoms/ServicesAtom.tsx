@@ -6,6 +6,7 @@ import { api } from '@/shared/ApiService';
 import { IDockerRegistryResource } from '@/shared/types/IProject';
 import styles from '../Styles/ProjectSetupWizard.module.css';
 import { ServiceDraft, emptyServiceDraft } from './types';
+import moved from './ServicesAtom.moved.module.css';
 
 interface Props {
   services: ServiceDraft[];
@@ -95,10 +96,10 @@ export default function ServicesAtom({
           </div>
 
           <div className={styles.fieldRow}>
-            <span className={styles.fieldLabel}>Docker image name <span style={{ color: '#C9A84C' }}>*</span></span>
+            <span className={styles.fieldLabel}>Docker image name <span className={moved.s1}>*</span></span>
             <ZestTextbox value={svc.dockerImageName ?? ''}
               onChange={e => updateService(i, { dockerImageName: e.target.value })}
-              placeholder="e.g. nyingi/jattac-sms"
+              placeholder="e.g. yourname/my-app"
               zest={{ stretch: true, zSize: 'sm' }} />
             {errors[`services[${i}].dockerImageName`] && (
               <p className={styles.errorText}>{errors[`services[${i}].dockerImageName`]}</p>
@@ -109,12 +110,12 @@ export default function ServicesAtom({
             <div className={styles.fieldRow}>
               <span className={styles.fieldLabel}>Saved registry resource</span>
               {creatingFor === i ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
+                <div className={moved.s2}>
                   <ZestTextbox value={newName} onChange={e => setNewName(e.target.value)}
                     placeholder="Registry resource name (e.g. company-ecr)" zest={{ stretch: true, zSize: 'sm' }} />
                   <ZestTextbox value={newRegistry} onChange={e => setNewRegistry(e.target.value)}
                     placeholder="e.g. 123456789012.dkr.ecr.us-east-1.amazonaws.com" zest={{ stretch: true, zSize: 'sm' }} />
-                  <div style={{ display: 'flex', gap: 6 }}>
+                  <div className={moved.s3}>
                     <ZestButton onClick={() => createRegistry(i)}
                       zest={{ visualOptions: { variant: 'standard', size: 'sm' } }}>Save</ZestButton>
                     <ZestButton onClick={() => { setCreatingFor(null); setNewName(''); setNewRegistry(''); }}
@@ -122,11 +123,11 @@ export default function ServicesAtom({
                   </div>
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <div className={moved.s4}>
+                  <div className={moved.s5}>
                     <select value={svc.dockerRegistryResourceId ?? ''}
                       onChange={e => selectRegistry(i, e.target.value)}
-                      style={{ flex: 1, background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '6px 10px', fontSize: 13 }}>
+                      className={moved.s6}>
                       <option value="">— None (type registry host below) —</option>
                       {visibleRegistries.map(r => (
                         <option key={r.id} value={r.id}>{r.name}{r.authType === 'AwsEcr' ? ' (AWS ECR)' : ''}</option>
@@ -137,7 +138,7 @@ export default function ServicesAtom({
                   </div>
                   {allTags.length > 0 && (
                     <select value={filterTag} onChange={e => setFilterTag(e.target.value)}
-                      style={{ background: '#131D30', color: '#A8B8CC', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '3px 8px', fontSize: 12 }}>
+                      className={moved.s7}>
                       <option value="">All registries</option>
                       {allTags.map(t => <option key={t} value={t}>{t}</option>)}
                     </select>
@@ -153,7 +154,7 @@ export default function ServicesAtom({
               onChange={e => updateService(i, { dockerRegistry: e.target.value })}
               placeholder="e.g. ghcr.io (leave empty for Docker Hub)"
               zest={{ stretch: true, zSize: 'sm' }} />
-            <p style={{ margin: '3px 0 0', fontSize: 11, color: '#637389' }}>
+            <p className={moved.s8}>
               Optional — only needed for non-Docker Hub registries.
             </p>
           </div>
@@ -161,7 +162,7 @@ export default function ServicesAtom({
           <div className={styles.fieldRow}>
             <span className={styles.fieldLabel}>
               Compose service name
-              {svc.composeServiceName && <span className={styles.detectedBadge} style={{ marginLeft: 6 }}>auto-detected</span>}
+              {svc.composeServiceName && <span className={[styles.detectedBadge, moved.s9].filter(Boolean).join(' ')}>auto-detected</span>}
             </span>
             <ZestTextbox value={svc.composeServiceName ?? ''}
               onChange={e => updateService(i, { composeServiceName: e.target.value })}
@@ -171,7 +172,7 @@ export default function ServicesAtom({
             <datalist id="compose-name-suggestions">
               {composeNames.map(n => <option key={n} value={n} />)}
             </datalist>
-            <p style={{ margin: '3px 0 0', fontSize: 11, color: '#637389' }}>
+            <p className={moved.s8}>
               Optional — when set on all services, only those containers restart (nginx/minio stay up).
             </p>
           </div>
@@ -181,7 +182,7 @@ export default function ServicesAtom({
             <ZestTextbox value={svc.dockerUsername ?? ''}
               onChange={e => updateService(i, { dockerUsername: e.target.value })}
               placeholder="registry username" zest={{ stretch: true, zSize: 'sm' }} />
-            <p style={{ margin: '3px 0 0', fontSize: 11, color: '#637389' }}>
+            <p className={moved.s8}>
               Optional — saved credentials skip the login prompt during push.
             </p>
           </div>
@@ -191,9 +192,8 @@ export default function ServicesAtom({
               onChange={e => updateService(i, { dockerPassword: e.target.value })}
               placeholder="Enter to set or update"
               autoComplete="new-password"
-              style={{ width: '100%', background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)',
-                borderRadius: 6, padding: '6px 10px', fontSize: 14, boxSizing: 'border-box' }} />
-            <p style={{ margin: '3px 0 0', fontSize: 11, color: '#637389' }}>
+              className={moved.s10} />
+            <p className={moved.s8}>
               Encrypted at rest with AES-256-GCM. Leave blank to keep existing or be prompted at build time.
             </p>
           </div>
@@ -202,12 +202,11 @@ export default function ServicesAtom({
             <span className={styles.fieldLabel}>Image retention count</span>
             <input type="number" min={0} max={100} value={svc.imageRetentionCount ?? 5}
               onChange={e => updateService(i, { imageRetentionCount: e.target.value === '' ? undefined : Number(e.target.value) })}
-              style={{ width: '120px', background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)',
-                borderRadius: 6, padding: '6px 10px', fontSize: 14, boxSizing: 'border-box' }} />
+              className={moved.s11} />
             {errors[`services[${i}].imageRetentionCount`] && (
               <p className={styles.errorText}>{errors[`services[${i}].imageRetentionCount`]}</p>
             )}
-            <p style={{ margin: '3px 0 0', fontSize: 11, color: '#637389' }}>
+            <p className={moved.s8}>
               ECR tags to keep per service (0 = keep all). Default 5.
             </p>
           </div>
@@ -215,9 +214,8 @@ export default function ServicesAtom({
             <span className={styles.fieldLabel}>Local image keep count</span>
             <input type="number" min={0} max={100} value={svc.localImageKeepCount ?? 2}
               onChange={e => updateService(i, { localImageKeepCount: e.target.value === '' ? undefined : Number(e.target.value) })}
-              style={{ width: '120px', background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)',
-                borderRadius: 6, padding: '6px 10px', fontSize: 14, boxSizing: 'border-box' }} />
-            <p style={{ margin: '3px 0 0', fontSize: 11, color: '#637389' }}>
+              className={moved.s11} />
+            <p className={moved.s8}>
               Build-machine images + cache to keep after push/build (0 = remove all unused). Default 2.
             </p>
           </div>
@@ -235,7 +233,7 @@ export default function ServicesAtom({
             {errors[`services[${i}].buildContextPath`] && (
               <p className={styles.errorText}>{errors[`services[${i}].buildContextPath`]}</p>
             )}
-            <p style={{ margin: '3px 0 0', fontSize: 11, color: '#637389' }}>
+            <p className={moved.s8}>
               The folder passed to docker build. Change it if the Dockerfile copies files from a parent folder.
             </p>
           </div>

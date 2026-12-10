@@ -12,7 +12,7 @@ public sealed record BackupKey(string Id, byte[] Material, DateTimeOffset Create
 /// rotation never makes yesterday's backup unreadable. The keyring itself is stored with the app's secure
 /// store, and can be exported as a recovery file for use outside ShipRight.
 /// </summary>
-public sealed class BackupKeyring
+public class BackupKeyring
 {
     private const string FileName = "backup-keyring.json";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -31,27 +31,30 @@ public sealed class BackupKeyring
 
     private sealed record Ring(string ActiveKeyId, List<BackupKey> Keys);
 
-    public async Task<BackupKey> GetActiveAsync(CancellationToken ct = default)
+    public virtual async Task<BackupKey> GetActiveAsync(CancellationToken ct = default)
     {
         var ring = await LoadAsync(ct);
         return ring.Keys.First(k => k.Id == ring.ActiveKeyId);
     }
 
-    public async Task<byte[]?> FindKeyAsync(string keyId, CancellationToken ct = default)
+    /// <summary>The key to encrypt a project's new backup with. One keyring serves every project here.</summary>
+    public virtual Task<BackupKey> GetActiveForProjectAsync(string projectId, CancellationToken ct = default) => GetActiveAsync(ct);
+
+    public virtual async Task<byte[]?> FindKeyAsync(string keyId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(keyId)) return null;
         var ring = await LoadAsync(ct);
         return ring.Keys.FirstOrDefault(k => k.Id == keyId)?.Material;
     }
 
-    public async Task<IReadOnlyList<BackupKeyInfo>> ListAsync(CancellationToken ct = default)
+    public virtual async Task<IReadOnlyList<BackupKeyInfo>> ListAsync(CancellationToken ct = default)
     {
         var ring = await LoadAsync(ct);
         return ring.Keys.Select(k => new BackupKeyInfo(k.Id, k.CreatedAt, k.Id == ring.ActiveKeyId)).ToList();
     }
 
     /// <summary>Makes a fresh key active. Existing artifacts keep their old key id and stay readable.</summary>
-    public async Task<BackupKey> RotateAsync(CancellationToken ct = default)
+    public virtual async Task<BackupKey> RotateAsync(CancellationToken ct = default)
     {
         await _gate.WaitAsync(ct);
         try
@@ -70,7 +73,7 @@ public sealed class BackupKeyring
         }
     }
 
-    public async Task RetireAsync(string keyId, CancellationToken ct = default)
+    public virtual async Task RetireAsync(string keyId, CancellationToken ct = default)
     {
         await _gate.WaitAsync(ct);
         try
@@ -90,7 +93,7 @@ public sealed class BackupKeyring
     }
 
     /// <summary>The recovery file: every key, so artifacts written before a rotation still restore.</summary>
-    public async Task<RecoveryFile> ExportAsync(CancellationToken ct = default)
+    public virtual async Task<RecoveryFile> ExportAsync(CancellationToken ct = default)
     {
         var ring = await LoadAsync(ct);
         return new RecoveryFile(

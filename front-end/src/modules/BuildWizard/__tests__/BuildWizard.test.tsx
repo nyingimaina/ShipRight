@@ -133,6 +133,8 @@ jest.mock('react-dom', () => ({
   createPortal: (node: any) => node,
 }));
 
+beforeEach(() => { window.confirm = jest.fn(() => true); });
+
 describe('BuildWizard', () => {
   const defaultProps = {
     projectName: 'Test Project',
@@ -293,6 +295,29 @@ describe('BuildWizard', () => {
       await act(async () => {
         sseHandlers.onDeployCompleted?.({ status: 'Deployed' });
       });
+      expect(screen.queryByText('Deploying...')).not.toBeInTheDocument();
+    });
+
+    it('does not deploy when the person says no to the consequences', async () => {
+      render(<BuildWizard {...defaultProps} />);
+      act(() => { fireEvent.click(screen.getByText('Start Build')); });
+      await act(async () => {
+        fireEvent.click(screen.getByText('Confirm'));
+      });
+      await act(async () => {
+        sseHandlers.onBuildCompleted?.({ status: 'ImageBuilt', gitTag: 'v1.0' });
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByText('Push to Registry'));
+      });
+      await act(async () => {
+        sseHandlers.onPushCompleted?.({ status: 'PushSucceeded' });
+      });
+      window.confirm = jest.fn(() => false);
+      await act(async () => {
+        fireEvent.click(screen.getByText('Deploy to Production'));
+      });
+      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('short interruption'));
       expect(screen.queryByText('Deploying...')).not.toBeInTheDocument();
     });
 

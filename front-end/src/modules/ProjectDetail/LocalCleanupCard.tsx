@@ -2,6 +2,7 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import HoverTip from '@/shared/components/HoverTip';
 import { api } from '@/shared/ApiService';
+import moved from './LocalCleanupCard.moved.module.css';
 
 interface ServiceLike {
   name: string;
@@ -51,27 +52,27 @@ export default function LocalCleanupCard({ projectId, services }: Props) {
   };
 
   return (
-    <div style={cardStyle}>
-      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
+    <div className={moved.s1}>
+      <div className={moved.s2}>
         Free disk space after pushing
         <HoverTip label="Free disk space after pushing">
           {'Once an image is safely in your registry, the copy on this computer only takes up space. ShipRight deletes it after a successful push — never before, and never an image a container is using. Switch this on for a service if you want its images to stay here.'}
         </HoverTip>
       </div>
       {services.map(s => (
-        <div key={s.name} style={{ marginTop: 8 }}>
-          <label style={{ display: 'flex', gap: 10, alignItems: 'center', cursor: 'pointer', fontSize: 13 }}>
+        <div key={s.name} className={moved.s3}>
+          <label className={moved.s4}>
             <input
               type="checkbox"
               aria-label={`Keep ${s.name} images on this computer`}
               checked={!!kept[s.name]}
               disabled={saving === s.name}
               onChange={e => change(s.name, e.target.checked)}
-              style={{ accentColor: 'var(--accent)', width: 16, height: 16 }}
+              className={moved.s5}
             />
             <span>Keep {s.name} images on this computer</span>
           </label>
-          <p style={{ margin: '4px 0 0 26px', fontSize: 12, color: 'var(--text-muted)' }}>{describe(s, !!kept[s.name])}</p>
+          <p className={moved.s6}>{describe(s, !!kept[s.name])}</p>
         </div>
       ))}
     </div>

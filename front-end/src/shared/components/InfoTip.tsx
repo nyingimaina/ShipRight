@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import moved from './InfoTip.moved.module.css';
 
 export interface InfoTipProps {
   title: string;
@@ -47,20 +48,20 @@ export default function InfoTip({ title, id, children }: InfoTipProps) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div style={{ marginTop: 6 }}>
+    <div className={moved.s1}>
       <button
         type="button"
-        style={toggleStyle}
+        className={moved.s2}
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
         aria-label={id ? `Help: ${title}` : 'Help'}
       >
-        <span style={iconStyle} aria-hidden="true">?</span>
+        <span className={moved.s3} aria-hidden="true">?</span>
         {title}
-        <span aria-hidden="true" style={{ fontSize: 9 }}>{open ? '▲' : '▼'}</span>
+        <span aria-hidden="true" className={moved.s4}>{open ? '▲' : '▼'}</span>
       </button>
       {open && (
-        <div style={bodyStyle} role="region">
+        <div className={moved.s5} role="region">
           {children}
         </div>
       )}

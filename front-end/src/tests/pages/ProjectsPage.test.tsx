@@ -57,6 +57,7 @@ beforeEach(() => {
   window.localStorage.clear();
   mocked.get.mockImplementation((async (url: string) => (url === '/api/projects' ? [SHOP, BLOG] : [])) as never);
   mocked.delete.mockResolvedValue(undefined as never);
+  window.confirm = jest.fn(() => true);
 });
 
 describe('project cards', () => {
@@ -234,5 +235,16 @@ describe('project groups', () => {
     fireEvent.click(within(pane).getByRole('button', { name: 'Create group' }));
 
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/api/project-groups', { name: 'Acme' }));
+  });
+});
+
+describe('deleting a project', () => {
+  it('asks first, and keeps the project on a no', async () => {
+    window.confirm = jest.fn(() => false);
+    render(<ProjectList />);
+    const card = (await screen.findByText('Shop')).closest('article') as HTMLElement;
+    fireEvent.click(within(card).getByText('Delete'));
+    await waitFor(() => expect(window.confirm).toHaveBeenCalled());
+    expect(mocked.delete).not.toHaveBeenCalled();
   });
 });

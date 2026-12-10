@@ -21,14 +21,14 @@ describe('ServerWizardLauncher', () => {
   it('shows a guided setup button, and opens the wizard on a new server from it', () => {
     render(<ServerWizardLauncher />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /guided setup/i }));
+    fireEvent.click(screen.getByRole('button', { name: /add a server/i }));
     expect(screen.getByRole('dialog', { name: 'Connect a server' })).toBeInTheDocument();
     expect(screen.getByText(/step 1 of 5/i)).toBeInTheDocument();
   });
 
   it('closes when the wizard is closed', () => {
     render(<ServerWizardLauncher />);
-    fireEvent.click(screen.getByRole('button', { name: /guided setup/i }));
+    fireEvent.click(screen.getByRole('button', { name: /add a server/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

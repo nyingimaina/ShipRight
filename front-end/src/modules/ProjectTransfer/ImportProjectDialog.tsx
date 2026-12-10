@@ -3,6 +3,7 @@ import ZestButton from 'jattac.libs.web.zest-button';
 import { api } from '@/shared/ApiService';
 import { errorMessage, runZestAction } from '@/shared/components/ZestAsync/zestAction';
 import type { IBundleInspection, IBundleWarning, IImportOutcome } from '@/shared/types/IBundle';
+import moved from './ImportProjectDialog.moved.module.css';
 
 interface Props {
   onClose: () => void;
@@ -30,9 +31,9 @@ const field: React.CSSProperties = {
 const label: React.CSSProperties = { ...muted, display: 'block', marginTop: 12 };
 
 function Warnings({ warnings }: { warnings: IBundleWarning[] }) {
-  if (warnings.length === 0) return <p style={muted}>Nothing to double-check.</p>;
+  if (warnings.length === 0) return <p className={moved.s1}>Nothing to double-check.</p>;
   return (
-    <ul style={{ margin: '8px 0', paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <ul className={moved.s2}>
       {warnings.map((w, i) => (
         <li key={i} style={{ fontSize: 13, color: w.severity === 'info' ? '#A8B8CC' : '#C9A84C' }}>{w.message}</li>
       ))}
@@ -99,22 +100,22 @@ export default function ImportProjectDialog({ onClose, onImported }: Props) {
   const needsRoot = Boolean(inspection?.requiredInputs?.length || inspection?.relocatedPaths?.length);
 
   return (
-    <div style={overlay} role="dialog" aria-label="Import project">
-      <div style={box}>
-        <h2 style={{ marginTop: 0 }}>Import project</h2>
+    <div className={moved.s3} role="dialog" aria-label="Import project">
+      <div className={moved.s4}>
+        <h2 className={moved.s5}>Import project</h2>
 
         {outcome ? (
           <>
             <p>Imported as <strong>{outcome.projectName}</strong>.</p>
-            <p style={muted}>Please check these before building or deploying:</p>
+            <p className={moved.s1}>Please check these before building or deploying:</p>
             <Warnings warnings={outcome.warnings} />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+            <div className={moved.s6}>
               <ZestButton onClick={onClose} zest={{ visualOptions: { variant: 'standard' } }}>Done</ZestButton>
             </div>
           </>
         ) : (
           <>
-            <label style={{ display: 'block', marginBottom: 12 }}>
+            <label className={moved.s7}>
               <span style={{ ...muted, display: 'block', marginBottom: 4 }}>
                 Choose a ShipRight export (.zip) or protected export (.shrsec). Nothing is changed until you confirm.
               </span>
@@ -123,23 +124,23 @@ export default function ImportProjectDialog({ onClose, onImported }: Props) {
             </label>
             <label style={label}>
               Bundle passphrase (for protected exports)
-              <input aria-label="Bundle passphrase" type="password" style={field} value={passphrase}
+              <input aria-label="Bundle passphrase" type="password" className={moved.s8} value={passphrase}
                 onChange={e => setPassphrase(e.target.value)} disabled={busy} autoComplete="off" />
             </label>
 
-            {busy && !inspection && <p style={muted}>Reading…</p>}
-            {error && <p ref={errorRef} role="alert" style={{ color: '#E5604D' }}>{error}</p>}
+            {busy && !inspection && <p className={moved.s1}>Reading…</p>}
+            {error && <p ref={errorRef} role="alert" className={moved.s9}>{error}</p>}
 
             {inspection && (
               <>
-                <h3 style={{ marginBottom: 4 }}>{inspection.projectName}</h3>
+                <h3 className={moved.s10}>{inspection.projectName}</h3>
                 {inspection.secretsIncluded && (
-                  <p style={{ color: '#C9A84C' }}>
+                  <p className={moved.s11}>
                     This bundle contains live secrets, saved keys and the managed SSH key. Keep the file and its passphrase safe.
                   </p>
                 )}
                 {Object.entries(inspection.counts).length > 0 && (
-                  <p style={muted}>
+                  <p className={moved.s1}>
                     Contains {Object.entries(inspection.counts).filter(([, n]) => n > 0)
                       .map(([k, n]) => `${n} ${COUNT_LABELS[k] ?? k}`).join(', ')}.
                   </p>
@@ -147,19 +148,19 @@ export default function ImportProjectDialog({ onClose, onImported }: Props) {
                 {needsRoot && (
                   <label style={label}>
                     Destination project root
-                    <input aria-label="Destination project root" style={field} value={targetRoot}
+                    <input aria-label="Destination project root" className={moved.s8} value={targetRoot}
                       onChange={e => setTargetRoot(e.target.value)} disabled={busy}
                       placeholder="e.g. /opt/app or C:\apps\myapp" />
                     <span>The export uses portable path tokens. Enter the folder this project lives in on this machine.</span>
                   </label>
                 )}
-                {inspection.errors.map((m, i) => <p key={i} style={{ color: '#E5604D' }}>{m}</p>)}
+                {inspection.errors.map((m, i) => <p key={i} className={moved.s9}>{m}</p>)}
                 <p style={{ ...muted, marginBottom: 0 }}>Things to check after importing:</p>
                 <Warnings warnings={inspection.warnings} />
               </>
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+            <div className={moved.s12}>
               <ZestButton onClick={onClose} zest={{ buttonStyle: 'outline' }}>Cancel</ZestButton>
               {inspection && (
                 <ZestButton onClick={doImport} disabled={busy || !inspection.importable}

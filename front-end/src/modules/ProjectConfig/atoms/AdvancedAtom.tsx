@@ -1,5 +1,6 @@
 import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import styles from '../Styles/ProjectSetupWizard.module.css';
+import moved from './AdvancedAtom.moved.module.css';
 
 interface Props {
   gitPushTimeoutSeconds: number;
@@ -17,7 +18,7 @@ export default function AdvancedAtom({ gitPushTimeoutSeconds, onGitPushTimeoutCh
           onChange={e => onGitPushTimeoutChange(Number(e.target.value) || 0)}
           placeholder="300"
           zest={{ stretch: true }} />
-        <p style={{ margin: '3px 0 0', fontSize: 11, color: '#637389' }}>
+        <p className={moved.s1}>
           How long to wait for a git push before failing the build.
         </p>
       </div>

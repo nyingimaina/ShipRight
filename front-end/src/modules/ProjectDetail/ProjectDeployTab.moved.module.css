@@ -1,0 +1,4 @@
+.s1.s1 { color: var(--text-secondary); }
+.s2.s2 { display: flex; flex-direction: column; gap: 12px; }
+.s3.s3 { display: flex; align-items: center; gap: 12px; }
+.s4.s4 { display: flex; flex-direction: column; height: 480px; }

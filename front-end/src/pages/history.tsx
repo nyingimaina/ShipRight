@@ -6,6 +6,7 @@ import HistoryTable from '@/modules/History/HistoryTable';
 import { api } from '@/shared/ApiService';
 import { IBuildListResponse, BuildStatus } from '@/shared/types/IBuildRecord';
 import styles from './Styles/History.module.css';
+import { selectStyles } from '@/shared/components/ui/selectStyles';
 
 const PAGE_SIZE = 20;
 
@@ -17,16 +18,6 @@ const STATUS_OPTIONS = [
   { value: 'Aborted',        label: 'Aborted' },
   { value: 'Running',        label: 'Running' },
 ];
-
-const selectStyles = {
-  control:     (b: object) => ({ ...b, background: '#1A2640', border: '1px solid rgba(255,255,255,0.08)', minHeight: 36, minWidth: 200 }),
-  menu:        (b: object) => ({ ...b, background: '#1A2640', zIndex: 20 }),
-  option:      (b: object, s: { isFocused: boolean }) => ({ ...b, background: s.isFocused ? '#1F2E4A' : 'transparent', color: '#F0F2F5' }),
-  multiValue:  (b: object) => ({ ...b, background: '#1F2E4A' }),
-  multiValueLabel: (b: object) => ({ ...b, color: '#F0F2F5' }),
-  placeholder: (b: object) => ({ ...b, color: '#637389' }),
-  input:       (b: object) => ({ ...b, color: '#F0F2F5' }),
-};
 
 export default function HistoryPage() {
   const [data, setData] = useState<IBuildListResponse | null>(null);

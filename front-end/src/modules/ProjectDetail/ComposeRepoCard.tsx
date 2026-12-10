@@ -6,6 +6,8 @@ import ZestButton from 'jattac.libs.web.zest-button';
 import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import { api, sseUrl } from '@/shared/ApiService';
 import styles from './ProjectDetailPanel.module.css';
+import { useConfirm } from '@/shared/components/ui/confirm';
+import moved from './ComposeRepoCard.moved.module.css';
 
 export interface IComposeRepoStatus {
   wslPath: string;
@@ -37,6 +39,7 @@ function streamOp(opId: string, onDone: () => void) {
 }
 
 export default function ComposeRepoCard({ projectId }: Props) {
+  const confirm = useConfirm();
   const [status, setStatus] = useState<IComposeRepoStatus | null>(null);
   const [cloneUrl, setCloneUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -74,8 +77,11 @@ export default function ComposeRepoCard({ projectId }: Props) {
   };
 
   const startOp = async (action: 'clone' | 'delete') => {
-    if (action === 'delete' && !window.confirm(
-      `Remove the compose repo at ${status?.wslPath}?\n\nIt is moved aside as <dir>.corrupt-<timestamp> rather than deleted, and the clone URL is kept so it can be restored.`)) return;
+    if (action === 'delete' && !await confirm({
+      title: `Remove the compose repo at ${status?.wslPath}?`,
+      points: ['It is moved aside as <dir>.corrupt-<timestamp> rather than deleted, and the clone URL is kept so it can be restored.'],
+      confirmLabel: 'Remove', danger: true,
+    })) return;
 
     setBusy(true);
     try {
@@ -146,7 +152,7 @@ export default function ComposeRepoCard({ projectId }: Props) {
         </div>
       </div>
 
-      <div className={styles.createVersionRow} style={{ marginTop: 12 }}>
+      <div className={[styles.createVersionRow, moved.s1].filter(Boolean).join(' ')}>
         <ZestTextbox
           value={cloneUrl}
           onChange={(e: any) => setCloneUrl(e?.target?.value ?? '')}
@@ -160,7 +166,7 @@ export default function ComposeRepoCard({ projectId }: Props) {
         </ZestButton>
       </div>
 
-      <div className={styles.buildActions} style={{ marginTop: 10 }}>
+      <div className={[styles.buildActions, moved.s2].filter(Boolean).join(' ')}>
         <ZestButton
           zest={{ visualOptions: { variant: 'standard' } }}
           onClick={() => startOp('clone')}
@@ -182,7 +188,7 @@ export default function ComposeRepoCard({ projectId }: Props) {
       </div>
 
       {!status.isGitRepo && (
-        <p className={styles.imageLabel} style={{ marginTop: 10 }}>
+        <p className={[styles.imageLabel, moved.s2].filter(Boolean).join(' ')}>
           No compose repo at this path. Set the correct clone URL above, then press Clone.
         </p>
       )}

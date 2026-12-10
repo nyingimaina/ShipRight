@@ -1,0 +1,9 @@
+.s1.s1 { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.s2.s2 { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.s3.s3 { margin: 4px 0 0; font-size: 11px; color: var(--warning); }
+.s4.s4 { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.s5.s5 { display: flex; gap: 6px; }
+.s6.s6 { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.s7.s7 { display: flex; gap: 4px; width: 100%; }
+.s8.s8 { flex: 1; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-medium); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+.s9.s9 { background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border-medium); border-radius: 6px; padding: 3px 8px; font-size: 12px; }

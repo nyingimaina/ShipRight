@@ -1,5 +1,6 @@
 import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import styles from '../Styles/ProjectSetupWizard.module.css';
+import moved from './WatchAtom.moved.module.css';
 
 export interface WatchDraft {
   watchBranch: string;
@@ -18,11 +19,11 @@ export default function WatchAtom({ draft, onDraftChange }: Props) {
   return (
     <div className={styles.section}>
       <span className={styles.sectionTitle}>Watch branch (auto-build)</span>
-      <div className={styles.fieldRow} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <label className={styles.fieldLabel} style={{ marginBottom: 0 }}>Watch branch for auto-build</label>
+      <div className={[styles.fieldRow, moved.s1].filter(Boolean).join(' ')}>
+        <label className={[styles.fieldLabel, moved.s2].filter(Boolean).join(' ')}>Watch branch for auto-build</label>
         <input type="checkbox" checked={!!draft.watchBranch}
           onChange={e => onDraftChange({ watchBranch: e.target.checked ? 'master' : '' })}
-          style={{ accentColor: '#C9A84C', width: 16, height: 16 }} />
+          className={moved.s3} />
       </div>
       {draft.watchBranch && (
         <>
@@ -35,7 +36,7 @@ export default function WatchAtom({ draft, onDraftChange }: Props) {
             <label className={styles.fieldLabel}>Poll interval</label>
             <select value={draft.watchPollSeconds}
               onChange={e => onDraftChange({ watchPollSeconds: Number(e.target.value) })}
-              style={{ background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '6px 10px', width: '100%' }}>
+              className={moved.s4}>
               <option value={300}>Every 5 minutes</option>
               <option value={900}>Every 15 minutes</option>
               <option value={1800}>Every 30 minutes</option>
@@ -45,7 +46,7 @@ export default function WatchAtom({ draft, onDraftChange }: Props) {
             <label className={styles.fieldLabel}>Steps</label>
             <select value={draft.watchSteps}
               onChange={e => onDraftChange({ watchSteps: e.target.value })}
-              style={{ background: '#131D30', color: '#F0F2F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '6px 10px', width: '100%' }}>
+              className={moved.s4}>
               {STEPS.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>

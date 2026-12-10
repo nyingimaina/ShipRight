@@ -1,0 +1,2 @@
+.s1.s1 { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.s2.s2 { width: 680px; max-width: 100%; max-height: 92vh; overflow-y: auto; border-radius: 10px; background: var(--bg-card, var(--bg-card)); border: 1px solid var(--border-subtle); padding: 18px 22px; }

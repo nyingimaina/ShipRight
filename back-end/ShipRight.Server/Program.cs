@@ -57,6 +57,7 @@ using ShipRight.Shared.Store;
 using ShipRight.Shared.Tenancy;
 using ShipRight.Server;
 using ShipRight.RuntimeConfig;
+using ShipRight.Shared.Security;
 
 var profile = AppProfile.Resolve(
     args,
@@ -197,6 +198,8 @@ try
     }
 
     app.UseCors("ShipRightPolicy");
+    if (!cloudMode) app.UseCrossSiteRequestGuard(allowedOrigins);
+    app.UseContainerNameGuard();
     app.UsePageIndexRewrite(app.Environment.WebRootFileProvider);
     app.UseDefaultFiles();
     app.UseStaticFiles(StaticAssetCaching.Options());
@@ -210,6 +213,7 @@ try
         app.UseMiddleware<CompanyContextMiddleware>();
         app.UseMiddleware<ActiveCompanyMiddleware>();
         app.UseAuthorization();
+        app.UseCloudPathGuard(new CloudPathPolicy(dataDir, AppContext.BaseDirectory));
     }
 
     // ─── Routes ────────────────────────────────────────────────────
@@ -333,9 +337,9 @@ static void RegisterDesktopServices(IServiceCollection services, string dataDir)
     services.AddBuildExplainer();
     services.AddSingleton<MariaDbProvider>();
     services.AddSingleton<SqlServerProvider>();
-    services.AddSingleton<IDbProviderResolver>(sp => new DbProviderResolver(
+    services.AddSingleton<IDbProviderResolver>(sp => new GuardedDbProviderResolver(new DbProviderResolver(
         sp.GetRequiredService<MariaDbProvider>(),
-        sp.GetRequiredService<SqlServerProvider>()));
+        sp.GetRequiredService<SqlServerProvider>())));
     services.AddSingleton<DatabaseOrchestrator>();
     services.AddSingleton<DatabaseBackupService>();
     services.AddSingleton<IServerStore>(_ => new SqliteServerStore(dataDir));
@@ -367,7 +371,6 @@ static void RegisterDesktopServices(IServiceCollection services, string dataDir)
     services.AddSingleton<AwsProfileValidator>();
     services.AddSingleton<ResourceResolutionService>();
     services.AddProjectBundle();
-    services.AddSingleton<ScriptExecutor>();
     services.AddSingleton<RegistryRotationCoordinator>();
     services.AddSingleton<BuildMachineImagePruner>(sp => new PushAwareImagePruner(
         sp.GetRequiredService<IProcessRunner>(), sp.GetService<IBuildStore>(), sp.GetRequiredService<PushLedger>()));

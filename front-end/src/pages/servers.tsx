@@ -18,14 +18,19 @@ import ServerWizardLauncher, { requestConnectionFix } from '@/modules/ServerWiza
 import MoveToCompanyDialog from '@/modules/Companies/MoveToCompanyDialog';
 import { useAuthStore } from '@/shared/auth';
 import styles from './Styles/Servers.module.css';
+import AppEmptyState from '@/shared/components/ui/AppEmptyState';
+import AppMoreMenu from '@/shared/components/ui/AppMoreMenu';
+import { useConfirm } from '@/shared/components/ui/confirm';
+import moved from './Styles/servers.moved.module.css';
 
 export type ServerInput = Omit<IServerConfig, 'id'> & { id?: string };
 const emptyServer = (): ServerInput => ({
   name: '', host: '', username: 'ubuntu', sshKeyPath: '', baseDomain: '', tailnetId: '',
-  remoteWorkingDir: '', rebuildScript: 'rebuild.sh', deployMode: 'GitScript' as DeployMode,
+  remoteWorkingDir: '', rebuildScript: 'rebuild.sh', deployMode: 'GitCompose' as DeployMode,
 });
 
 export default function ServersPage() {
+  const confirm = useConfirm();
   const detailHref = (s: IServerConfig) => `/servers/detail/?id=${s.id}`;
   const openDetail = (s: IServerConfig) => Router.push(detailHref(s));
   const [servers, setServers] = useState<IServerConfig[]>([]);
@@ -67,6 +72,17 @@ export default function ServersPage() {
   };
 
   const handleDelete = async (s: IServerConfig) => {
+    const yes = await confirm({
+      title: `Delete ${s.name || s.host}?`,
+      points: [
+        'ShipRight forgets this server and how to connect to it. This cannot be undone.',
+        'The server itself and everything running on it are left as they are.',
+        'Projects that use it cannot be released until you give them another server.',
+      ],
+      confirmLabel: 'Delete server',
+      danger: true,
+    });
+    if (!yes) return;
     try {
       await api.delete(`/api/servers/${s.id}`);
       toast.success(`'${s.name || s.host}' deleted.`);
@@ -101,10 +117,11 @@ export default function ServersPage() {
             <h1 className={styles.heading}>Servers</h1>
             <div className={styles.actions}>
               <ServerWizardLauncher onFinished={load} />
-              <ZestButton onClick={openNew}
-                zest={{ visualOptions: { variant: 'standard' }, semanticType: 'add' }}>
-                New Server
-              </ZestButton>
+              <AppMoreMenu>
+                <ZestButton onClick={openNew} zest={{ buttonStyle: 'outline', semanticType: 'add' }}>
+                  Enter details manually
+                </ZestButton>
+              </AppMoreMenu>
             </div>
           </header>
 
@@ -121,7 +138,7 @@ export default function ServersPage() {
             {!loading && servers.map(s => {
               const linked = projectsByServer(s.id!);
               return (
-                <div key={s.id} className={styles.card} style={{ cursor: 'pointer' }}
+                <div key={s.id} className={[styles.card, moved.s1].filter(Boolean).join(' ')}
                   onClick={e => { if (!(e.target as HTMLElement).closest('a,button,[role="menu"]')) openDetail(s); }}>
                   <div className={styles.cardTop}>
                     <div>
@@ -159,12 +176,10 @@ export default function ServersPage() {
           </div>
 
           {!loading && servers.length === 0 && (
-            <p className={styles.empty}>
-              No servers registered.{' '}
-              <ZestButton onClick={openNew} zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
-                Add one
-              </ZestButton>.
-            </p>
+            <AppEmptyState title="No servers yet">
+              A server is the computer your app runs on, usually one you rent. Choose “Add a server” above and
+              ShipRight walks you through it, makes its own key and tests the connection.
+            </AppEmptyState>
           )}
         </ZestResponsiveLayout>
         {moving && (
@@ -219,14 +234,14 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
   return (
     <div>
       <div className={styles.formRow}>
-        <label className={styles.label}>Display Name <span style={{ color: '#C9A84C' }}>*</span></label>
+        <label className={styles.label}>Display Name <span className={moved.s2}>*</span></label>
         <ZestTextbox value={form.name} onChange={e => set('name', e.target.value)}
           placeholder="e.g. Production Web" zest={{ stretch: true }} />
       </div>
       <div className={styles.formRow}>
         <label className={styles.label}>Host</label>
         <ZestTextbox value={form.host} onChange={e => set('host', e.target.value)}
-          placeholder="3.130.65.46" zest={{ stretch: true }} />
+          placeholder="203.0.113.10" zest={{ stretch: true }} />
       </div>
       <div className={styles.formRow}>
         <label className={styles.label}>Username</label>
@@ -239,7 +254,7 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
           <select
             value={form.tailnetId ?? ''}
             onChange={e => set('tailnetId', e.target.value)}
-            style={{ width: '100%', minHeight: 44, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border-medium)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+            className={moved.s3}
           >
             <option value="">Direct network</option>
             {tailnets.map(t => <option key={t.id} value={t.id}>{t.name}{t.online ? '' : ' (offline)'}</option>)}
@@ -247,16 +262,16 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
           <Link href="/tailnets#tailscale-setup" style={{ fontSize: 12 }}>Tailscale setup help</Link>
         </div>
       ) : (
-        <details style={{ marginTop: 4 }}>
-          <summary style={{ cursor: 'pointer', fontSize: 12.5, color: 'var(--text-muted)' }}>
+        <details className={moved.s4}>
+          <summary className={moved.s5}>
             Using a private network (Tailscale)?
           </summary>
-          <div className={styles.formRow} style={{ marginTop: 10 }}>
+          <div className={[styles.formRow, moved.s6].filter(Boolean).join(' ')}>
             <label className={styles.label}>Network</label>
             <select
               value={form.tailnetId ?? ''}
               onChange={e => set('tailnetId', e.target.value)}
-              style={{ width: '100%', minHeight: 44, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border-medium)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+              className={moved.s3}
             >
               <option value="">Direct network</option>
               {tailnets.map(t => <option key={t.id} value={t.id}>{t.name}{t.online ? '' : ' (offline)'}</option>)}
@@ -268,7 +283,7 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
       <div className={styles.formRow}>
         <label className={styles.label}>SSH Key Path</label>
         <BrowsePathField value={form.sshKeyPath} onChange={p => set('sshKeyPath', p)}
-          placeholder={mode === 'cloud' ? 'Leave empty: ShipRight makes its own key' : '/home/nyingi/.../key.pem'}
+          placeholder={mode === 'cloud' ? 'Leave empty: ShipRight makes its own key' : '/home/you/.ssh/key.pem'}
           storageKey="ssh-key"
           browseDisabled={mode === 'cloud'}
           disabledReason="ShipRight keeps its own key for this server. Leave this empty unless you are adding a key you already have."
@@ -277,7 +292,7 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
       <div className={styles.formRow}>
         <label className={styles.label}>Remote Working Directory</label>
         <BrowsePathField dirsOnly value={form.remoteWorkingDir} onChange={p => set('remoteWorkingDir', p)}
-          placeholder="/home/ubuntu/jattac-docker"
+          placeholder="/home/ubuntu/my-app"
           sshConfig={{ host: form.host, user: form.username, keyPath: form.sshKeyPath }}
           label={`Browsing ${form.username}@${form.host}`}
           browseDisabled={mode === 'cloud' || !form.host || !form.username || !form.sshKeyPath}
@@ -292,7 +307,7 @@ export function ServerForm({ initial, onSave, onCancel, hideDeployActions }: {
         <label className={styles.label}>Base domain for apps (optional)</label>
         <ZestTextbox value={form.baseDomain ?? ''} onChange={e => set('baseDomain', e.target.value)}
           placeholder="apps.example.com" zest={{ stretch: true }} />
-        <p style={{ margin: '4px 0 0', fontSize: 11, color: 'var(--text-muted)' }}>
+        <p className={moved.s7}>
           When set, a project deployed here can be offered <em>project-name.apps.example.com</em> without typing a
           host name. Leave empty to ask per project.
         </p>

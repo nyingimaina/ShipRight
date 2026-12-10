@@ -8,6 +8,7 @@ import ZestButton from 'jattac.libs.web.zest-button';
 import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import { api } from '@/shared/ApiService';
 import styles from './Styles/Tailnets.module.css';
+import { useConfirm } from '@/shared/components/ui/confirm';
 
 const ADMIN = 'https://console.tailscale.com';
 const LINKS = {
@@ -62,6 +63,7 @@ const emptyForm = {
 };
 
 export default function TailnetsPage() {
+  const confirm = useConfirm();
   const [items, setItems] = useState<Tailnet[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [busy, setBusy] = useState(false);
@@ -156,7 +158,11 @@ export default function TailnetsPage() {
   };
 
   const remove = async (item: Tailnet) => {
-    if (!confirm(`Remove Tailscale network '${item.name}'?`)) return;
+    if (!await confirm({
+      title: `Remove Tailscale network '${item.name}'?`,
+      points: ['Servers reached through it can no longer be reached until you add it again.'],
+      confirmLabel: 'Remove', danger: true,
+    })) return;
     await api.delete(`/api/tailnets/${item.id}`);
     await load();
   };

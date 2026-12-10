@@ -2,6 +2,7 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import HoverTip from '@/shared/components/HoverTip';
 import { api } from '@/shared/ApiService';
+import moved from './BuildSourceCard.moved.module.css';
 
 interface Props {
   projectId: string;
@@ -34,15 +35,15 @@ export default function BuildSourceCard({ projectId, buildSource }: Props) {
   };
 
   return (
-    <div style={cardStyle}>
-      <label style={{ display: 'flex', gap: 10, alignItems: 'center', cursor: 'pointer', fontSize: 13 }}>
+    <div className={moved.s1}>
+      <label className={moved.s2}>
         <input
           type="checkbox"
           aria-label="Build from a clean copy of my saved code"
           checked={clean}
           disabled={saving}
           onChange={e => change(e.target.checked)}
-          style={{ accentColor: 'var(--accent)', width: 16, height: 16 }}
+          className={moved.s3}
         />
         <span>
           Build from a clean copy of my saved code
@@ -51,7 +52,7 @@ export default function BuildSourceCard({ projectId, buildSource }: Props) {
           </HoverTip>
         </span>
       </label>
-      <p style={{ margin: '8px 0 0 26px', fontSize: 12, color: 'var(--text-muted)' }}>
+      <p className={moved.s4}>
         Your build is exactly what you last saved in git.
       </p>
     </div>

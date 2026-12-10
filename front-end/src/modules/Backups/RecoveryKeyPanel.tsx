@@ -4,6 +4,7 @@ import ZestButton from 'jattac.libs.web.zest-button';
 import { api, apiUrl } from '@/shared/ApiService';
 import { fmtDate } from './backupTypes';
 import styles from './RecoveryKeyPanel.module.css';
+import { useConfirm } from '@/shared/components/ui/confirm';
 
 interface KeyInfo { id: string; createdAt: string; active: boolean; }
 interface RecoveryFile { activeKeyId: string; keys: { id: string; key: string; createdAt: string }[]; }
@@ -21,6 +22,7 @@ function downloadJson(file: RecoveryFile) {
 }
 
 export default function RecoveryKeyPanel() {
+  const confirm = useConfirm();
   const [keys, setKeys] = useState<KeyInfo[]>([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,9 +39,11 @@ export default function RecoveryKeyPanel() {
   useEffect(() => { load(); }, [load]);
 
   const rotate = async () => {
-    if (!window.confirm(
-      'Create a new backup key?\n\nNew backups use it immediately. Older backups keep their own key until it is retired. ' +
-      'Download the recovery file afterwards — it contains every key.')) return;
+    if (!await confirm({
+      title: 'Create a new backup key?',
+      points: ['New backups use it immediately. Older backups keep their own key until it is retired.', 'Download the recovery file afterwards — it contains every key.'],
+      confirmLabel: 'Create key',
+    })) return;
 
     setBusy(true);
     try {
@@ -56,7 +60,11 @@ export default function RecoveryKeyPanel() {
   };
 
   const retire = async (key: KeyInfo) => {
-    if (!window.confirm(`Retire key ${key.id.slice(0, 8)}?\n\nOnly do this once no backup uses it.`)) return;
+    if (!await confirm({
+      title: `Retire key ${key.id.slice(0, 8)}?`,
+      points: ['Only do this once no backup uses it, or those backups cannot be opened.'],
+      confirmLabel: 'Retire key', danger: true,
+    })) return;
 
     setBusy(true);
     try {

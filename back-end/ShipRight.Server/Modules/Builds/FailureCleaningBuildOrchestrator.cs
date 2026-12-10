@@ -21,11 +21,11 @@ public class FailureCleaningBuildOrchestrator : SnapshotBuildOrchestrator
     public FailureCleaningBuildOrchestrator(
         IBuildStore buildStore, IProjectStore projectStore,
         BuildEventBus bus, IProcessRunner runner, ISshRunner ssh, ResourceResolutionService resourceResolution,
-        IPipelineResourceStore pipelineStore, IScriptResourceStore scriptStore, ICredentialResourceStore credentialStore, ScriptExecutor scriptExecutor,
+        IPipelineResourceStore pipelineStore, ICredentialResourceStore credentialStore,
         RegistryRotationCoordinator? registryRotation = null, BuildMachineImagePruner? localImagePruner = null,
         ComposeRepoService? composeRepo = null)
-        : base(buildStore, projectStore, bus, runner, ssh, resourceResolution, pipelineStore, scriptStore,
-            credentialStore, scriptExecutor, registryRotation, localImagePruner, composeRepo)
+        : base(buildStore, projectStore, bus, runner, ssh, resourceResolution, pipelineStore,
+            credentialStore, registryRotation, localImagePruner, composeRepo)
     {
         _pruner = localImagePruner as PushAwareImagePruner;
     }

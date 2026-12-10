@@ -7,6 +7,8 @@ import LogViewer, { LogEntry } from '@/modules/BuildWizard/LogViewer';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import { formatDateTime } from '@/shared/time';
 import styles from './Styles/HistoryTable.module.css';
+import moved from './HistoryTable.moved.module.css';
+import { selectStyles } from '@/shared/components/ui/selectStyles';
 
 interface Props {
   records: IBuildRecord[];
@@ -22,16 +24,6 @@ const STATUS_OPTIONS: { value: BuildStatus; label: string }[] = [
   { value: 'Aborted',        label: 'Aborted' },
   { value: 'Running',        label: 'Running' },
 ];
-
-const selectStyles = {
-  control: (b: object) => ({ ...b, background: '#1A2640', border: '1px solid rgba(255,255,255,0.08)', minHeight: 32 }),
-  menu:    (b: object) => ({ ...b, background: '#1A2640' }),
-  option:  (b: object, s: { isFocused: boolean }) => ({ ...b, background: s.isFocused ? '#1F2E4A' : 'transparent', color: '#F0F2F5' }),
-  singleValue: (b: object) => ({ ...b, color: '#F0F2F5' }),
-  multiValue:  (b: object) => ({ ...b, background: '#1F2E4A' }),
-  multiValueLabel: (b: object) => ({ ...b, color: '#F0F2F5' }),
-  input:   (b: object) => ({ ...b, color: '#F0F2F5' }),
-};
 
 function StatusBadge({ status }: { status: BuildStatus }) {
   const cls = styles[`status${status}`] ?? '';
@@ -94,8 +86,7 @@ export default function HistoryTable({ records, loading }: Props) {
         <button
           data-rt-ignore-row-click
           onClick={() => setLogBuild(r)}
-          style={{ background: 'none', border: '1px solid rgba(255,255,255,0.08)', color: '#A8B8CC',
-            padding: '3px 10px', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}
+          className={moved.s1}
         >
           View Log
         </button>
@@ -111,7 +102,7 @@ export default function HistoryTable({ records, loading }: Props) {
         theme={theme}
         animationProps={{ isLoading: loading, animateOnLoad: true }}
         sortProps={{ initialSortColumn: 'started', initialSortDirection: 'desc' }}
-        noDataComponent={<p style={{ color: '#637389', padding: 24 }}>No builds found.</p>}
+        noDataComponent={<p className={moved.s2}>No builds found.</p>}
       />
 
       {/* Log drawer */}

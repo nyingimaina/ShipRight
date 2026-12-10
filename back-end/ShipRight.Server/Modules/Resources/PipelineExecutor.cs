@@ -51,10 +51,7 @@ public static class PipelineExecutor
                     break;
 
                 case PipelineStepType.Script:
-                    if (step.ScriptResourceId is null)
-                    {
-                        errors.Add($"Script step '{step.Label ?? "unnamed"}' is missing ScriptResourceId.");
-                    }
+                    errors.Add(ScriptsRemoved.Step(step.Label));
                     break;
             }
         }
@@ -70,50 +67,4 @@ public static class PipelineExecutor
 
         return errors;
     }
-
-    public static PipelineStepGroups GroupStepsByPosition(List<PipelineStep> steps)
-    {
-        var groups = new PipelineStepGroups();
-        var buildIdx = steps.FindIndex(s => s.Type == PipelineStepType.Build);
-        var pushIdx = steps.FindIndex(s => s.Type == PipelineStepType.Push);
-        var deployIdx = steps.FindIndex(s => s.Type == PipelineStepType.Deploy);
-
-        foreach (var step in steps)
-        {
-            if (step.Type != PipelineStepType.Script) continue;
-
-            var stepIdx = steps.IndexOf(step);
-
-            if (buildIdx >= 0 && stepIdx < buildIdx)
-            {
-                groups.PreBuild.Add(step);
-            }
-            else if (pushIdx >= 0 && stepIdx < pushIdx)
-            {
-                groups.PrePush.Add(step);
-            }
-            else if (deployIdx >= 0 && stepIdx < deployIdx)
-            {
-                groups.PreDeploy.Add(step);
-            }
-            else if (buildIdx < 0 && pushIdx < 0 && deployIdx < 0)
-            {
-                groups.PreBuild.Add(step);
-            }
-            else
-            {
-                groups.PostDeploy.Add(step);
-            }
-        }
-
-        return groups;
-    }
-}
-
-public class PipelineStepGroups
-{
-    public List<PipelineStep> PreBuild { get; } = [];
-    public List<PipelineStep> PrePush { get; } = [];
-    public List<PipelineStep> PreDeploy { get; } = [];
-    public List<PipelineStep> PostDeploy { get; } = [];
 }

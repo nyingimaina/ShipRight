@@ -12,6 +12,12 @@ public static class FsUpload
 
     public sealed record Result(string? Path, string? Error, int Status);
 
+    /// <summary>As <see cref="Save"/>, but refuses a folder given relative to wherever ShipRight happens to run.</summary>
+    public static Result SaveToFullPath(string? directory, string? fileName, Stream content, long length) =>
+        !string.IsNullOrWhiteSpace(directory) && !Path.IsPathRooted(directory)
+            ? new(null, "Give the full path of the folder to upload into.", 400)
+            : Save(directory, fileName, content, length);
+
     public static Result Save(string? directory, string? fileName, Stream content, long length)
     {
         if (string.IsNullOrWhiteSpace(directory))

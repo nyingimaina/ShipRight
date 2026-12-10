@@ -10,6 +10,7 @@ import { useInRootShell } from "@/shared/layout/ShellContext";
 import CompanySwitcher from "./CompanySwitcher";
 import InstallBanner from "@/shared/pwa/InstallBanner";
 import { visibleMenu } from "./menu";
+import CommandPalette from "./CommandPalette";
 
 interface Props {
   children: React.ReactNode;
@@ -82,6 +83,7 @@ export default function AppShell({ children }: Props) {
           </div>
         }
       />
+      <CommandPalette mode={mode} isAdmin={isAdmin} />
       <main className={styles.content}>
         <div className={styles.page}>{children}</div>
       </main>

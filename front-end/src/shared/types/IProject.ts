@@ -149,7 +149,7 @@ export const emptyProjectInput = (): IProjectInput => ({
   services: [{ name: '', versionFilePath: '', buildContextPath: '', dockerImageName: '', dockerRegistry: '', composeServiceName: '', dockerUsername: '', dockerPassword: '' }],
   gitRepos: [],
   wsl: { workingDir: '' },
-  server: { host: '', username: 'ubuntu', sshKeyPath: '', remoteWorkingDir: '', rebuildScript: 'rebuild.sh', deployMode: 'GitScript' },
+  server: { host: '', username: 'ubuntu', sshKeyPath: '', remoteWorkingDir: '', rebuildScript: 'rebuild.sh', deployMode: 'GitCompose' },
   gitPushTimeoutSeconds: 600,
   timeZone: 'UTC',
   localCachePruneKeepGb: 5,

@@ -4,6 +4,7 @@ import ZestTextbox from 'jattac.libs.web.zest-textbox';
 import ZestFileUpload from 'jattac.libs.web.zest-file-upload';
 import TagsInput from '@/shared/components/TagsInput';
 import styles from '@/pages/Styles/Resources.module.css';
+import moved from './KeyFileForm.moved.module.css';
 
 export const MAX_KEY_FILE_NAME = 200;
 export const MAX_KEY_FILE_BYTES = 64 * 1024;
@@ -110,7 +111,7 @@ export default function KeyFileForm({ initial, isEdit, allTags = [], externalErr
     <div>
       <div className={styles.formRow}>
         <label className={styles.label} htmlFor="key-file-name">
-          Name <span style={{ color: '#C9A84C' }}>*</span>
+          Name <span className={moved.s1}>*</span>
         </label>
         <ZestTextbox
           id="key-file-name"
@@ -121,13 +122,13 @@ export default function KeyFileForm({ initial, isEdit, allTags = [], externalErr
           zest={{ stretch: true }}
         />
         {shownErrors.name && (
-          <p role="alert" style={{ margin: '4px 0 0', fontSize: 12, color: '#FF6B6B' }}>{shownErrors.name}</p>
+          <p role="alert" className={moved.s2}>{shownErrors.name}</p>
         )}
       </div>
 
       <div className={styles.formRow}>
         <label className={styles.label}>
-          Private key file (.pem) {!isEdit && <span style={{ color: '#C9A84C' }}>*</span>}
+          Private key file (.pem) {!isEdit && <span className={moved.s1}>*</span>}
         </label>
         <ZestFileUpload
           label={isEdit ? 'Replace private key file' : 'Choose private key file'}
@@ -142,7 +143,7 @@ export default function KeyFileForm({ initial, isEdit, allTags = [], externalErr
           <p className={styles.cardDetail}>Leave empty to keep the stored key; choose a file to replace it.</p>
         )}
         {shownErrors.content && (
-          <p role="alert" style={{ margin: '4px 0 0', fontSize: 12, color: '#FF6B6B' }}>{shownErrors.content}</p>
+          <p role="alert" className={moved.s2}>{shownErrors.content}</p>
         )}
       </div>
 

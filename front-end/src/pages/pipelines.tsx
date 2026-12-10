@@ -13,6 +13,7 @@ import { api } from '@/shared/ApiService';
 import type { IPipelineResource, IPipelineStep, IProject } from '@/shared/types/IProject';
 import type { IServiceVersion } from '@/shared/types/IBuildRecord';
 import styles from './Styles/Pipelines.module.css';
+import AppEmptyState from '@/shared/components/ui/AppEmptyState';
 
 const STEP_ICONS: Record<string, string> = {
   Script: '📜',
@@ -289,18 +290,13 @@ export default function PipelinesPage() {
                 </div>
               </div>
             ))}
-            {!loading && filteredPipelines.length === 0 && (
-              <p className={styles.empty}>
-                {filterProjectId
-                  ? 'No pipelines for the selected project.'
-                  : <>No pipelines configured.{' '}
-                    <button onClick={openNew}
-                      style={{ background: 'none', border: 'none', color: '#C9A84C', cursor: 'pointer', minHeight: 44, padding: '0 8px' }}>
-                      Create one
-                    </button>.</>
-                }
-              </p>
-            )}
+            {!loading && filteredPipelines.length === 0 && (filterProjectId ? (
+              <p className={styles.empty}>No pipelines for the selected project.</p>
+            ) : (
+              <AppEmptyState title="No pipelines yet" action={{ label: 'Create a pipeline', onClick: openNew }}>
+                A pipeline chooses which release steps run: build, push and deploy. Most projects work without one.
+              </AppEmptyState>
+            ))}
           </div>
         </ZestResponsiveLayout>
       </AppShell>

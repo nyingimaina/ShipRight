@@ -1,0 +1,4 @@
+.s1.s1 { flex-direction: row; align-items: center; gap: 10px; }
+.s2.s2 { margin-bottom: 0; }
+.s3.s3 { accent-color: var(--accent); width: 16px; height: 16px; }
+.s4.s4 { background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-medium); border-radius: 6px; padding: 6px 10px; width: 100%; }
