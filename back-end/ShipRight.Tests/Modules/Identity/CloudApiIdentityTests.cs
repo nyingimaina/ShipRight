@@ -234,13 +234,11 @@ public class CloudApiIdentityTests
     [DataRow("POST", "/api/builds/start")]
     [DataRow("GET", "/api/servers")]
     [DataRow("POST", "/api/servers")]
-    [DataRow("GET", "/api/resources/scripts")]
     [DataRow("GET", "/api/resources/credentials")]
     [DataRow("GET", "/api/team")]
     [DataRow("POST", "/api/team")]
     [DataRow("GET", "/api/scheduler/history")]
     [DataRow("GET", "/api/watch-branch/history")]
-    [DataRow("GET", "/api/fs/list")]
     [DataRow("GET", "/api/auth/me")]
     [DataRow("POST", "/api/auth/change-password")]
     [DataRow("POST", "/api/system/shutdown")]
@@ -251,6 +249,17 @@ public class CloudApiIdentityTests
 
         Assert.AreEqual(HttpStatusCode.Unauthorized, result.Status, $"{method} {url}");
         Assert.AreEqual("Sign in required.", result.Text("message"));
+    }
+
+    [DataTestMethod]
+    [DataRow("/api/resources/scripts")]
+    [DataRow("/api/fs/list")]
+    public async Task RemovedAndDesktopOnlyRoutes_ServeNoData(string url)
+    {
+        // Not mounted when hosted, so at most the web page answers. Data would come back as JSON.
+        var result = await Factory.NewClient().Get(url);
+
+        Assert.IsFalse(result.Body.TrimStart().StartsWith('{') || result.Body.TrimStart().StartsWith('['), url);
     }
 
     [TestMethod]

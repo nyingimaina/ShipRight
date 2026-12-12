@@ -2,6 +2,28 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.25.0 - no user-written scripts, safer server commands, and a simpler app
+
+**ShipRight no longer runs scripts a person wrote.** Script resources can no longer be created, pipeline script steps
+are refused, and the script deploy mode is refused with a message to choose GitCompose or EnvCompose. Scripts already
+in storage remain there, unused. The decision is recorded as BRS section 21.
+
+**Values that reach a server command are allow-listed.** Container names, database user and name, deploy folder,
+branch and service are checked against permitted shapes, and database passwords are escaped before they reach a
+command.
+
+**The desktop app refuses API calls from other websites**, using `Origin` and `Sec-Fetch-Site`.
+
+**Hosted file paths from a request are not trusted.** A path is accepted only when ShipRight made the key for the
+caller's company or the company already saved it; SQL files on the ShipRight server cannot be run. Each company now
+has its own backup key. The earlier shared key only reads older backups and is never exported.
+
+**Navigation is simpler.** A new home checklist, command palette, projects page and shared UI pieces; inline styles
+moved into CSS modules.
+
+Still open and recorded in the BRS: DNS-rebinding protection and desktop sign-in are deferred, and hosted build-path
+restrictions block only system and ShipRight folders.
+
 ## 4.24.0 - the database is proven, not guessed; env names can be re-read any time
 
 **A bare connection string no longer becomes SQL Server by itself.** A settings file that says
