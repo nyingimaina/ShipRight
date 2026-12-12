@@ -3,6 +3,35 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.25.0 - no user-written scripts, safer server commands, simpler navigation
+
+Result - deployed 2026-12-12 10:31 UTC as `r60-77e6c58` (commit `77e6c58`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.25.0` / `4.25.0`, `Cloud`, healthy (`startedAt` 10:31:05Z) |
+| Container | `shipright/app:r60-77e6c58`; previous `r58-c63d518` |
+| Migrations / data | unchanged; 5 existing projects / 19 builds loaded |
+| Release state | current `r60-77e6c58`, previous `r58-c63d518`, no attention |
+| Rollback | `r58-c63d518` |
+
+What changed:
+
+- **User-written scripts are gone.** Script resources cannot be created, pipeline script steps are refused, and the
+  script deploy mode points to GitCompose or EnvCompose. Saved scripts stay in storage, unused (BRS section 21).
+- **Command values are allow-listed** (container, database user/name, deploy folder, branch, service) and database
+  passwords are escaped before they reach a command.
+- **The desktop app refuses cross-site API calls** using `Origin` and `Sec-Fetch-Site`.
+- **Hosted paths are not trusted.** A request path is accepted only when ShipRight made the key for the caller's
+  company or the company saved it; SQL files on the server cannot be run. Each company now has its own backup key;
+  the old shared key only reads older backups and is never exported.
+- **Navigation**: home checklist, command palette, projects page, shared UI pieces; inline styles moved to CSS modules.
+
+Interruptions, for the record: two earlier attempts stopped when the local control plane was shut down through the
+API mid-build (phase `Building`, around 8 minutes in). One image (`r59-77e6c58`) had already been built. `recover`
+cleared the interrupted state both times; the final attempt built, started, verified and switched in ~6 minutes.
+No `DataReader` or startup errors in the new container's logs.
+
 ## 4.24.0 - the database is proven, and env names can be re-read
 
 Result - deployed 2026-12-08 12:58 UTC as `r58-c63d518` (commit `c63d518`):
