@@ -3,6 +3,30 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.25.1 - a running deploy's status and log survive a refresh
+
+Result - deployed 2026-12-13 11:21 UTC as `r61-70f0004` (commit `70f0004`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.25.1` / `4.25.1`, `Cloud`, healthy (`startedAt` 11:21:36Z) |
+| Container | `shipright/app:r61-70f0004`; previous `r60-77e6c58` |
+| Migrations / data | unchanged |
+| Release state | current `r61-70f0004`, previous `r60-77e6c58`, no attention |
+| Rollback | `r60-77e6c58` |
+
+What changed:
+
+- The deploy record is saved while it runs (at most every two seconds or twenty lines, and at every step), so the log
+  is readable after a reload instead of an empty box.
+- The Direct Deploy card finds an active build for the project on load, reattaches to it, disables the deploy action
+  and polls the persisted log every few seconds.
+- A service that cannot start because a port is taken names the port and the next step; compose stderr is read for
+  start/stop.
+
+First attempt built the image but lost SSH at the final swap (`NewStarted`). `recover` rolled back to `r60`; the retry
+built and swapped in ~8 minutes, and `recover` was not needed again.
+
 ## 4.25.0 - no user-written scripts, safer server commands, simpler navigation
 
 Result - deployed 2026-12-12 10:31 UTC as `r60-77e6c58` (commit `77e6c58`):
