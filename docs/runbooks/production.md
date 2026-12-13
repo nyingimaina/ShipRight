@@ -3,6 +3,31 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.28.0 - cancel a deploy, and recover from one whose task cannot be reached
+
+Result - deployed 2026-12-13 13:38 UTC as `r64-854dae4` (commit `854dae4`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.28.0` / `4.28.0`, `Cloud`, healthy (`startedAt` 13:38:51Z) |
+| Container | `shipright/app:r64-854dae4`; previous `r63-bbc1adb` |
+| Migrations / data | unchanged |
+| Release state | current `r64-854dae4`, previous `r63-bbc1adb`, no attention |
+| Rollback | `r63-bbc1adb` |
+
+What changed:
+
+- **Cancel deploy** while a deploy runs: two clicks, stops at the next safe point, records the build as `Aborted`, leaves
+  the running release untouched. A lease now carries a token, so the cancel reaches the exact task holding the lock.
+- **Force recover** in the attention banner: cancels an abandoned task, drops its lease, then runs the normal recovery.
+  Previously a half-open connection held the lock and `Recover` only answered “busy”.
+- The SSH reader has a 20-minute idle limit, and a cancelled stream disconnects before `EndExecute`, so a half-open
+  socket can neither hang a deploy nor keep it waiting after cancel.
+
+Motivation: a Lucent deploy sat in `Deploying`/`building` with no remote process; the SSH channel was half-open and the
+lock was held forever. Restarting the app cleared it (build marked `Interrupted`), and the redeploy worked after the
+recovery.
+
 ## 4.27.0 - clear the build cache instead of refusing, and a quiet manual action
 
 Result - deployed 2026-12-13 12:48 UTC as `r63-bbc1adb` (commit `bbc1adb`):
