@@ -103,7 +103,7 @@ public class JitEnvDeployTests
         Assert.IsTrue(remote.Events.IndexOf("env-written") < remote.Events.IndexOf("config"), "written before compose first reads it");
         Assert.IsTrue(remote.Events.IndexOf("env-written") > remote.Events.IndexOf("checkout:aaaaaaa"), "after the disposable checkout, so the clean step cannot remove it");
 
-        var compose = remote.Commands.Where(c => c.Contains("docker compose -p")).ToList();
+        var compose = remote.Commands.Where(c => c.Contains("docker compose -p")).Select(FakeRemote.WithoutBuildLock).ToList();
         Assert.IsTrue(compose.Count > 5);
         Assert.IsTrue(compose.All(c => c.Contains($"--env-file '{EnvPath}'")), string.Join("\n", compose.Where(c => !c.Contains("--env-file"))));
     }

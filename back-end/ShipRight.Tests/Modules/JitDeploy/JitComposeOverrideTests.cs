@@ -206,7 +206,7 @@ public class JitComposeOverrideTests
     public async Task EveryComposeCommandOfTheDeploy_UsesBothFiles()
     {
         var (_, remote) = await Deploy(Req());
-        var compose = remote.Commands.Where(c => c.Contains("docker compose -p")).ToList();
+        var compose = remote.Commands.Where(c => c.Contains("docker compose -p")).Select(FakeRemote.WithoutBuildLock).ToList();
         Assert.IsTrue(compose.Count > 5);
         Assert.IsTrue(compose.All(c => c.Contains("-f 'docker-compose.yml' -f '/home/deploy/shop/.deploy-state/compose.override.yml'")));
     }

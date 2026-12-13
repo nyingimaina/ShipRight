@@ -111,6 +111,16 @@ public sealed class FakeRemote : ISshRunner
 
     private static string Short(string sha) => sha[..7];
 
+    /// <summary>The command inside the server-side build wrapper, with the shell escaping undone, for assertions.</summary>
+    public static string WithoutBuildLock(string command)
+    {
+        const string marker = "setsid sh -c '";
+        if (!command.Contains(marker, StringComparison.Ordinal)) return command;
+        var start = command.IndexOf(marker, StringComparison.Ordinal) + marker.Length;
+        var end = command.IndexOf("' & child=$!", start, StringComparison.Ordinal);
+        return end > start ? command[start..end].Replace("'\\''", "'") : command;
+    }
+
     private (int, string[]) Ok(params string[] lines) => (0, lines);
     private (int, string[]) Fail(params string[] lines) => (1, lines);
 

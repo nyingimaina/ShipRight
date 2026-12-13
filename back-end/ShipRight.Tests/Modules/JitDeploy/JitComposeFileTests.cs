@@ -111,7 +111,7 @@ public class JitComposeFileTests
         var r = await new JitDeployer(remote, new FakeClock(), new JitDeployLock()).DeployAsync(Req("deploy/docker-compose.yml"), _ => Task.CompletedTask);
         Assert.AreEqual(JitOutcome.Deployed, r.Outcome, r.Message);
 
-        var compose = remote.Commands.Where(c => c.Contains("docker compose -p")).ToList();
+        var compose = remote.Commands.Where(c => c.Contains("docker compose -p")).Select(FakeRemote.WithoutBuildLock).ToList();
         Assert.IsTrue(compose.Count > 5);
         Assert.IsTrue(compose.All(c => c.Contains("-f 'deploy/docker-compose.yml'")), string.Join("\n", compose.Where(c => !c.Contains("-f 'deploy/"))));
     }

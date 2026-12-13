@@ -128,6 +128,25 @@ public class SerializedDatabaseHelperTests
     }
 
     [TestMethod]
+    public async Task AnOpenDataReader_IsTreatedAsALostConnection_AndRetriedOnAFreshOne()
+    {
+        var created = 0;
+        var first = new ScriptedHelper
+        {
+            Execute = () => throw new InvalidOperationException(
+                "There is already an open DataReader associated with this Connection which must be closed first."),
+        };
+        var second = new ScriptedHelper();
+        var helper = new SerializedDatabaseHelper<Guid>(() => ++created == 1 ? first : second);
+
+        var result = await helper.ExecuteAsync("select 1");
+
+        Assert.AreEqual(1, result);
+        Assert.AreEqual(2, created, "the connection with the stray reader is replaced");
+        Assert.IsTrue(first.Disposed);
+    }
+
+    [TestMethod]
     public void ConnectionFailure_OnBegin_ReconnectsAndStartsTheTransaction()
     {
         var created = 0;

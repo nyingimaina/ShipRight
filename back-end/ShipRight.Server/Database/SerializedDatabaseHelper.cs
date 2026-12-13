@@ -193,6 +193,9 @@ public class SerializedDatabaseHelper<TIdentifier> : IDatabaseHelper<TIdentifier
 
         if (ex is InvalidOperationException invalid)
         {
+            // Some clients throw this type, not their own, when a reader was left open by an earlier operation.
+            if (invalid.Message.Contains("open DataReader", StringComparison.OrdinalIgnoreCase)) return true;
+
             return invalid.Message.Contains("connection is not open", StringComparison.OrdinalIgnoreCase)
                 || invalid.Message.Contains("connection must be valid", StringComparison.OrdinalIgnoreCase)
                 || invalid.Message.Contains("connection was not open", StringComparison.OrdinalIgnoreCase)
