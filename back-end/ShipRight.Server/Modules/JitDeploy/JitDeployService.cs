@@ -76,8 +76,7 @@ public sealed class JitDeployService(
 
         return _locks.Cancel(JitDeployLock.KeyFor(target))
             ? (true, "Cancelling the deploy. It stops at the next safe point.")
-            : (false, "No deploy of this project is running.");
-    }
+            : (false, "No deploy of this project is running.");    }
 
     /// <summary>
     /// Drops a deploy whose task can no longer be reached (a half-open connection), then runs the normal recovery.

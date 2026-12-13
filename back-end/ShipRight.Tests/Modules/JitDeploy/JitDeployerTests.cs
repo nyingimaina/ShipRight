@@ -260,6 +260,19 @@ public class JitDeployerTests
     }
 
     [TestMethod]
+    public async Task ABuildStillRunningOnTheServer_StopsBeforeStartingAnother()
+    {
+        var rig = new Rig();
+        rig.Remote.BuildLockHeld = true;
+
+        var r = await rig.Deploy();
+
+        Assert.AreEqual(JitOutcome.FailedBeforeChange, r.Outcome);
+        StringAssert.Contains(r.Message, "already running");
+        Assert.IsFalse(rig.Remote.Events.Any(e => e.StartsWith("build:")), "no second build may start");
+    }
+
+    [TestMethod]
     public async Task AnUnreachableRepository_StopsBeforeAnyChange()
     {
         var rig = new Rig();

@@ -94,6 +94,10 @@ export default function JitDeployCard({ projectId }: Props) {
   const [processes, setProcesses] = useState<JitProcessView | null>(null);
   const [processBusy, setProcessBusy] = useState(false);
   const [confirmStop, setConfirmStop] = useState<number | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [serverBusy, setServerBusy] = useState(false);
+  const [checkingServer, setCheckingServer] = useState(true);
+  const deployClick = useRef(false);
   const [envFinding, setEnvFinding] = useState(false);
   const [envFindNote, setEnvFindNote] = useState<string | null>(null);
   // The settings are a place you visit, not the page you land on: folded once the project is set up, open until then.
@@ -239,12 +243,29 @@ export default function JitDeployCard({ projectId }: Props) {
     }
   };
 
+  /** Asks the server whether a build is still running, before the Deploy button can be pressed. */
+  const checkServerIdle = useCallback(async () => {
+    if (!saved.enabled) { setCheckingServer(false); setServerBusy(false); return; }
+    setCheckingServer(true);
+    try {
+      const view = await api.get<JitProcessView>(`${base}/processes`);
+      setProcesses(view);
+      setServerBusy(view.processes.length > 0);
+    } catch {
+      // If the check cannot run, do not block the person: the server's preflight refuses a second build anyway.
+      setServerBusy(false);
+    } finally { setCheckingServer(false); }
+  }, [base, saved.enabled]);
+
+  useEffect(() => { void checkServerIdle(); }, [checkServerIdle]);
+
   /** Lists the Docker Compose / BuildKit processes on the server that belong to this project. */
   const loadProcesses = async () => {
     setProcessBusy(true);
     try {
       const view = await api.get<JitProcessView>(`${base}/processes`);
       setProcesses(view);
+      setServerBusy(view.processes.length > 0);
       setConfirmStop(null);
     } catch (e) {
       setProcesses(null);
@@ -386,12 +407,17 @@ export default function JitDeployCard({ projectId }: Props) {
             });
           loadServer();
           void loadLegacy();
+          deployClick.current = false;
+          setStarting(false);
+          void checkServerIdle();
         }
       } catch { /* ignore a malformed event */ }
     };
     es.onerror = () => {
-      if (es.readyState === EventSource.CLOSED)
-        setOp(o => ({ ...o, status: 'error', message: 'Lost the live connection to the server. It may still be working: check the releases below in a moment.' }));
+      if (es.readyState === EventSource.CLOSED) {
+        setOp(o => ({ ...o, status: 'error', message: 'Lost the live connection to the server. It may still be working: the server keeps the build locked, and Show server activity can stop it.' }));
+        void checkServerIdle();
+      }
     };
   };
 
@@ -450,6 +476,7 @@ export default function JitDeployCard({ projectId }: Props) {
   }, [op.status, activeBuildId]);
 
   const start = async (path: string, body: unknown) => {
+    if (!deployClick.current) { deployClick.current = true; setStarting(true); }
     esRef.current?.close();
     setConfirmTag(null);
     setConfirmRestart(false);
@@ -463,6 +490,7 @@ export default function JitDeployCard({ projectId }: Props) {
       const res = await api.post<{ buildId: string; diagnosticsUrl?: string | null }>(path, body);
       setDiagnosticsUrl(res.diagnosticsUrl ?? null);
       stream(res.buildId);
+      setStarting(false);
     } catch (e) {
       const err = e as { message?: string; diagnosticsUrl?: string | null };
       const message = err?.message ?? 'Could not start.';
@@ -470,6 +498,8 @@ export default function JitDeployCard({ projectId }: Props) {
       setAttempt({ message, url: err?.diagnosticsUrl ?? null });
       if (err?.diagnosticsUrl) setDiagnosticsUrl(err.diagnosticsUrl);
       toast.error(message);
+      deployClick.current = false;
+      setStarting(false);
     }
   };
 
@@ -521,6 +551,9 @@ export default function JitDeployCard({ projectId }: Props) {
   };
 
   const askDeploy = async (path: string, body: unknown) => {
+    if (deployClick.current) return;
+    deployClick.current = true;
+    setStarting(true);
     try {
       const found = await api.get<EnvDuplicatesResponse>(`${base}/env-duplicates`);
       if (!found.skipped && found.duplicates.length > 0) {
@@ -554,7 +587,8 @@ export default function JitDeployCard({ projectId }: Props) {
   const running = op.status === 'running';
   const legacyNames = Object.entries(legacyPick).filter(([, on]) => on).map(([name]) => name);
   const needsAttention = releases?.needsAttention === true;
-  const canDeploy = saved.enabled && !dirty && !running && !dryRunning && !needsAttention;
+  const canDeploy = saved.enabled && !dirty && !running && !dryRunning && !needsAttention
+    && !starting && !serverBusy && !checkingServer;
   const canRestart = saved.enabled && !running && !dryRunning && !needsAttention && !!releases?.currentTag;
   const canDryRun = saved.enabled && !dirty && !running && !dryRunning;
   const effectiveRestart = (service: string, dependent: string, fallback: boolean) =>
@@ -963,6 +997,14 @@ export default function JitDeployCard({ projectId }: Props) {
               Deploy now
             </ZestButton>
             {dirty && <span className={styles.muted}>Save your settings before deploying.</span>}
+            {checkingServer && <span className={styles.muted}>Checking the server for a build that is still running…</span>}
+            {!checkingServer && serverBusy && (
+              <span className={styles.muted}>
+                A build is still running on the server
+                {processes?.processes.length ? ` (PID ${processes.processes.map(process => process.pid).join(', ')})` : ''}.
+                {' '}Stop it under Show server activity, then deploy.
+              </span>
+            )}
             {dryRunning && <span className={styles.muted}>Checking what a deploy would do. Nothing on the server is being changed.</span>}
           </div>
 
@@ -1179,7 +1221,7 @@ export default function JitDeployCard({ projectId }: Props) {
                 <ZestButton onClick={() => resolveDuplicates('server')} zest={{ ...NOBUSY, semanticType: 'approve' }}>Remove from server</ZestButton>
                 <ZestButton onClick={() => resolveDuplicates('project')} zest={{ ...NOBUSY, semanticType: 'edit' }}>Remove from project</ZestButton>
                 <ZestButton onClick={() => resolveDuplicates('none')} zest={{ ...NOBUSY, semanticType: 'send' }}>Keep both and deploy</ZestButton>
-                <ZestButton onClick={() => { setDuplicates([]); setPendingDeploy(null); }} zest={{ ...NOBUSY, semanticType: 'cancel' }}>Cancel</ZestButton>
+                <ZestButton onClick={() => { setDuplicates([]); setPendingDeploy(null); deployClick.current = false; setStarting(false); }} zest={{ ...NOBUSY, semanticType: 'cancel' }}>Cancel</ZestButton>
               </div>
             </div>
           )}

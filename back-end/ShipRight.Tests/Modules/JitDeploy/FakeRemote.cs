@@ -48,6 +48,8 @@ public sealed class FakeRemote : ISshRunner
     public bool GitOk { get; set; } = true;
     public bool SyncOk { get; set; } = true;
     public bool BuildOk { get; set; } = true;
+    /// <summary>Pretend another build still holds the server-side lock.</summary>
+    public bool BuildLockHeld { get; set; }
     public bool KeepImagesAfterBuild { get; set; } = true;
     public string? OverrideYaml { get; private set; }
     public string? EnvContent { get; private set; }
@@ -173,6 +175,15 @@ public sealed class FakeRemote : ISshRunner
 
     private (int, string[]) Handle(string cmd)
     {
+        // The deployer wraps a build in a server-side lock. Tests care about the command inside, not the wrapper.
+        var marker = "setsid sh -c '";
+        if (cmd.Contains(marker, StringComparison.Ordinal))
+        {
+            var start = cmd.IndexOf(marker, StringComparison.Ordinal) + marker.Length;
+            var end = cmd.IndexOf("' & child=$!", start, StringComparison.Ordinal);
+            if (end > start) cmd = cmd[start..end].Replace("'\\''", "'");
+        }
+
         var prep = HandlePrepare(cmd);
         if (prep is not null) return prep.Value;
         var stack = HandleStack(cmd);
@@ -303,10 +314,20 @@ public sealed class FakeRemote : ISshRunner
             _lastConfigJson = ComposeJsonFor?.Invoke(Short(CheckedOut)) ?? RenderCompose(cmd);
             return Ok(_lastConfigJson.Split('\n'));
         }
+        if (cmd.Contains("[preflight] No build is running on this server."))
+        {
+            Events.Add("build-lock-check");
+            return BuildLockHeld
+                ? Fail("[preflight] A build is already running on this server (PID 4242). Stop it from Show server activity, then deploy again.")
+                : Ok("[preflight] No build is running on this server.");
+        }
         if (cmd.Contains("build --progress=plain"))
         {
             var names = Regex.Matches(cmd[(cmd.IndexOf("--progress=plain", StringComparison.Ordinal) + 16)..], @"'([^']+)'")
-                .Select(x => x.Groups[1].Value).ToList();
+                .Select(x => x.Groups[1].Value)
+                .Where(name => Stack.Any(service => service.Name == name))
+                .Distinct()
+                .ToList();
             Events.Add($"build:{string.Join(",", names)}");
             if (!BuildOk) return Fail(BuildFailureLines ?? ["ERROR: failed to solve: process \"/bin/sh -c npm ci\" did not complete successfully"]);
             if (KeepImagesAfterBuild)
@@ -378,6 +399,12 @@ public sealed class FakeRemote : ISshRunner
                 if (Running.ContainsValue(r)) continue;              // docker refuses to remove an image in use
                 if (Images.Remove(r)) Events.Add($"rm:{r}");
             }
+            return Ok();
+        }
+
+        if (cmd.Contains("build.child"))
+        {
+            Events.Add("stop-remote-build");
             return Ok();
         }
 

@@ -2,6 +2,21 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.30.0 - one build at a time, even when a connection dies
+
+**A server-side lock, not just an in-memory one.** The build runs under `flock` in the project's state folder. A second
+deploy is refused before it starts, with the holder's PID; it no longer queues behind a build that ShipRight lost track
+of. The lock also works across ShipRight restarts and other machines.
+
+**The build survives a dropped client, and can still be stopped.** The lock wrapper ignores `HUP`, so losing the SSH
+connection no longer releases the lock while the build continues. Cancel/`TERM` kills the build's own process group,
+and a cancel now also stops the remote build, not only the control-plane task. A failure or timeout does the same,
+best effort, before the deploy is reported failed.
+
+**The Deploy button knows.** It starts disabled while ShipRight asks the server whether a build is still running, stays
+disabled while one is (naming the PID), and locks on the first click until that deploy ends or is cancelled — no rage
+clicks, no second build.
+
 ## 4.29.0 - see the builds running on the server, and stop an orphan
 
 **Server activity is visible without SSH.** Advanced settings now has **Show server activity**: the Docker Compose and

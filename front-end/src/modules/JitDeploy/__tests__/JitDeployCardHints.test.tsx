@@ -581,6 +581,29 @@ describe('cancelling a deploy', () => {
 });
 
 describe('server build processes', () => {
+  it('keeps Deploy disabled until the server reports no build', async () => {
+    processView = {
+      processes: [{ pid: 77, pgid: 77, command: 'docker compose -p p1 build', ageSeconds: 1200, orphan: true }],
+      deployRunning: false, error: null,
+    };
+    setup({ ...ON });
+
+    expect(await screen.findByText(/A build is still running on the server/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /deploy now/i })).toBeDisabled();
+  });
+
+  it('ignores a second click while the deploy is starting', async () => {
+    setup({ ...ON });
+    const deploy = await screen.findByRole('button', { name: /deploy now/i });
+    await waitFor(() => expect(deploy).toBeEnabled());
+
+    fireEvent.click(deploy);
+    fireEvent.click(deploy);
+
+    await waitFor(() => expect(
+      mockApi.post.mock.calls.filter(call => call[0] === '/api/jit/p1/deploy')).toHaveLength(1));
+  });
+
   it('are listed as orphans and can be stopped, two clicks', async () => {
     processView = {
       processes: [{
@@ -595,7 +618,7 @@ describe('server build processes', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /advanced settings/i }));
     fireEvent.click(screen.getByRole('button', { name: /show server activity/i }));
-    expect(await screen.findByText(/PID 42/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/PID 42/)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/orphan/).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: /^stop$/i }));

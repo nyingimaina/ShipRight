@@ -263,6 +263,20 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         private static string Tail(IEnumerable<string> lines, int n = 3) =>
             string.Join(" | ", lines.Select(l => l.Trim()).Where(l => l.Length > 0).TakeLast(n));
 
+        /// <summary>Stops the build the lock wrapper started, best effort, after a cancel or a lost connection.</summary>
+        private async Task StopRemoteBuildAsync()
+        {
+            try
+            {
+                var lines = new List<string>();
+                await _ssh.RunAsync(_t.Host, _t.Username, _t.SshKeyPath, JitCommands.StopRemoteBuild(_t),
+                    line => { lock (lines) lines.Add(line); return Task.CompletedTask; },
+                    _ => Task.CompletedTask, CancellationToken.None);
+                await Say("Stopped the build that was left running on the server.");
+            }
+            catch { /* the next deploy refuses on the lock instead */ }
+        }
+
         /// <summary>
         /// Checks free space. If a deploy would be refused, clears the Docker build cache once and checks again;
         /// running services and tagged images are never touched. Null when the deploy may continue.
@@ -808,6 +822,7 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             foreach (var (name, cmd) in new[]
             {
                 ("docker", JitCommands.CheckDocker()),
+                ("build lock", JitCommands.CheckBuildLock(_t)),
                 ("git access", WithKey(JitCommands.CheckGit(_req.RepoUrl))),
             })
             {
@@ -905,8 +920,27 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             var buildNames = _req.Services.Select(s => s.Name).ToList();
             await Say($"Building {string.Join(", ", buildNames)} (the running release keeps serving until every build has finished)…");
             var buildClock = global::System.Diagnostics.Stopwatch.StartNew();
-            var build = await Exec(JitCommands.Build(_ctx, buildNames, _bindings, tag, _s.BuildNice), true, ct, mergeStderr: true);
+            (int Exit, List<string> Lines) build;
+            try
+            {
+                build = await Exec(JitCommands.WithBuildLock(_t,
+                    JitCommands.Build(_ctx, buildNames, _bindings, tag, _s.BuildNice)), true, ct, mergeStderr: true);
+            }
+            catch (OperationCanceledException)
+            {
+                await StopRemoteBuildAsync();
+                throw;
+            }
+            catch (Exception)
+            {
+                // A dropped or half-open connection must not leave the build running behind the next attempt.
+                await StopRemoteBuildAsync();
+                throw;
+            }
             buildClock.Stop();
+            var lockMessage = build.Lines.FirstOrDefault(line =>
+                line.Contains("[build-lock]", StringComparison.Ordinal));
+            if (lockMessage is not null) return await FailBuildAsync(tag, lockMessage.Trim());
             if (build.Exit != 0) return await FailBuildAsync(tag, $"The build failed, so nothing was changed: {Tail(build.Lines)}{JitBuildAdvice.For(build.Lines)}");
 
             var check = await Exec(JitCommands.EnsureImagesExist(ExpectedRefs(tag)), false, ct);

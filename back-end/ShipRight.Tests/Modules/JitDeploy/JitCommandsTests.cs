@@ -75,6 +75,32 @@ public class JitCommandsTests
     }
 
     [TestMethod]
+    public void BuildLock_IsAServerSideFlock_WithTheHolderNamedAndASignalTrap()
+    {
+        var check = JitCommands.CheckBuildLock(Target);
+        StringAssert.Contains(check, "flock -n 9");
+        StringAssert.Contains(check, "A build is already running");
+        StringAssert.Contains(check, "build.pid");
+
+        var wrapped = JitCommands.WithBuildLock(Target, "echo build");
+        StringAssert.Contains(wrapped, "flock -n 9");
+        StringAssert.Contains(wrapped, "setsid sh -c");
+        StringAssert.Contains(wrapped, "trap '' HUP");
+        StringAssert.Contains(wrapped, "kill -TERM");
+        StringAssert.Contains(wrapped, "build.child");
+        AssertSafe(wrapped);
+    }
+
+    [TestMethod]
+    public void StopRemoteBuild_KillsOnlyTheRecordedBuildGroup()
+    {
+        var c = JitCommands.StopRemoteBuild(Target);
+        StringAssert.Contains(c, "build.child");
+        StringAssert.Contains(c, "kill -TERM");
+        AssertSafe(c);
+    }
+
+    [TestMethod]
     public void CheckGit_TriesTheRemoteWithATimeout_AndNeverEchoesTheUrl()
     {
         var url = "git@github.com:secret-org/r.git";

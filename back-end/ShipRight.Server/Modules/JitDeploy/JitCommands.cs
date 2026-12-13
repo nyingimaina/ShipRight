@@ -46,6 +46,57 @@ public static class JitCommands
     /// <summary>What is using the disk, for a message that tells a person what to do next. Read-only.</summary>
     public static string DiskUsage() => "docker system df 2>&1 | head -12";
 
+    private static string BuildLockFile(JitTarget t) => JitNames.Path(t.StateDir + "/build.lock");
+    private static string BuildPidFile(JitTarget t) => JitNames.Path(t.StateDir + "/build.pid");
+    private static string BuildChildFile(JitTarget t) => JitNames.Path(t.StateDir + "/build.child");
+
+    /// <summary>
+    /// Refuses before anything is built when a build is still running for this project, and names the process to stop.
+    /// The lock is a real <c>flock</c> on the server, so it also holds across ShipRight restarts and other machines.
+    /// </summary>
+    public static string CheckBuildLock(JitTarget t)
+    {
+        var dir = Q(JitNames.Path(t.StateDir));
+        var lockFile = Q(BuildLockFile(t));
+        var pidFile = Q(BuildPidFile(t));
+        return $"mkdir -p {dir} && exec 9>{lockFile} && " +
+               "if flock -n 9; then echo '[preflight] No build is running on this server.'; else " +
+               $"holder=$(cat {pidFile} 2>/dev/null); " +
+               "echo \"[preflight] A build is already running on this server (PID ${holder:-unknown}). Stop it from Show server activity, then deploy again.\"; exit 1; fi";
+    }
+
+    /// <summary>
+    /// Runs a build under a server-side lock. The shell ignores HUP, so losing the SSH client does not release the lock
+    /// while the build keeps running; Cancel/TERM kills the build's own process group. Exit 75 means someone else holds it.
+    /// </summary>
+    public static string WithBuildLock(JitTarget t, string buildCommand)
+    {
+        var dir = Q(JitNames.Path(t.StateDir));
+        var lockFile = Q(BuildLockFile(t));
+        var pidFile = Q(BuildPidFile(t));
+        var childFile = Q(BuildChildFile(t));
+        var child = Q(buildCommand);
+        return $"mkdir -p {dir} && trap '' HUP && exec 9>{lockFile} && " +
+               "if ! flock -n 9; then " +
+               $"holder=$(cat {pidFile} 2>/dev/null); " +
+               "echo \"[build-lock] Another build is already running on this server (PID ${holder:-unknown}). Stop it from Show server activity, then deploy again.\"; exit 75; fi && " +
+               $"echo $$ > {pidFile} && " +
+               $"setsid sh -c {child} & child=$!; echo $child > {childFile}; " +
+               "trap 'kill -TERM -- -$child 2>/dev/null; sleep 1; kill -KILL -- -$child 2>/dev/null; " +
+               $"rm -f {pidFile} {childFile}' TERM INT; " +
+               $"wait $child; rc=$?; rm -f {pidFile} {childFile}; exit $rc";
+    }
+
+    /// <summary>Kills the build that the lock wrapper started, if it is still there. Safe when nothing is running.</summary>
+    public static string StopRemoteBuild(JitTarget t)
+    {
+        var pidFile = Q(BuildPidFile(t));
+        var childFile = Q(BuildChildFile(t));
+        return $"if [ -f {childFile} ]; then p=$(cat {childFile}); " +
+               "kill -TERM -- -\"$p\" 2>/dev/null; sleep 2; kill -KILL -- -\"$p\" 2>/dev/null; fi; " +
+               $"rm -f {pidFile} {childFile}; true";
+    }
+
     /// <summary>Reports free space without creating or changing anything (a dry run must not even make the folder).</summary>
     public static string FreeDisk(JitTarget t)
     {
