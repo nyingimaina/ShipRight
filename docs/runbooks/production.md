@@ -3,6 +3,34 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.30.0 - one build at a time, and a Deploy button that cannot double-fire
+
+Result - deployed 2026-12-13 16:28 UTC as `r65-c97d180` (commit `c97d180`). Includes the 4.29.0 changes, which were
+built but not shipped separately.
+
+| Item | Value |
+|---|---|
+| Public health | `4.30.0` / `4.30.0`, `Cloud`, healthy (`startedAt` 16:28:20Z) |
+| Container | `shipright/app:r65-c97d180`; previous `r64-854dae4` |
+| Migrations / data | unchanged |
+| Release state | current `r65-c97d180`, previous `r64-854dae4`, no attention |
+| Rollback | `r64-854dae4` |
+
+What changed:
+
+- Builds run under a server-side `flock` in the project state folder; a second deploy is refused with the holder PID, and
+  the lock works across restarts and machines.
+- The lock wrapper ignores `HUP`, so a dropped SSH client no longer releases the lock while the build continues.
+  Cancel/TERM kills the build's process group; failure and timeout do the same best effort.
+- The Deploy button starts disabled until the server reports no running build, names the blocking PID, and locks on the
+  first click until the deploy ends or is cancelled.
+- `Show server activity` lists the project's Compose/BuildKit processes and can stop an orphan (4.29.0).
+- An “open DataReader” raised as `InvalidOperationException` is treated as a lost connection, so the next operation
+  recovers instead of failing repeatedly.
+
+Two attempts were interrupted when the local control plane was stopped mid-deploy. Recovery cleared the state each
+time; the final deploy built and swapped in ~16 minutes.
+
 ## 4.28.0 - cancel a deploy, and recover from one whose task cannot be reached
 
 Result - deployed 2026-12-13 13:38 UTC as `r64-854dae4` (commit `854dae4`):
