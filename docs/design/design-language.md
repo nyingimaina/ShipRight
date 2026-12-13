@@ -279,6 +279,7 @@ When a release needs ports held by containers ShipRight did not create:
 - Any long operation gets an explicit **Cancel**, two clicks, with the consequence stated (“the running release is left as it is”).
 - A cancelled operation ends in a named state (**Aborted**), not a permanent “in progress”.
 - When an operation’s task cannot be reached, offer **Force recover** behind a confirmation: it drops the abandoned task, then recovers. Say what it can interrupt.
+- **Show server activity** lists the build processes that belong to this project, marks ones no deploy owns as orphans, and allows a two-click **Stop** on a PID from a fresh listing only.
 
 ---
 

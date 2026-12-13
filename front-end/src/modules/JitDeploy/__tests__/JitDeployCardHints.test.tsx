@@ -46,6 +46,7 @@ let credentialList: unknown[] = [];
 let serviceHelpResp: unknown = null;
 let activeBuildId: string | null = null;
 let legacyView: unknown = { containers: [], stopped: [], error: null };
+let processView: unknown = { processes: [], deployRunning: false, error: null };
 let composeAudit: unknown = { path: 'docker-compose.yml', overrideOnly: false, ok: true, services: [], ports: [], variables: [], warnings: [] };
 const composeFound = {
   relativePath: 'deploy/docker-compose.yml', repoRoot: 'D:\\work\\shop',
@@ -59,6 +60,7 @@ function setup(config: Partial<JitConfig> = {}) {
       return { items: activeBuildId ? [{ id: activeBuildId }] : [] } as never;
     if (path.startsWith('/api/builds/')) return { status: 'Deploying', errorSummary: null } as never;
     if (path.endsWith('/legacy')) return legacyView as never;
+    if (path.endsWith('/processes')) return processView as never;
     if (path.endsWith('/config')) return { config: { ...DEFAULT_JIT_CONFIG, ...config }, services: [], problems: [], serviceHelp: serviceHelpResp } as never;
     if (path.endsWith('/releases')) return { phase: 'Idle', currentTag: null, previousTag: null, needsAttention: false, attention: null, error: null, releases: [] } as never;
     if (path.endsWith('/dependents')) return { pairs: [], note: null } as never;
@@ -81,6 +83,7 @@ beforeEach(() => {
   hints = hintsResp(); stacks = stacksResp(); credentialList = []; serviceHelpResp = null;
   activeBuildId = null;
   legacyView = { containers: [], stopped: [], error: null };
+  processView = { processes: [], deployRunning: false, error: null };
   composeAudit = { path: 'docker-compose.yml', overrideOnly: false, ok: true, services: [], ports: [], variables: [], warnings: [] };
   branches = { branches: ['main', 'dev'], defaultBranch: 'main', error: null };
 });
@@ -574,6 +577,31 @@ describe('cancelling a deploy', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes, cancel/i }));
 
     await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/cancel', {}));
+  });
+});
+
+describe('server build processes', () => {
+  it('are listed as orphans and can be stopped, two clicks', async () => {
+    processView = {
+      processes: [{
+        pid: 42, pgid: 42, command: 'docker compose -p p1 -f /home/u/app/docker-compose.yml build --progress=plain',
+        ageSeconds: 600, orphan: true,
+      }],
+      deployRunning: false, error: null,
+    };
+    setup({ ...ON });
+    mockApi.post.mockImplementation(async (path: string) =>
+      (path.endsWith('/processes/stop') ? { message: 'Stopped the build process 42.' } as never : {} as never));
+
+    fireEvent.click(await screen.findByRole('button', { name: /advanced settings/i }));
+    fireEvent.click(screen.getByRole('button', { name: /show server activity/i }));
+    expect(await screen.findByText(/PID 42/)).toBeInTheDocument();
+    expect(screen.getAllByText(/orphan/).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /^stop$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /stop it/i }));
+
+    await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/processes/stop', { pid: 42 }));
   });
 });
 

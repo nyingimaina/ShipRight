@@ -47,6 +47,12 @@ interface JitLegacyView {
   error: string | null;
 }
 
+interface JitProcessView {
+  processes: { pid: number; pgid: number; command: string; ageSeconds: number; orphan: boolean }[];
+  deployRunning: boolean;
+  error: string | null;
+}
+
 type OpStatus = 'idle' | 'running' | 'success' | 'error';
 
 /** This card tracks its own busy state, so ZestButton must not also lock itself after a click. */
@@ -85,6 +91,9 @@ export default function JitDeployCard({ projectId }: Props) {
   const [cleaningCache, setCleaningCache] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmForce, setConfirmForce] = useState(false);
+  const [processes, setProcesses] = useState<JitProcessView | null>(null);
+  const [processBusy, setProcessBusy] = useState(false);
+  const [confirmStop, setConfirmStop] = useState<number | null>(null);
   const [envFinding, setEnvFinding] = useState(false);
   const [envFindNote, setEnvFindNote] = useState<string | null>(null);
   // The settings are a place you visit, not the page you land on: folded once the project is set up, open until then.
@@ -228,6 +237,31 @@ export default function JitDeployCard({ projectId }: Props) {
     } catch (e) {
       toast.error((e as { message?: string })?.message ?? 'Could not cancel the deploy.');
     }
+  };
+
+  /** Lists the Docker Compose / BuildKit processes on the server that belong to this project. */
+  const loadProcesses = async () => {
+    setProcessBusy(true);
+    try {
+      const view = await api.get<JitProcessView>(`${base}/processes`);
+      setProcesses(view);
+      setConfirmStop(null);
+    } catch (e) {
+      setProcesses(null);
+      toast.error((e as { message?: string })?.message ?? 'Could not read the server.');
+    } finally { setProcessBusy(false); }
+  };
+
+  const stopProcess = async (pid: number) => {
+    setConfirmStop(null);
+    setProcessBusy(true);
+    try {
+      const r = await api.post<{ message: string }>(`${base}/processes/stop`, { pid });
+      toast.success(r?.message ?? 'Process stopped.');
+      await loadProcesses();
+    } catch (e) {
+      toast.error((e as { message?: string })?.message ?? 'Could not stop it.');
+    } finally { setProcessBusy(false); }
   };
 
   // Only looked up once building on the server is switched on, so a project that is off is left completely alone.
@@ -750,6 +784,57 @@ export default function JitDeployCard({ projectId }: Props) {
                 <span className={styles.muted}>
                   {' '}Frees disk space on the server by clearing the Docker build cache. Images and running services are not touched.
                 </span>
+              </div>
+
+              <div className={styles.mt14}>
+                <ZestButton onClick={loadProcesses} disabled={processBusy}
+                  zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm' } }}>
+                  {processBusy ? 'Reading…' : 'Show server activity'}
+                </ZestButton>
+                {processes && !processes.error && (
+                  <div className={styles.mt10}>
+                    {processes.processes.length === 0 ? (
+                      <p className={styles.muted}>No build processes for this project are running on the server.</p>
+                    ) : (
+                      <>
+                        <p className={styles.muted}>
+                          A build that no deploy owns is an orphan: stopping it ends that build only. Running services
+                          are not touched.
+                        </p>
+                        <ul className={styles.list}>
+                          {processes.processes.map(process => (
+                            <li key={process.pid} className={styles.legacyRow}>
+                              <span>
+                                PID {process.pid} · {Math.max(1, Math.round(process.ageSeconds / 60))} min
+                                {process.orphan && <span className={styles.legacyPorts}> · orphan</span>}
+                                {' · '}
+                                <span className={styles.legacyPorts} title={process.command}>
+                                  {process.command.length > 110 ? `${process.command.slice(0, 110)}…` : process.command}
+                                </span>
+                              </span>
+                              {confirmStop === process.pid ? (
+                                <span>
+                                  <ZestButton onClick={() => stopProcess(process.pid)} disabled={processBusy}
+                                    zest={{ ...NOBUSY, buttonStyle: 'outline', visualOptions: { size: 'sm', variant: 'danger' } }}>
+                                    Stop it
+                                  </ZestButton>{' '}
+                                  <ZestButton onClick={() => setConfirmStop(null)}
+                                    zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm' } }}>Keep it</ZestButton>
+                                </span>
+                              ) : (
+                                <ZestButton onClick={() => setConfirmStop(process.pid)} disabled={processBusy}
+                                  zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm', variant: 'danger' } }}>
+                                  Stop
+                                </ZestButton>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </div>
+                )}
+                {processes?.error && <p className={styles.bad}>{processes.error}</p>}
               </div>
             </div>
           )}

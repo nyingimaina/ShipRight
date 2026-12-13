@@ -36,6 +36,9 @@ public static class JitDeployRoutes
         app.MapPost("/api/jit/{id}/recover", (string id, JitRecoverOptions? options, ClaimsPrincipal user, JitDeployService svc) =>
             HandleRecoverAsync(id, options ?? new JitRecoverOptions(), Who(user), svc));
         app.MapPost("/api/jit/{id}/cancel", (string id, JitDeployService svc) => HandleCancelAsync(id, svc));
+        app.MapGet("/api/jit/{id}/processes", (string id, JitDeployService svc) => HandleProcessesAsync(id, svc));
+        app.MapPost("/api/jit/{id}/processes/stop", (string id, JitProcessStopRequest request, JitDeployService svc) =>
+            HandleStopProcessAsync(id, request, svc));
         app.MapPost("/api/jit/{id}/restart-all", (string id, ClaimsPrincipal user, JitDeployService svc) =>
             HandleRestartAllAsync(id, Who(user), svc));
         app.MapPost("/api/jit/{id}/rollback", (string id, RollbackRequest req, ClaimsPrincipal user, JitDeployService svc) =>
@@ -149,6 +152,20 @@ public static class JitDeployRoutes
     internal static async Task<IResult> HandleCancelAsync(string id, JitDeployService svc)
     {
         var (ok, message) = await svc.CancelDeployAsync(id);
+        return ok ? Results.Ok(new { message }) : Results.BadRequest(Err(message));
+    }
+
+    /// <summary>Build processes on the server, so an orphan can be seen without an SSH session.</summary>
+    internal static async Task<IResult> HandleProcessesAsync(string id, JitDeployService svc)
+    {
+        var view = await svc.GetProcessesAsync(id);
+        return view.Error is null ? Results.Ok(view) : Results.BadRequest(Err(view.Error));
+    }
+
+    /// <summary>Stops one process from a fresh listing for this project.</summary>
+    internal static async Task<IResult> HandleStopProcessAsync(string id, JitProcessStopRequest request, JitDeployService svc)
+    {
+        var (ok, message) = await svc.StopProcessAsync(id, request.Pid);
         return ok ? Results.Ok(new { message }) : Results.BadRequest(Err(message));
     }
 

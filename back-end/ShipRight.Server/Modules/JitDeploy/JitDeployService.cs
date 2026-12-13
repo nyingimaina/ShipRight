@@ -31,6 +31,13 @@ public sealed record JitLegacyView(
     IReadOnlyList<LegacyStoppedRecord> Stopped,
     string? Error);
 
+public sealed record JitProcessView(
+    IReadOnlyList<JitProcess> Processes,
+    bool DeployRunning,
+    string? Error);
+
+public record JitProcessStopRequest(int Pid);
+
 public sealed record JitReleaseView(string Tag, string Sha, DateTime CreatedUtc, string? Message, bool IsCurrent, bool IsPrevious);
 
 public sealed record JitReleasesView(
@@ -405,6 +412,43 @@ public sealed class JitDeployService(
             var reclaimed = lines.FirstOrDefault(line =>
                 line.Contains("Total reclaimed space", StringComparison.OrdinalIgnoreCase));
             return (true, reclaimed?.Trim() is { Length: > 0 } message ? message : "Build cache cleared.");
+        }
+        catch (Exception ex) { return (false, $"Could not reach the server: {ex.Message}"); }
+    }
+
+    /// <summary>Build-related processes on the server, marked orphan when no tracked deploy owns them.</summary>
+    public async Task<JitProcessView> GetProcessesAsync(string projectId)
+    {
+        var project = await projects.GetByIdAsync(projectId);
+        if (project is null) return new([], false, $"Project '{projectId}' not found.");
+        var target = JitDeployMapper.TargetOf(project);
+        if (target is null) return new([], false, "Choose the server this project deploys to first.");
+
+        try
+        {
+            var cfg = await configs.GetAsync(projectId) ?? new JitDeployConfig();
+            var active = (await builds.QueryAsync(projectId, BuildStatus.Deploying.ToString(), null, null, null, 1, 1))
+                .FirstOrDefault();
+            var processes = await JitProcesses.ListAsync(ssh, target,
+                JitDeployMapper.ComposeProjectName(project, cfg), active?.StartedAt, CancellationToken.None);
+            return new(processes, active is not null, null);
+        }
+        catch (Exception ex) { return new([], false, $"Could not reach the server: {ex.Message}"); }
+    }
+
+    /// <summary>Stops one build process that a fresh listing still shows for this project.</summary>
+    public async Task<(bool Ok, string Message)> StopProcessAsync(string projectId, int pid)
+    {
+        var project = await projects.GetByIdAsync(projectId);
+        if (project is null) return (false, $"Project '{projectId}' not found.");
+        var target = JitDeployMapper.TargetOf(project);
+        if (target is null) return (false, "Choose the server this project deploys to first.");
+
+        try
+        {
+            var cfg = await configs.GetAsync(projectId) ?? new JitDeployConfig();
+            return await JitProcesses.StopAsync(ssh, target,
+                JitDeployMapper.ComposeProjectName(project, cfg), pid, CancellationToken.None);
         }
         catch (Exception ex) { return (false, $"Could not reach the server: {ex.Message}"); }
     }

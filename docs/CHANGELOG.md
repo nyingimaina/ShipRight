@@ -2,6 +2,18 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.29.0 - see the builds running on the server, and stop an orphan
+
+**Server activity is visible without SSH.** Advanced settings now has **Show server activity**: the Docker Compose and
+BuildKit processes that belong to this project, with PID, age and the command, and an **orphan** mark when no tracked
+deploy owns them. That is how an interrupted deploy’s build, still running on the server, becomes visible.
+
+**An orphan can be stopped, two clicks.** The stop targets the process group from a fresh listing; a PID that is not in
+that listing is refused, so the browser cannot name an arbitrary process. Running services are not touched.
+
+**Why this exists:** an interrupted deploy left its remote build running; it competed with the next attempt for the same
+1 GB machine, and stopping it by hand also killed the attempt that was waiting on the same BuildKit step.
+
 ## 4.28.0 - cancel a deploy, and recover from one that cannot be reached
 
 **A deploy can be cancelled.** While it runs, **Cancel deploy** stops it at the next safe point; the running release is
