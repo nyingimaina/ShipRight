@@ -3,6 +3,27 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.26.0 - take over a legacy deployment's ports, and give it back with one click
+
+Result - deployed 2026-12-13 11:48 UTC as `r62-bd684fb` (commit `bd684fb`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.26.0` / `4.26.0`, `Cloud`, healthy (`startedAt` 11:48:07Z) |
+| Container | `shipright/app:r62-bd684fb`; previous `r61-70f0004` |
+| Migrations / data | unchanged |
+| Release state | current `r62-bd684fb`, previous `r61-70f0004`, no attention |
+| Rollback | `r61-70f0004` |
+
+What changed:
+
+- The Direct Deploy card lists running containers on the server that this project's releases do not own, with images and
+  published ports. Ones whose ports the compose file needs are ticked; the rest are opt-in, with **Select all**.
+- Chosen containers are stopped after every image is built and just before the new release starts; on any later
+  failure they are started again before the failure is reported.
+- Stops are recorded in the deploy state and shown on the project page with a one-click **Turn legacy back on**.
+- Only names the server still sees as legacy containers are acted on; the browser cannot stop an arbitrary container.
+
 ## 4.25.1 - a running deploy's status and log survive a refresh
 
 Result - deployed 2026-12-13 11:21 UTC as `r61-70f0004` (commit `70f0004`):
