@@ -26,8 +26,14 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         if (held is null)
             return new(JitOutcome.Busy, "Another deploy of this project is already running. Wait for it to finish.");
 
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, held.Token);
         var run = new Run(ssh, clock, request, onLine);
-        var result = await run.DeployAsync(ct);
+        var result = await run.DeployAsync(linked.Token);
+        if (linked.IsCancellationRequested && result.Outcome == JitOutcome.FailedBeforeChange)
+        {
+            await run.RestoreLegacyAsync(CancellationToken.None);
+            return new(JitOutcome.Cancelled, "The deploy was cancelled.", result.Tag, result.Sha);
+        }
         // Whatever happened after the legacy containers were stopped, put them back before reporting a failure.
         // This must not depend on the deploy's token: it is often cancelled exactly when this is needed.
         if (!result.Success) await run.RestoreLegacyAsync(CancellationToken.None);
@@ -47,7 +53,8 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         if (held is null)
             return new(JitOutcome.Busy, "A deploy of this project is running, so there is nothing to recover right now.");
 
-        return await new Run(ssh, clock, request, onLine).RecoverAsync(ct);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, held.Token);
+        return await new Run(ssh, clock, request, onLine).RecoverAsync(linked.Token);
     }
 
     /// <summary>
@@ -73,7 +80,8 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         if (held is null)
             return new(JitOutcome.Busy, "Another deploy of this project is already running. Wait for it to finish.");
 
-        return await new Run(ssh, clock, request, onLine).RestartAllAsync(ct);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, held.Token);
+        return await new Run(ssh, clock, request, onLine).RestartAllAsync(linked.Token);
     }
 
     /// <summary>Whatever a server or a library says can contain a password or token; none of it may reach the log or the history.</summary>
@@ -98,7 +106,8 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         if (held is null)
             return new(JitOutcome.Busy, "Another deploy of this project is already running. Wait for it to finish.");
 
-        return await new Run(ssh, clock, request, onLine).RollbackToAsync(targetTag, ct);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, held.Token);
+        return await new Run(ssh, clock, request, onLine).RollbackToAsync(targetTag, linked.Token);
     }
 
     /// <summary>Builds every command once, so any unsafe or malformed value is refused before a single byte is sent.</summary>

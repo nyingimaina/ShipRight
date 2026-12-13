@@ -7,6 +7,9 @@ namespace ShipRight.Modules.JitDeploy;
 
 public record RollbackRequest(string? Tag);
 
+/// <summary>Force recovering drops a deploy whose task can no longer be reached, then recovers normally.</summary>
+public record JitRecoverOptions(bool Force = false);
+
 /// <summary>Endpoints for build-on-server deploys. They live under their own path, so no existing endpoint changes.</summary>
 public static class JitDeployRoutes
 {
@@ -30,8 +33,9 @@ public static class JitDeployRoutes
             HandleViewAttemptAsync(id, attemptId, projects, store));
         app.MapGet("/api/jit/{id}/network-check", (string id, IProjectStore projects, NetworkSnapshot snapshot, CancellationToken ct) =>
             HandleNetworkCheckAsync(id, projects, snapshot, ct));
-        app.MapPost("/api/jit/{id}/recover", (string id, ClaimsPrincipal user, JitDeployService svc) =>
-            HandleRecoverAsync(id, Who(user), svc));
+        app.MapPost("/api/jit/{id}/recover", (string id, JitRecoverOptions? options, ClaimsPrincipal user, JitDeployService svc) =>
+            HandleRecoverAsync(id, options ?? new JitRecoverOptions(), Who(user), svc));
+        app.MapPost("/api/jit/{id}/cancel", (string id, JitDeployService svc) => HandleCancelAsync(id, svc));
         app.MapPost("/api/jit/{id}/restart-all", (string id, ClaimsPrincipal user, JitDeployService svc) =>
             HandleRestartAllAsync(id, Who(user), svc));
         app.MapPost("/api/jit/{id}/rollback", (string id, RollbackRequest req, ClaimsPrincipal user, JitDeployService svc) =>
@@ -141,6 +145,13 @@ public static class JitDeployRoutes
         return ok ? Results.Ok(new { message }) : Results.BadRequest(Err(message));
     }
 
+    /// <summary>Stops the deploy that is running, at its next safe point.</summary>
+    internal static async Task<IResult> HandleCancelAsync(string id, JitDeployService svc)
+    {
+        var (ok, message) = await svc.CancelDeployAsync(id);
+        return ok ? Results.Ok(new { message }) : Results.BadRequest(Err(message));
+    }
+
     /// <summary>The same checks a deploy runs, on demand, without starting a build or changing the server.</summary>
     internal static async Task<IResult> HandleNetworkCheckAsync(
         string id, IProjectStore projects, NetworkSnapshot snapshot, CancellationToken ct)
@@ -156,8 +167,8 @@ public static class JitDeployRoutes
         return Results.Text(trace.Render(), "text/plain; charset=utf-8");
     }
 
-    internal static async Task<IResult> HandleRecoverAsync(string id, string? initiator, JitDeployService svc) =>
-        Started(await svc.StartRecoverAsync(id, initiator), "Recovery started");
+    internal static async Task<IResult> HandleRecoverAsync(string id, JitRecoverOptions options, string? initiator, JitDeployService svc) =>
+        Started(options.Force ? await svc.ForceRecoverAsync(id, initiator) : await svc.StartRecoverAsync(id, initiator), "Recovery started");
 
     internal static async Task<IResult> HandleRestartAllAsync(string id, string? initiator, JitDeployService svc) =>
         Started(await svc.StartRestartAllAsync(id, initiator), "Restart started");

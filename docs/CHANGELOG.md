@@ -2,6 +2,20 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.28.0 - cancel a deploy, and recover from one that cannot be reached
+
+**A deploy can be cancelled.** While it runs, **Cancel deploy** stops it at the next safe point; the running release is
+left as it is, the log says it was cancelled, and the build is recorded as **Aborted** instead of lingering as
+“Deploying”. The cancel asks the exact task that holds the project lock, not whatever happens to be running.
+
+**A stuck deploy can be recovered.** When a connection dies and its task can no longer be reached, the old task held
+the project lock forever and **Recover** only said “busy”. The attention banner now offers **Force recover** (two
+clicks): it cancels the abandoned task, drops its lease, then runs the normal recovery.
+
+**A half-open SSH connection can no longer hang a deploy.** Each read has a 20-minute idle limit; build output is
+continuous, so that much silence means the socket is dead. The deploy fails with a clear message instead of waiting
+forever.
+
 ## 4.27.0 - a refused deploy clears the build cache, and you can clear it yourself
 
 **A deploy that would be refused for disk space now clears the Docker build cache first and checks again.** It keeps

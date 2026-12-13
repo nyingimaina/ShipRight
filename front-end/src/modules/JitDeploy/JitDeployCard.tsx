@@ -83,6 +83,8 @@ export default function JitDeployCard({ projectId }: Props) {
   const [legacyPick, setLegacyPick] = useState<Record<string, boolean>>({});
   const [legacyBusy, setLegacyBusy] = useState(false);
   const [cleaningCache, setCleaningCache] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmForce, setConfirmForce] = useState(false);
   const [envFinding, setEnvFinding] = useState(false);
   const [envFindNote, setEnvFindNote] = useState<string | null>(null);
   // The settings are a place you visit, not the page you land on: folded once the project is set up, open until then.
@@ -215,6 +217,17 @@ export default function JitDeployCard({ projectId }: Props) {
     } catch (e) {
       toast.error((e as { message?: string })?.message ?? 'Could not clear the build cache.');
     } finally { setCleaningCache(false); }
+  };
+
+  /** Stops the deploy that is running; it finishes the current safe step and leaves the running release alone. */
+  const cancelDeploy = async () => {
+    setConfirmCancel(false);
+    try {
+      const r = await api.post<{ message: string }>(`${base}/cancel`, {});
+      toast.success(r?.message ?? 'Cancelling the deploy.');
+    } catch (e) {
+      toast.error((e as { message?: string })?.message ?? 'Could not cancel the deploy.');
+    }
   };
 
   // Only looked up once building on the server is switched on, so a project that is off is left completely alone.
@@ -424,6 +437,12 @@ export default function JitDeployCard({ projectId }: Props) {
       if (err?.diagnosticsUrl) setDiagnosticsUrl(err.diagnosticsUrl);
       toast.error(message);
     }
+  };
+
+  /** Drops a deploy whose task is unreachable, then recovers. Confirmed first: it can interrupt a live task. */
+  const forceRecover = () => {
+    setConfirmForce(false);
+    start(`${base}/recover`, { force: true });
   };
 
   /** Asks the server what it would do, without it doing any of it. Nothing on the target is written. */
@@ -760,9 +779,29 @@ export default function JitDeployCard({ projectId }: Props) {
 
           {needsAttention && (
             <div className={styles.confirmBad}>
-              <div>{releases?.attention}</div>
+              <div>
+                {releases?.attention}
+                {confirmForce && (
+                  <span>
+                    {' '}Force recover drops a deploy that is still running. Use it only when Recover says a deploy is busy.
+                  </span>
+                )}
+              </div>
               <ZestButton disabled={running} onClick={() => start(`${base}/recover`, {})}
                 zest={{ ...NOBUSY, semanticType: 'undo', buttonStyle: 'outline' }}>Recover</ZestButton>
+              {confirmForce ? (
+                <>
+                  <ZestButton onClick={forceRecover}
+                    zest={{ ...NOBUSY, semanticType: 'undo', buttonStyle: 'outline', visualOptions: { variant: 'danger' } }}>
+                    Yes, force recover
+                  </ZestButton>
+                  <ZestButton onClick={() => setConfirmForce(false)}
+                    zest={{ ...NOBUSY, buttonStyle: 'text' }}>Cancel</ZestButton>
+                </>
+              ) : (
+                <ZestButton onClick={() => setConfirmForce(true)}
+                  zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm' } }}>Force recover</ZestButton>
+              )}
             </div>
           )}
 
@@ -940,6 +979,26 @@ export default function JitDeployCard({ projectId }: Props) {
               <div role="log" aria-label="Deploy log" className={`${styles.log} ${styles.mt12}`}>
                 <StreamLog lines={logLines} isLive={running} filename="deploy.log" emptyText="Starting…" />
               </div>
+              {running && (
+                <div className={styles.mt10}>
+                  {confirmCancel ? (
+                    <p className={styles.muted}>
+                      Stop this deploy at its next safe point? The running release is left as it is.{' '}
+                      <ZestButton onClick={cancelDeploy}
+                        zest={{ ...NOBUSY, buttonStyle: 'outline', visualOptions: { size: 'sm', variant: 'danger' } }}>
+                        Yes, cancel
+                      </ZestButton>{' '}
+                      <ZestButton onClick={() => setConfirmCancel(false)}
+                        zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm' } }}>Keep running</ZestButton>
+                    </p>
+                  ) : (
+                    <ZestButton onClick={() => setConfirmCancel(true)}
+                      zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm', variant: 'danger' } }}>
+                      Cancel deploy
+                    </ZestButton>
+                  )}
+                </div>
+              )}
               {op.status === 'success' && <p className={`${styles.message} ${styles.ok}`}>{op.message}</p>}
               {op.status === 'success' && kindRef.current === 'deploy' && canRestart && (
                 <p className={styles.muted}>

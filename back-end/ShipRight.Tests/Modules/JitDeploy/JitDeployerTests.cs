@@ -647,7 +647,7 @@ public class JitDeployerTests
         rig.Remote.BeforeCommand = c => { if (c.Contains("build --progress")) cts.Cancel(); };
         var r = await rig.Deploy(ct: cts.Token);
 
-        Assert.AreEqual(JitOutcome.FailedBeforeChange, r.Outcome);
+        Assert.AreEqual(JitOutcome.Cancelled, r.Outcome);
         StringAssert.Contains(r.Message.ToLowerInvariant(), "cancel");
         AssertUntouched(rig);
         Assert.AreEqual(DeployPhase.Idle, rig.Remote.ReadState().Phase);

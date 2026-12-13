@@ -48,6 +48,7 @@ public sealed class JitDeployService(
     JitDeployAttemptStore? attempts = null, NetworkSnapshot? snapshot = null,
     ShipRight.Modules.Proxy.CaddyProxyService? proxy = null)
 {
+    private readonly JitDeployLock _locks = locks ?? JitDeployLock.Shared;
     private readonly JitDeployer _deployer = new(ssh, clock, locks);
 
     public Task<JitStartResult> StartDeployAsync(string projectId, JitDeployOptions? options, string? initiator) =>
@@ -57,6 +58,37 @@ public sealed class JitDeployService(
     public Task<JitStartResult> StartRecoverAsync(string projectId, string? initiator) =>
         StartAsync(projectId, initiator, rollbackTag: null, isRollback: false, buildingFromSource: false, new JitDeployOptions(),
             (req, log, ct) => _deployer.RecoverAsync(req, log, ct));
+
+    /// <summary>Asks the deploy that is running to stop; the lock is released when its task exits.</summary>
+    public async Task<(bool Ok, string Message)> CancelDeployAsync(string projectId)
+    {
+        var project = await projects.GetByIdAsync(projectId);
+        if (project is null) return (false, $"Project '{projectId}' not found.");
+        var target = JitDeployMapper.TargetOf(project);
+        if (target is null) return (false, "Choose the server this project deploys to first.");
+
+        return _locks.Cancel(JitDeployLock.KeyFor(target))
+            ? (true, "Cancelling the deploy. It stops at the next safe point.")
+            : (false, "No deploy of this project is running.");
+    }
+
+    /// <summary>
+    /// Drops a deploy whose task can no longer be reached (a half-open connection), then runs the normal recovery.
+    /// Only for an explicit force-recover: the abandoned task is cancelled first, so it stops at its next check.
+    /// </summary>
+    public async Task<JitStartResult> ForceRecoverAsync(string projectId, string? initiator)
+    {
+        var project = await projects.GetByIdAsync(projectId);
+        if (project is null) return new(null, $"Project '{projectId}' not found.", null);
+        var target = JitDeployMapper.TargetOf(project);
+        if (target is null) return new(null, "Choose the server this project deploys to first.", null);
+
+        var key = JitDeployLock.KeyFor(target);
+        _locks.Cancel(key);
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        _locks.ForceRelease(key);
+        return await StartRecoverAsync(projectId, initiator);
+    }
 
     /// <summary>Stops all of the project's services and starts them again on the release that is already running.</summary>
     public Task<JitStartResult> StartRestartAllAsync(string projectId, string? initiator) =>
@@ -205,6 +237,12 @@ public sealed class JitDeployService(
                 }
             }
         }
+        catch (OperationCanceledException)
+        {
+            record.Status = BuildStatus.Aborted;
+            record.ErrorSummary = "The deploy was cancelled.";
+            await ctx.EmitLogAsync("[ShipRight] The deploy was cancelled.", "deploy");
+        }
         catch (Exception ex)
         {
             Log.Error(ex, "Build-on-server deploy {BuildId} crashed", record.Id);
@@ -255,6 +293,12 @@ public sealed class JitDeployService(
                 }
             }
             record.AppendLogLine(result.Message);
+        }
+        else if (result.Outcome == JitOutcome.Cancelled)
+        {
+            record.Status = BuildStatus.Aborted;
+            record.ErrorSummary = result.Message;
+            record.AppendLogLine("[ShipRight] " + result.Message);
         }
         else
         {

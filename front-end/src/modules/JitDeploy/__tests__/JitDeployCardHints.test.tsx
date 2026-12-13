@@ -563,3 +563,17 @@ describe('the build cache', () => {
   });
 });
 
+describe('cancelling a deploy', () => {
+  it('is two clicks, and asks the server to stop at a safe point', async () => {
+    setup({ ...ON });
+    mockApi.post.mockImplementation(async (path: string) =>
+      (path.endsWith('/cancel') ? { message: 'Cancelling the deploy.' } as never : { buildId: 'b1' } as never));
+
+    fireEvent.click(await screen.findByRole('button', { name: /deploy now/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /cancel deploy/i }));
+    fireEvent.click(screen.getByRole('button', { name: /yes, cancel/i }));
+
+    await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/cancel', {}));
+  });
+});
+

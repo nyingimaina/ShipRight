@@ -274,6 +274,12 @@ When a release needs ports held by containers ShipRight did not create:
 - Start them again on any failure after the stop. Never delete them or their volumes.
 - Record what was stopped and offer one action, **Turn legacy back on**, for as long as they exist.
 
+### 5.10 Cancel and recover
+
+- Any long operation gets an explicit **Cancel**, two clicks, with the consequence stated (“the running release is left as it is”).
+- A cancelled operation ends in a named state (**Aborted**), not a permanent “in progress”.
+- When an operation’s task cannot be reached, offer **Force recover** behind a confirmation: it drops the abandoned task, then recovers. Say what it can interrupt.
+
 ---
 
 ## 6. Technical View

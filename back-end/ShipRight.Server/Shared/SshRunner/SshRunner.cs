@@ -58,6 +58,12 @@ public class SshRunner : ISshRunner
             var stderrTask = StreamOutputAsync(cmd.ExtendedOutputStream, onStderr ?? onOutput, ct);
 
             await Task.WhenAll(stdoutTask, stderrTask);
+            if (ct.IsCancellationRequested)
+            {
+                // The command may still be running on the server; disconnect so EndExecute cannot wait for it.
+                client.Disconnect();
+                throw new OperationCanceledException(ct);
+            }
             cmd.EndExecute(asyncResult);
 
             Log.Information("SSH command exited {ExitCode}: {Host}", cmd.ExitStatus, host);
@@ -69,6 +75,12 @@ public class SshRunner : ISshRunner
         }
     }
 
+    /// <summary>
+    /// How long a single read may wait with no output before the connection is treated as half-open. Build output is
+    /// continuous, so silence this long means the socket is dead, not that the command is working.
+    /// </summary>
+    private static readonly TimeSpan IdleReadTimeout = TimeSpan.FromMinutes(20);
+
     private static async Task StreamOutputAsync(
         Stream stream, Func<string, Task>? onOutput, CancellationToken ct)
     {
@@ -79,9 +91,19 @@ public class SshRunner : ISshRunner
         while (!ct.IsCancellationRequested)
         {
             int read;
-            try { read = await reader.ReadAsync(buffer, 0, buffer.Length); }
-            catch (ObjectDisposedException) { break; }
+            try
+            {
+                read = await reader.ReadAsync(buffer.AsMemory(0, buffer.Length), ct)
+                    .AsTask().WaitAsync(IdleReadTimeout);
+            }
             catch (OperationCanceledException) { break; }
+            catch (ObjectDisposedException) { break; }
+            catch (TimeoutException)
+            {
+                throw new TimeoutException(
+                    $"No output from the server for {IdleReadTimeout.TotalMinutes:0} minutes; the connection may be half-open. " +
+                    "The deploy was stopped before it could hang. Run recover, then deploy again.");
+            }
 
             if (read == 0) break;
 

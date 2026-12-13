@@ -63,6 +63,8 @@ public enum JitOutcome
     NothingToDeploy,
     /// <summary>Preflight, sync, validation or build failed (or was cancelled): the running release was never touched.</summary>
     FailedBeforeChange,
+    /// <summary>The person stopped the deploy; nothing after the cancellation point ran.</summary>
+    Cancelled,
     /// <summary>The new release failed after the old one was stopped; the previous release is running again.</summary>
     RolledBack,
     /// <summary>The new release failed and the previous one could not be brought back either. Needs a person.</summary>
@@ -99,27 +101,88 @@ public sealed class SystemJitClock : IJitClock
     public Task DelayAsync(TimeSpan delay, CancellationToken ct) => Task.Delay(delay, ct);
 }
 
-/// <summary>One deploy at a time per project and server. Held for the whole deploy, released even on failure.</summary>
+/// <summary>
+/// One deploy at a time per project and server. The lease carries a token, so a person can cancel exactly the deploy
+/// that is running; the lock is released even on failure. A lease can also be dropped by an explicit force-recover when
+/// its task is unreachable.
+/// </summary>
 public sealed class JitDeployLock
 {
     public static JitDeployLock Shared { get; } = new();
 
-    private readonly HashSet<string> _held = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CancellationTokenSource> _held = new(StringComparer.Ordinal);
 
     public static string KeyFor(JitTarget t) => $"{t.Host}|{t.ProjectDir}";
 
-    public IDisposable? TryAcquire(string key)
+    /// <summary>The running deploy's stop button. Dispose releases the lock.</summary>
+    public sealed class Lease : IDisposable
     {
-        lock (_held) { if (!_held.Add(key)) return null; }
-        return new Releaser(this, key);
-    }
-
-    private sealed class Releaser(JitDeployLock owner, string key) : IDisposable
-    {
+        private readonly JitDeployLock _owner;
+        private readonly string _key;
+        private readonly CancellationTokenSource _cts;
         private int _done;
+
+        internal Lease(JitDeployLock owner, string key, CancellationTokenSource cts)
+        {
+            _owner = owner; _key = key; _cts = cts;
+        }
+
+        public CancellationToken Token => _cts.Token;
+
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _done, 1) == 0) lock (owner._held) owner._held.Remove(key);
+            if (Interlocked.Exchange(ref _done, 1) != 0) return;
+            _owner.Release(_key, _cts);
         }
+    }
+
+    public Lease? TryAcquire(string key)
+    {
+        lock (_held)
+        {
+            if (_held.ContainsKey(key)) return null;
+            var cts = new CancellationTokenSource();
+            _held[key] = cts;
+            return new Lease(this, key, cts);
+        }
+    }
+
+    public bool IsHeld(string key) { lock (_held) return _held.ContainsKey(key); }
+
+    /// <summary>Asks the deploy holding this key to stop. False when nothing is running.</summary>
+    public bool Cancel(string key)
+    {
+        lock (_held)
+        {
+            if (!_held.TryGetValue(key, out var cts)) return false;
+            cts.Cancel();
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Forgets a stuck lease without waiting for its task. Only for an explicit force-recover, and it cancels first, so
+    /// the abandoned task stops at its next check instead of touching the server behind the new one's back.
+    /// </summary>
+    public bool ForceRelease(string key)
+    {
+        CancellationTokenSource? cts;
+        lock (_held)
+        {
+            if (!_held.Remove(key, out cts)) return false;
+        }
+        try { cts.Cancel(); } catch (ObjectDisposedException) { /* already gone */ }
+        // The abandoned lease still owns the CTS and disposes it when its task finally exits; disposing here would make
+        // its Token throw if anyone still asks.
+        return true;
+    }
+
+    private void Release(string key, CancellationTokenSource cts)
+    {
+        lock (_held)
+        {
+            if (_held.TryGetValue(key, out var current) && ReferenceEquals(current, cts)) _held.Remove(key);
+        }
+        cts.Dispose();
     }
 }
