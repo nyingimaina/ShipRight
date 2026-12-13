@@ -59,6 +59,8 @@ public class ShellSyntaxTests
         {
             ["CheckDocker"] = JitCommands.CheckDocker(),
             ["CheckDisk"] = JitCommands.CheckDisk(Target, 3000),
+            ["ReclaimBuildCache"] = JitCommands.ReclaimBuildCache(),
+            ["DiskUsage"] = JitCommands.DiskUsage(),
             ["CheckGit"] = JitCommands.CheckGit("git@github.com:o/r.git"),
             ["EnsureImagesExist"] = JitCommands.EnsureImagesExist(["shop/api:r41-aaaaaaa", "shop/web:r41-aaaaaaa"]),
             ["SyncRepo"] = JitCommands.SyncRepo(Target, "https://github.com/o/r.git"),

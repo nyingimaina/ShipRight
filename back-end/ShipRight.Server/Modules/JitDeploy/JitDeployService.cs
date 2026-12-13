@@ -336,6 +336,35 @@ public sealed class JitDeployService(
         return new(state.Phase.ToString(), state.CurrentTag, state.PreviousTag, recovery != RecoveryAction.None, attention, releases, null);
     }
 
+    /// <summary>
+    /// Frees disk space on the server on demand: the same reclaim a refused deploy runs, with running services untouched.
+    /// </summary>
+    public async Task<(bool Ok, string Message)> CleanCacheAsync(string projectId)
+    {
+        var project = await projects.GetByIdAsync(projectId);
+        if (project is null) return (false, $"Project '{projectId}' not found.");
+        var target = JitDeployMapper.TargetOf(project);
+        if (target is null) return (false, "Choose the server this project deploys to first.");
+
+        var lines = new List<string>();
+        try
+        {
+            var exit = await ssh.RunAsync(target.Host, target.Username, target.SshKeyPath,
+                JitCommands.ReclaimBuildCache(),
+                line => { lock (lines) lines.Add(line); return Task.CompletedTask; },
+                line => { lock (lines) lines.Add(line); return Task.CompletedTask; },
+                CancellationToken.None);
+            if (exit != 0)
+                return (false, string.Join(" | ", lines.Select(line => line.Trim())
+                    .Where(line => line.Length > 0).TakeLast(2)));
+
+            var reclaimed = lines.FirstOrDefault(line =>
+                line.Contains("Total reclaimed space", StringComparison.OrdinalIgnoreCase));
+            return (true, reclaimed?.Trim() is { Length: > 0 } message ? message : "Build cache cleared.");
+        }
+        catch (Exception ex) { return (false, $"Could not reach the server: {ex.Message}"); }
+    }
+
     /// <summary>Legacy containers on the server, and the ones a previous deploy stopped, for the project page.</summary>
     public async Task<JitLegacyView> GetLegacyAsync(string projectId)
     {

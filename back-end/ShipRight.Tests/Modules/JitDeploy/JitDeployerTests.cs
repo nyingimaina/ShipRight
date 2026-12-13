@@ -231,6 +231,35 @@ public class JitDeployerTests
     }
 
     [TestMethod]
+    public async Task NotEnoughDisk_ClearsTheBuildCacheOnce_ThenDeploys()
+    {
+        var rig = new Rig();
+        rig.Remote.FreeMb = 100;
+        rig.Remote.FreeMbAfterPrune = 50000;
+
+        var r = await rig.Deploy();
+
+        Assert.AreEqual(JitOutcome.Deployed, r.Outcome, r.Message);
+        Assert.IsTrue(rig.Remote.Pruned, "the build cache is cleared when the deploy would otherwise be refused");
+        Assert.IsTrue(rig.Lines.Any(line => line.Contains("Clearing the Docker build cache")), string.Join(" | ", rig.Lines));
+    }
+
+    [TestMethod]
+    public async Task NotEnoughDisk_WhenTheCacheWasNotEnough_RefusesAndSaysWhatUsesTheSpace()
+    {
+        var rig = new Rig();
+        rig.Remote.FreeMb = 100;
+        rig.Remote.FreeMbAfterPrune = 100;
+
+        var r = await rig.Deploy();
+
+        Assert.AreEqual(JitOutcome.FailedBeforeChange, r.Outcome);
+        StringAssert.Contains(r.Message, "after clearing the build cache");
+        Assert.IsTrue(rig.Remote.Commands.Any(command => command.Contains("docker system df")),
+            "the refusal names what is using the disk");
+    }
+
+    [TestMethod]
     public async Task AnUnreachableRepository_StopsBeforeAnyChange()
     {
         var rig = new Rig();

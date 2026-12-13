@@ -42,6 +42,9 @@ public sealed class FakeRemote : ISshRunner
     // knobs
     public bool DockerOk { get; set; } = true;
     public int FreeMb { get; set; } = 50000;
+    /// <summary>Free space reported after a build-cache prune; -1 keeps <see cref="FreeMb"/> (so the prune changed nothing).</summary>
+    public int FreeMbAfterPrune { get; set; } = -1;
+    public bool Pruned { get; private set; }
     public bool GitOk { get; set; } = true;
     public bool SyncOk { get; set; } = true;
     public bool BuildOk { get; set; } = true;
@@ -234,13 +237,25 @@ public sealed class FakeRemote : ISshRunner
             Events.Add("docker-check");
             return DockerOk ? Ok() : Fail("[preflight] Docker is not available: it may not be installed.");
         }
+        if (cmd.Contains("docker builder prune"))
+        {
+            Pruned = true;
+            Events.Add("cache-prune");
+            return Ok("Total reclaimed space: 50GB");
+        }
         if (cmd.Contains("df -Pm"))
         {
             Events.Add("disk-check");
             var need = int.Parse(Regex.Match(cmd, @"-lt (\d+)").Groups[1].Value);
-            return FreeMb >= need
-                ? Ok($"[preflight] Free disk space: {FreeMb} MB")
-                : Fail($"[preflight] Free disk space: {FreeMb} MB", $"[preflight] Not enough free disk space ({FreeMb} MB; at least {need} MB is needed).");
+            var free = Pruned && FreeMbAfterPrune >= 0 ? FreeMbAfterPrune : FreeMb;
+            return free >= need
+                ? Ok($"[preflight] Free disk space: {free} MB")
+                : Fail($"[preflight] Free disk space: {free} MB", $"[preflight] Not enough free disk space ({free} MB; at least {need} MB is needed).");
+        }
+        if (cmd.Contains("docker system df"))
+        {
+            Events.Add("disk-usage");
+            return Ok("TYPE TOTAL ACTIVE SIZE RECLAIMABLE", "Images 10 4 6.5GB 2.5GB");
         }
         if (cmd.Contains("git ls-remote"))
         {

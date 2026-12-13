@@ -82,6 +82,7 @@ export default function JitDeployCard({ projectId }: Props) {
   const [legacy, setLegacy] = useState<JitLegacyView | null>(null);
   const [legacyPick, setLegacyPick] = useState<Record<string, boolean>>({});
   const [legacyBusy, setLegacyBusy] = useState(false);
+  const [cleaningCache, setCleaningCache] = useState(false);
   const [envFinding, setEnvFinding] = useState(false);
   const [envFindNote, setEnvFindNote] = useState<string | null>(null);
   // The settings are a place you visit, not the page you land on: folded once the project is set up, open until then.
@@ -203,6 +204,17 @@ export default function JitDeployCard({ projectId }: Props) {
     } catch (e) {
       toast.error((e as { message?: string })?.message ?? 'Could not start them.');
     } finally { setLegacyBusy(false); }
+  };
+
+  /** Frees disk space on the server without touching anything that is running. */
+  const cleanCache = async () => {
+    setCleaningCache(true);
+    try {
+      const r = await api.post<{ message: string }>(`${base}/clean-cache`, {});
+      toast.success(r?.message ?? 'Build cache cleared.');
+    } catch (e) {
+      toast.error((e as { message?: string })?.message ?? 'Could not clear the build cache.');
+    } finally { setCleaningCache(false); }
   };
 
   // Only looked up once building on the server is switched on, so a project that is off is left completely alone.
@@ -709,6 +721,16 @@ export default function JitDeployCard({ projectId }: Props) {
                   <input aria-label="Deploy this exact commit (optional)" className={`${styles.input} ${styles.narrow}`} value={commit}
                     placeholder="ab8b4a9" onChange={e => setCommit(e.target.value)} />
                 </label>
+              </div>
+
+              <div className={styles.mt14}>
+                <ZestButton onClick={cleanCache} disabled={cleaningCache}
+                  zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm' } }}>
+                  {cleaningCache ? 'Cleaning…' : 'Clean build cache'}
+                </ZestButton>
+                <span className={styles.muted}>
+                  {' '}Frees disk space on the server by clearing the Docker build cache. Images and running services are not touched.
+                </span>
               </div>
             </div>
           )}

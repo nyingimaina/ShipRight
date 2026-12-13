@@ -550,3 +550,16 @@ describe('containers that ran before ShipRight', () => {
   });
 });
 
+describe('the build cache', () => {
+  it('is cleaned from the advanced settings, quietly', async () => {
+    setup({ ...ON });
+    fireEvent.click(await screen.findByRole('button', { name: /advanced settings/i }));
+    mockApi.post.mockImplementation(async (path: string) =>
+      (path.endsWith('/clean-cache') ? { message: 'Total reclaimed space: 2GB' } as never : {} as never));
+
+    fireEvent.click(screen.getByRole('button', { name: /clean build cache/i }));
+
+    await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/clean-cache', {}));
+  });
+});
+

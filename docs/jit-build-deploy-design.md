@@ -287,7 +287,11 @@ value validated then single-quoted), `JitTarget` (`<dir>/repo`, `<dir>/.deploy-s
 - Start uses `up -d --no-deps --no-build --pull never <svc>`: it can only start images that already exist.
 - Stop is `stop -t <grace> <svc>` and never removes a container.
 - Image removal is exact-reference, release-tagged only, never forced, never fails the deploy.
-- No command contains prune, `rm -rf`, `down`, volumes, or the word ShipRight (asserted by test).
+- No command contains `image`/`system`/`volume`/`container` prune, `rm -rf`, `down`, volumes, or the word ShipRight
+  (asserted by test). **One exception:** the Docker build cache may be reclaimed with
+  `docker builder prune -f --keep-storage=2GB`, and only when the disk check would otherwise refuse a deploy (or when a
+  person presses “Clean build cache”). It removes no image, keeps recent layers, and is still asserted to contain no
+  image/system/volume/container prune.
 - Git prompts are disabled (`GIT_TERMINAL_PROMPT=0`) and the connectivity failure message never repeats the URL (it may hold a token).
 - `ShellSyntaxTests` run every builder through `bash -n`, round-trip hostile strings through a real shell, and
   execute the state write/read and disk check against a temp folder. Skipped on machines without bash.

@@ -151,7 +151,8 @@ public sealed class JitDryRunService(
             if (disk.Exit != 0)
                 warnings.Add("Could not read the server's free disk space.");
             else if (JitCommands.TryParseFreeMb(disk.Lines) is { } free && free < request.Settings.MinFreeDiskMb)
-                warnings.Add($"The server has {free} MB free; a real deploy refuses to start below {request.Settings.MinFreeDiskMb} MB.");
+                warnings.Add($"The server has {free} MB free. A real deploy refuses below {request.Settings.MinFreeDiskMb} MB, " +
+                             "clears the Docker build cache (running services are untouched), then checks again.");
 
             var git = await ExecAsync(request, ExecutableKey(request, JitCommands.CheckGit(request.RepoUrl)), ct);
             if (git.Exit != 0)

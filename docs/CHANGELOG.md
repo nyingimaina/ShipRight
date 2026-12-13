@@ -2,6 +2,21 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.27.0 - a refused deploy clears the build cache, and you can clear it yourself
+
+**A deploy that would be refused for disk space now clears the Docker build cache first and checks again.** It keeps
+recent layers (`--keep-storage=2GB`) so the next build stays fast, and it removes no images: nothing tagged, running or
+rollback-able is touched. The log says how much was reclaimed.
+
+**If that is not enough, the message says what is using the space** (`docker system df`) instead of only refusing. A dry
+run explains the same thing without changing anything.
+
+**A quiet way to do it yourself.** Advanced settings now has a small **Clean build cache** action — same command, same
+safety, no card or banner.
+
+This is the only prune ShipRight sends. Image, system, volume and container prune remain forbidden, and the safety test
+now allows the builder cache only with a keep-storage budget. The design note records the exception.
+
 ## 4.26.0 - stop the old deployment just long enough to take its ports, and put it back with one click
 
 **A new release can take over from a hand-made deployment.** The Direct Deploy card lists the running containers on the

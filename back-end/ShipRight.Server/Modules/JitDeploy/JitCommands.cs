@@ -35,6 +35,17 @@ public static class JitCommands
                $"if [ \"$avail\" -lt {minFreeMb} ]; then echo \"[preflight] Not enough free disk space (${{avail}} MB; at least {minFreeMb} MB is needed). Free some space, then deploy again.\"; exit 1; fi";
     }
 
+    /// <summary>
+    /// Frees space only when a deploy would otherwise be refused. Recent build layers are kept so the next build stays
+    /// fast. It never removes images: only the build cache is touched, so nothing tagged, running or rollback-able is
+    /// affected. It always succeeds, so the disk check that follows decides whether it was enough.
+    /// </summary>
+    public static string ReclaimBuildCache() =>
+        "docker builder prune -f --keep-storage=2GB 2>&1; exit 0";
+
+    /// <summary>What is using the disk, for a message that tells a person what to do next. Read-only.</summary>
+    public static string DiskUsage() => "docker system df 2>&1 | head -12";
+
     /// <summary>Reports free space without creating or changing anything (a dry run must not even make the folder).</summary>
     public static string FreeDisk(JitTarget t)
     {

@@ -40,6 +40,7 @@ public static class JitDeployRoutes
         app.MapGet("/api/jit/{id}/dependents", (string id, JitDeployService svc) => HandleDependentsAsync(id, svc));
         app.MapGet("/api/jit/{id}/legacy", (string id, JitDeployService svc) => HandleLegacyAsync(id, svc));
         app.MapPost("/api/jit/{id}/legacy/start", (string id, JitDeployService svc) => HandleStartLegacyAsync(id, svc));
+        app.MapPost("/api/jit/{id}/clean-cache", (string id, JitDeployService svc) => HandleCleanCacheAsync(id, svc));
     }
 
     private static object Err(string message, string? field = null) => ProjectRouter.Error(message, field);
@@ -130,6 +131,13 @@ public static class JitDeployRoutes
     internal static async Task<IResult> HandleStartLegacyAsync(string id, JitDeployService svc)
     {
         var (ok, message) = await svc.StartLegacyAsync(id);
+        return ok ? Results.Ok(new { message }) : Results.BadRequest(Err(message));
+    }
+
+    /// <summary>Frees disk space on demand; the same reclaim a refused deploy runs.</summary>
+    internal static async Task<IResult> HandleCleanCacheAsync(string id, JitDeployService svc)
+    {
+        var (ok, message) = await svc.CleanCacheAsync(id);
         return ok ? Results.Ok(new { message }) : Results.BadRequest(Err(message));
     }
 

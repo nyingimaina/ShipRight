@@ -15,8 +15,9 @@ public class JitCommandsTests
     private const string Env = "export API_TAG='shop/api:r42-ab8b4a9' WEB_TAG='shop/web:r42-ab8b4a9'";
 
     // Commands that must never appear in anything this feature sends: they delete things we did not ask it to.
+    // The build cache is the one exception: it may be reclaimed only with a keep-storage budget, and it removes no image.
     private static readonly string[] Forbidden =
-        ["image prune", "system prune", "volume prune", "volume rm", "container prune", "builder prune", "rm -rf", " down", "--volumes", "-v "];
+        ["image prune", "system prune", "volume prune", "volume rm", "container prune", "rm -rf", " down", "--volumes", "-v "];
 
     private static void AssertSafe(string cmd)
     {
@@ -53,6 +54,24 @@ public class JitCommandsTests
     public void CheckDisk_RejectsANonPositiveMinimum()
     {
         Assert.ThrowsException<ArgumentOutOfRangeException>(() => JitCommands.CheckDisk(Target, 0));
+    }
+
+    [TestMethod]
+    public void ReclaimBuildCache_KeepsRecentLayers_AndNeverTouchesImages()
+    {
+        var c = JitCommands.ReclaimBuildCache();
+
+        StringAssert.Contains(c, "docker builder prune -f --keep-storage=2GB");
+        Assert.IsFalse(c.Contains("image prune", StringComparison.Ordinal), "images, tagged or not, must survive");
+        AssertSafe(c);
+    }
+
+    [TestMethod]
+    public void DiskUsage_OnlyReads()
+    {
+        var c = JitCommands.DiskUsage();
+        StringAssert.Contains(c, "docker system df");
+        AssertSafe(c);
     }
 
     [TestMethod]

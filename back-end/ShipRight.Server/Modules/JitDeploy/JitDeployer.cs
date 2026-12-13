@@ -254,6 +254,36 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         private static string Tail(IEnumerable<string> lines, int n = 3) =>
             string.Join(" | ", lines.Select(l => l.Trim()).Where(l => l.Length > 0).TakeLast(n));
 
+        /// <summary>
+        /// Checks free space. If a deploy would be refused, clears the Docker build cache once and checks again;
+        /// running services and tagged images are never touched. Null when the deploy may continue.
+        /// </summary>
+        private async Task<string?> EnsureDiskAsync(CancellationToken ct)
+        {
+            var (exit, _) = await Exec(JitCommands.CheckDisk(_t, _s.MinFreeDiskMb), true, ct);
+            if (exit == 0) return null;
+
+            await Say("Not enough free disk space. Clearing the Docker build cache (running services are not touched)…");
+            var (_, pruneLines) = await Exec(JitCommands.ReclaimBuildCache(), true, ct);
+            var reclaimed = pruneLines.FirstOrDefault(line =>
+                line.Contains("Total reclaimed space", StringComparison.OrdinalIgnoreCase));
+            await Say(reclaimed?.Trim() ?? "Build cache cleared.");
+
+            var (again, againLines) = await Exec(JitCommands.CheckDisk(_t, _s.MinFreeDiskMb), true, ct);
+            if (again == 0)
+            {
+                await Step("Freed disk space by clearing the build cache");
+                return null;
+            }
+
+            var (_, usage) = await Exec(JitCommands.DiskUsage(), true, ct);
+            var detail = string.Join(" | ", usage.Select(line => line.Trim())
+                .Where(line => line.Length > 0).Take(6));
+            var reason = PreflightMessage(againLines, "The server is still low on disk space.");
+            return "Not enough free disk space after clearing the build cache. " + reason
+                   + (detail.Length > 0 ? $" What is using it: {detail}" : "");
+        }
+
         /// <summary>A start failure in words a person can act on; a port clash names the port, not the daemon.</summary>
         private static string StartFailure(IEnumerable<string> lines)
         {
@@ -769,13 +799,13 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             foreach (var (name, cmd) in new[]
             {
                 ("docker", JitCommands.CheckDocker()),
-                ("disk space", JitCommands.CheckDisk(_t, _s.MinFreeDiskMb)),
                 ("git access", WithKey(JitCommands.CheckGit(_req.RepoUrl))),
             })
             {
                 var (exit, lines) = await Exec(cmd, true, ct);
                 if (exit != 0) return Failed(PreflightMessage(lines, $"The server check for {name} failed."));
             }
+            if (await EnsureDiskAsync(ct) is { } diskProblem) return Failed(diskProblem);
 
             await Step("Server checked: Docker, disk space and git access", stepClock);
 
