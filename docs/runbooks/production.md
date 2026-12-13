@@ -3,6 +3,30 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.27.0 - clear the build cache instead of refusing, and a quiet manual action
+
+Result - deployed 2026-12-13 12:48 UTC as `r63-bbc1adb` (commit `bbc1adb`):
+
+| Item | Value |
+|---|---|
+| Public health | `4.27.0` / `4.27.0`, `Cloud`, healthy (`startedAt` 12:48:21Z) |
+| Container | `shipright/app:r63-bbc1adb`; previous `r62-bd684fb` |
+| Migrations / data | unchanged |
+| Release state | current `r63-bbc1adb`, previous `r62-bd684fb`, no attention |
+| Rollback | `r62-bd684fb` |
+
+What changed:
+
+- When the free-space preflight would refuse a deploy, ShipRight runs `docker builder prune -f --keep-storage=2GB` once
+  and checks again. No image is removed; recent layers are kept.
+- If that is still not enough, the refusal names what is using the disk (`docker system df`). Dry runs explain the
+  behaviour without pruning.
+- Advanced settings has a small **Clean build cache** action with the same command and safety.
+- This is the only prune ShipRight sends; image/system/volume/container prune stay forbidden. The safety test and the
+  JIT design note record the single builder-cache exception.
+
+The self-build took ~21 minutes on the 1 GB host. No startup errors in the new container's logs.
+
 ## 4.26.0 - take over a legacy deployment's ports, and give it back with one click
 
 Result - deployed 2026-12-13 11:48 UTC as `r62-bd684fb` (commit `bd684fb`):
