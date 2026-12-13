@@ -28,6 +28,25 @@ interface Props {
   projectId: string;
 }
 
+interface LegacyContainerView {
+  name: string;
+  image: string;
+  state: string;
+  publishedPorts: number[];
+}
+
+interface LegacyStoppedView {
+  name: string;
+  image: string;
+  stoppedUtc: string;
+}
+
+interface JitLegacyView {
+  containers: LegacyContainerView[];
+  stopped: LegacyStoppedView[];
+  error: string | null;
+}
+
 type OpStatus = 'idle' | 'running' | 'success' | 'error';
 
 /** This card tracks its own busy state, so ZestButton must not also lock itself after a click. */
@@ -60,6 +79,9 @@ export default function JitDeployCard({ projectId }: Props) {
   const [advanced, setAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
   const [activeBuildId, setActiveBuildId] = useState<string | null>(null);
+  const [legacy, setLegacy] = useState<JitLegacyView | null>(null);
+  const [legacyPick, setLegacyPick] = useState<Record<string, boolean>>({});
+  const [legacyBusy, setLegacyBusy] = useState(false);
   const [envFinding, setEnvFinding] = useState(false);
   const [envFindNote, setEnvFindNote] = useState<string | null>(null);
   // The settings are a place you visit, not the page you land on: folded once the project is set up, open until then.
@@ -120,6 +142,30 @@ export default function JitDeployCard({ projectId }: Props) {
     return c;
   }, [base]);
 
+  // Containers on the server that this project's releases do not own. The ones whose ports the compose file needs are
+  // ticked by default; the rest are a deliberate opt-in. Nothing is stopped until a deploy asks for it.
+  const loadLegacy = useCallback(async () => {
+    try {
+      const view = await api.get<JitLegacyView>(`${base}/legacy`);
+      setLegacy(view);
+      let needed: number[] = [];
+      if (saved.composeFile.trim()) {
+        try {
+          const audit = await api.post<ComposeAnalysis>('/api/git/compose', {
+            url: saved.repoUrl, path: saved.composeFile, branch: saved.branch || undefined,
+            credentialResourceId: saved.credentialResourceId || null,
+          });
+          needed = audit.ports.map(port => Number((port.published ?? '').split('/')[0]))
+            .filter(port => Number.isInteger(port) && port > 0);
+        } catch { /* the compose file cannot be read here: nothing is preselected */ }
+      }
+      const pick: Record<string, boolean> = {};
+      for (const container of view.containers ?? [])
+        pick[container.name] = container.publishedPorts.some(port => needed.includes(port));
+      setLegacyPick(pick);
+    } catch { setLegacy(null); }
+  }, [base, saved.composeFile, saved.repoUrl, saved.branch, saved.credentialResourceId]);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -141,6 +187,23 @@ export default function JitDeployCard({ projectId }: Props) {
     if (!loaded) return;
     setSettingsOpen(!saved.enabled);
   }, [loaded, saved.enabled]);
+
+  useEffect(() => {
+    if (!loaded || unavailable || !saved.enabled) { setLegacy(null); return; }
+    void loadLegacy();
+  }, [loaded, unavailable, saved.enabled, loadLegacy]);
+
+  /** One action: put back every legacy container a deploy stopped. */
+  const startLegacy = async () => {
+    setLegacyBusy(true);
+    try {
+      const r = await api.post<{ message: string }>(`${base}/legacy/start`, {});
+      toast.success(r?.message ?? 'Legacy containers started.');
+      await loadLegacy();
+    } catch (e) {
+      toast.error((e as { message?: string })?.message ?? 'Could not start them.');
+    } finally { setLegacyBusy(false); }
+  };
 
   // Only looked up once building on the server is switched on, so a project that is off is left completely alone.
   useEffect(() => {
@@ -263,6 +326,7 @@ export default function JitDeployCard({ projectId }: Props) {
               if (ok) toast.success(message, { id: 'jit-step' }); else toast.error(message, { id: 'jit-step' });
             });
           loadServer();
+          void loadLegacy();
         }
       } catch { /* ignore a malformed event */ }
     };
@@ -423,6 +487,7 @@ export default function JitDeployCard({ projectId }: Props) {
 
   const logLines = useMemo(() => op.logs.map((text, id) => ({ id, text })), [op.logs]);
   const running = op.status === 'running';
+  const legacyNames = Object.entries(legacyPick).filter(([, on]) => on).map(([name]) => name);
   const needsAttention = releases?.needsAttention === true;
   const canDeploy = saved.enabled && !dirty && !running && !dryRunning && !needsAttention;
   const canRestart = saved.enabled && !running && !dryRunning && !needsAttention && !!releases?.currentTag;
@@ -679,10 +744,54 @@ export default function JitDeployCard({ projectId }: Props) {
             </div>
           )}
 
+          {legacy && legacy.containers.length > 0 && (
+            <div className={styles.mt14}>
+              <strong>Running on this server outside this project</strong>
+              <p className={styles.muted}>
+                Ticked ones are stopped only after every image is built, just before this release starts, so the old
+                deployment cannot hold their ports. If anything after that fails, they are started again.
+              </p>
+              <ul className={styles.list}>
+                {legacy.containers.map(container => (
+                  <li key={container.name} className={styles.legacyRow}>
+                    <label>
+                      <input type="checkbox" checked={!!legacyPick[container.name]}
+                        onChange={e => setLegacyPick(pick => ({ ...pick, [container.name]: e.target.checked }))} />
+                      {' '}{container.name}
+                      <span className={styles.legacyPorts}>
+                        {' '}· {container.image}
+                        {container.publishedPorts.length > 0 ? ` · port ${container.publishedPorts.join(', ')}` : ''}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <div className={styles.actions}>
+                <ZestButton onClick={() => setLegacyPick(Object.fromEntries(legacy.containers.map(c => [c.name, true])))}
+                  zest={{ ...NOBUSY, buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>Select all</ZestButton>
+                <ZestButton onClick={() => setLegacyPick({})}
+                  zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm' } }}>Select none</ZestButton>
+              </div>
+            </div>
+          )}
+
+          {legacy && legacy.stopped.length > 0 && (
+            <div className={styles.mt12}>
+              <p className={styles.muted}>
+                ShipRight stopped these for the current release:{' '}
+                {legacy.stopped.map(item => item.name).join(', ')}. They still exist and can be started again.
+              </p>
+              <ZestButton onClick={startLegacy} disabled={legacyBusy}
+                zest={{ ...NOBUSY, semanticType: 'refresh', buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
+                {legacyBusy ? 'Starting…' : 'Turn legacy back on'}
+              </ZestButton>
+            </div>
+          )}
+
           <div className={styles.actions}>
             <ZestButton
               disabled={!canDeploy}
-              onClick={() => askDeploy(`${base}/deploy`, { force, commit: commit.trim() || null, allowWithoutRollback: false, rebuildAll })}
+              onClick={() => askDeploy(`${base}/deploy`, { force, commit: commit.trim() || null, allowWithoutRollback: false, rebuildAll, legacyToStop: legacyNames })}
               zest={{
                 ...NOBUSY,
                 semanticType: 'send',

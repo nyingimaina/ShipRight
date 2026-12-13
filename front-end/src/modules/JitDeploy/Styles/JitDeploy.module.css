@@ -303,6 +303,10 @@
 .mt10 { margin-top: 10px; }
 .mt12 { margin-top: 12px; }
 .mt14 { margin-top: 14px; }
+
+.legacyRow { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; color: var(--text-secondary); }
+.legacyRow input { margin: 0; }
+.legacyPorts { color: var(--text-muted); font-size: 11.5px; }
 .mt16 { margin-top: 16px; }
 .mt0 { margin-top: 0; }
 

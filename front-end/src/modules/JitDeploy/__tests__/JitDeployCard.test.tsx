@@ -217,7 +217,7 @@ describe('JitDeployCard', () => {
     fireEvent.click(deployButton());
 
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
-    expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/deploy', { force: false, commit: null, allowWithoutRollback: false, rebuildAll: false });
+    expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/deploy', { force: false, commit: null, allowWithoutRollback: false, rebuildAll: false, legacyToStop: [] });
     expect(FakeEventSource.instances[0].url).toBe('/api/builds/b1/stream');
 
     FakeEventSource.instances[0].emit('LogLine', { line: '[deploy] Building api, web' });
@@ -280,7 +280,7 @@ describe('JitDeployCard', () => {
     fireEvent.click(deployButton());
 
     await waitFor(() => expect(mockApi.post).toHaveBeenCalled());
-    expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/deploy', { force: true, commit: 'ab8b4a9', allowWithoutRollback: false, rebuildAll: false });
+    expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/deploy', { force: true, commit: 'ab8b4a9', allowWithoutRollback: false, rebuildAll: false, legacyToStop: [] });
   });
 
   it('can rebuild every image even when nothing about it has changed', async () => {
@@ -295,7 +295,7 @@ describe('JitDeployCard', () => {
     fireEvent.click(deployButton());
 
     await waitFor(() => expect(mockApi.post).toHaveBeenCalled());
-    expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/deploy', { force: false, commit: null, allowWithoutRollback: false, rebuildAll: true });
+    expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/deploy', { force: false, commit: null, allowWithoutRollback: false, rebuildAll: true, legacyToStop: [] });
   });
 
   it('shows the reason when a deploy cannot even start, and streams nothing', async () => {

@@ -45,6 +45,8 @@ let stacks: JitStacksResponse | Error = stacksResp();
 let credentialList: unknown[] = [];
 let serviceHelpResp: unknown = null;
 let activeBuildId: string | null = null;
+let legacyView: unknown = { containers: [], stopped: [], error: null };
+let composeAudit: unknown = { path: 'docker-compose.yml', overrideOnly: false, ok: true, services: [], ports: [], variables: [], warnings: [] };
 const composeFound = {
   relativePath: 'deploy/docker-compose.yml', repoRoot: 'D:\\work\\shop',
   services: [{ name: 'api', imageRef: 'shop/api', tagVariable: 'API_TAG', built: true, suggested: true, note: null, dockerfile: 'api/Dockerfile', context: 'api', target: null, args: {}, argsNeedingAValue: [], otherStages: [] }], leftAlone: ['db'], notes: [],
@@ -56,6 +58,7 @@ function setup(config: Partial<JitConfig> = {}) {
     if (path.startsWith('/api/builds?'))
       return { items: activeBuildId ? [{ id: activeBuildId }] : [] } as never;
     if (path.startsWith('/api/builds/')) return { status: 'Deploying', errorSummary: null } as never;
+    if (path.endsWith('/legacy')) return legacyView as never;
     if (path.endsWith('/config')) return { config: { ...DEFAULT_JIT_CONFIG, ...config }, services: [], problems: [], serviceHelp: serviceHelpResp } as never;
     if (path.endsWith('/releases')) return { phase: 'Idle', currentTag: null, previousTag: null, needsAttention: false, attention: null, error: null, releases: [] } as never;
     if (path.endsWith('/dependents')) return { pairs: [], note: null } as never;
@@ -65,6 +68,7 @@ function setup(config: Partial<JitConfig> = {}) {
     throw new Error('unexpected GET ' + path);
   });
   mockApi.post.mockImplementation(async (path: string) => {
+    if (path === '/api/git/compose') return composeAudit as never;
     if (path.endsWith('/branches')) return branches as never;
     return {} as never;
   });
@@ -76,6 +80,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   hints = hintsResp(); stacks = stacksResp(); credentialList = []; serviceHelpResp = null;
   activeBuildId = null;
+  legacyView = { containers: [], stopped: [], error: null };
+  composeAudit = { path: 'docker-compose.yml', overrideOnly: false, ok: true, services: [], ports: [], variables: [], warnings: [] };
   branches = { branches: ['main', 'dev'], defaultBranch: 'main', error: null };
 });
 
@@ -503,6 +509,44 @@ describe('after a hard refresh', () => {
     await screen.findByLabelText(/^Git address/);
     await waitFor(() => expect(mockApi.get).toHaveBeenCalledWith('/api/builds?projectId=p1&status=Deploying&pageSize=1'));
     expect(mockApi.getRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe('containers that ran before ShipRight', () => {
+  const withCompose = { ...ON, repoUrl: 'git@github.com:o/shop.git', composeFile: 'docker-compose.yml' };
+
+  it('ticks the ones whose ports the compose file needs, and sends them with the deploy', async () => {
+    legacyView = {
+      containers: [{ name: 'lucent-nginx', image: 'nginx:1.16.0', state: 'running', publishedPorts: [80] }],
+      stopped: [], error: null,
+    };
+    composeAudit = {
+      path: 'docker-compose.yml', overrideOnly: false, ok: true, services: [], variables: [], warnings: [],
+      ports: [{ service: 'caddy', hostIp: null, published: '80', container: '80' }],
+    };
+    setup(withCompose);
+
+    const box = await screen.findByRole('checkbox', { name: /lucent-nginx/ });
+    expect(box).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /deploy now/i }));
+
+    await waitFor(() => {
+      const call = mockApi.post.mock.calls.find(call => call[0] === '/api/jit/p1/deploy');
+      expect(call?.[1]).toMatchObject({ legacyToStop: ['lucent-nginx'] });
+    });
+  });
+
+  it('offers one click to start the ones a deploy stopped', async () => {
+    legacyView = {
+      containers: [],
+      stopped: [{ name: 'lucent-nginx', image: 'nginx:1.16.0', stoppedUtc: '2026-12-13T10:00:00Z' }],
+      error: null,
+    };
+    setup({ ...ON });
+
+    expect(await screen.findByText(/ShipRight stopped these for the current release/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /turn legacy back on/i }));
+    await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/legacy/start', {}));
   });
 });
 

@@ -2,6 +2,23 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.26.0 - stop the old deployment just long enough to take its ports, and put it back with one click
+
+**A new release can take over from a hand-made deployment.** The Direct Deploy card lists the running containers on the
+server that this project's releases do not own, with their images and published ports. The ones whose ports the compose
+file needs are ticked by default; every other one is a deliberate opt-in, and **Select all** is there when the whole
+old stack should go.
+
+**The stop happens at the last moment.** Only after every image is built, and just before the new release starts, so the
+old app keeps serving through the build. If anything after that fails, ShipRight starts the old containers again before
+reporting the failure.
+
+**Nothing is deleted, and turning it back on is one action.** Every stop is recorded on the server with the container
+name and image. The project page shows what was stopped and offers **Turn legacy back on**, which starts them all.
+
+**Only containers the server still sees as legacy are touched.** A name that no longer exists, or that has become part
+of this project's release, is ignored; the browser can never ask ShipRight to stop an arbitrary container.
+
 ## 4.25.1 - a deploy's status and log survive a refresh
 
 **A running deploy is visible again after a reload.** Opening the project, or reloading the page mid-deploy, now finds

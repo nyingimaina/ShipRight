@@ -11,6 +11,9 @@ public sealed record JitDeployOptions(bool Force = false, string? Commit = null,
 {
     /// <summary>Plan the deploy without changing anything anywhere. The deploy route and the dry-run route both honour it.</summary>
     public bool DryRun { get; init; }
+
+    /// <summary>Legacy containers the person chose to stop for this deploy (see <see cref="JitLegacy"/>).</summary>
+    public IReadOnlyList<string> LegacyToStop { get; init; } = [];
 }
 
 /// <summary>The record exists as soon as the deploy starts; <see cref="Completion"/> finishes when it is over.</summary>
@@ -22,6 +25,11 @@ public sealed record JitStartResult(BuildRecord? Record, string? Error, Task? Co
 }
 
 public sealed record JitDependentsView(IReadOnlyList<DependentPair> Pairs, string? Note, bool NotFound = false);
+
+public sealed record JitLegacyView(
+    IReadOnlyList<LegacyContainer> Containers,
+    IReadOnlyList<LegacyStoppedRecord> Stopped,
+    string? Error);
 
 public sealed record JitReleaseView(string Tag, string Sha, DateTime CreatedUtc, string? Message, bool IsCurrent, bool IsPrevious);
 
@@ -129,7 +137,7 @@ public sealed class JitDeployService(
         var (withCredential, credentialError) = await JitCredentialResolver.ApplyAsync(map.Request!, cfg, credentials, projectId);
         if (credentialError is not null) return await FailAsync(credentialError);
         if (withCredential?.GitCredential is { } gitSecret) attempt?.Secret(gitSecret.Token);
-        var request = withCredential! with { RebuildAll = options.RebuildAll };
+        var request = withCredential! with { RebuildAll = options.RebuildAll, LegacyToStop = options.LegacyToStop ?? [] };
 
         var record = new BuildRecord
         {
@@ -326,5 +334,50 @@ public sealed class JitDeployService(
             .ToList();
 
         return new(state.Phase.ToString(), state.CurrentTag, state.PreviousTag, recovery != RecoveryAction.None, attention, releases, null);
+    }
+
+    /// <summary>Legacy containers on the server, and the ones a previous deploy stopped, for the project page.</summary>
+    public async Task<JitLegacyView> GetLegacyAsync(string projectId)
+    {
+        var project = await projects.GetByIdAsync(projectId);
+        if (project is null) return new([], [], $"Project '{projectId}' not found.");
+        var target = JitDeployMapper.TargetOf(project);
+        if (target is null) return new([], [], "Choose the server this project deploys to first.");
+
+        try
+        {
+            var cfg = await configs.GetAsync(projectId) ?? new JitDeployConfig();
+            var containers = await JitLegacy.ListAsync(ssh, target,
+                JitDeployMapper.ComposeProjectName(project, cfg), CancellationToken.None);
+            var state = await new ReleaseStateStore(ssh).ReadAsync(target);
+            return new(containers, state.LegacyStopped, null);
+        }
+        catch (StateCorruptException ex) { return new([], [], ex.Message); }
+        catch (Exception ex) { return new([], [], $"Could not reach the server: {ex.Message}"); }
+    }
+
+    /// <summary>Starts every legacy container a deploy stopped, and forgets them. One action, no form.</summary>
+    public async Task<(bool Ok, string Message)> StartLegacyAsync(string projectId)
+    {
+        var project = await projects.GetByIdAsync(projectId);
+        if (project is null) return (false, $"Project '{projectId}' not found.");
+        var target = JitDeployMapper.TargetOf(project);
+        if (target is null) return (false, "Choose the server this project deploys to first.");
+
+        var store = new ReleaseStateStore(ssh);
+        try
+        {
+            var state = await store.ReadAsync(target);
+            var names = state.LegacyStopped.Select(item => item.Name).Distinct(StringComparer.Ordinal).ToList();
+            if (names.Count == 0) return (true, "No legacy containers are stopped.");
+
+            var (ok, error) = await JitLegacy.StartAsync(ssh, target, names, CancellationToken.None);
+            if (!ok) return (false, error ?? "Could not start them.");
+
+            await store.WriteAsync(target, state with { LegacyStopped = [] });
+            return (true, $"Started {names.Count} legacy container{(names.Count == 1 ? "" : "s")}.");
+        }
+        catch (StateCorruptException ex) { return (false, ex.Message); }
+        catch (Exception ex) { return (false, $"Could not reach the server: {ex.Message}"); }
     }
 }

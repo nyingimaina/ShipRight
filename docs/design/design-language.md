@@ -264,6 +264,16 @@ When ShipRight re-reads a repository or compose file and finds names a person ma
 - The apply action is explicit and names the count (“Add 1 missing name”). A source that cannot be parsed says so and changes nothing.
 - This follows the staged-diff pattern used by Railway and Terraform: old and new shown together, sensitive values redacted, apply separate from review.
 
+### 5.9 Legacy takeover
+
+When a release needs ports held by containers ShipRight did not create:
+
+- List them before the deploy with their image and published ports. Never stop something silently.
+- Preselect only the port conflicts; every other container is an explicit opt-in, with **Select all** for a deliberate full handover.
+- Stop them after every image is built and just before the new release starts, so the old app serves through the build.
+- Start them again on any failure after the stop. Never delete them or their volumes.
+- Record what was stopped and offer one action, **Turn legacy back on**, for as long as they exist.
+
 ---
 
 ## 6. Technical View

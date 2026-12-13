@@ -26,7 +26,12 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         if (held is null)
             return new(JitOutcome.Busy, "Another deploy of this project is already running. Wait for it to finish.");
 
-        return await new Run(ssh, clock, request, onLine).DeployAsync(ct);
+        var run = new Run(ssh, clock, request, onLine);
+        var result = await run.DeployAsync(ct);
+        // Whatever happened after the legacy containers were stopped, put them back before reporting a failure.
+        // This must not depend on the deploy's token: it is often cancelled exactly when this is needed.
+        if (!result.Success) await run.RestoreLegacyAsync(CancellationToken.None);
+        return result;
     }
 
     /// <summary>Finishes or undoes whatever a crashed or failed deploy left behind. Safe to run on a healthy server.</summary>
@@ -888,6 +893,9 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             }
             await ShadowFingerprintAsync(config.Output, sha, tag, buildClock.Elapsed, ct);
 
+            // 4b. Stop the legacy containers the person chose, only now: seconds of downtime, not the build's minutes.
+            if (await StopLegacyAsync(ct) is { } legacyProblem) return Failed(legacyProblem);
+
             // 5. The point of no return. The state is saved first, so a crash from here on can be undone.
             var record = new ReleaseRecord(tag, sha, ExpectedRefs(tag), _clock.UtcNow);
             await Move(DeployPhase.OldStopped, s => s with { InProgressTag = tag, InProgressAffected = startOrder, Releases = [.. s.Releases, record] }, ct);
@@ -909,6 +917,55 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             await StackAsync(tag, ct);
             await PruneAsync();
             return new(JitOutcome.Deployed, $"Release {tag} (commit {sha[..7]}) is live.", tag, sha);
+        }
+
+        /// <summary>
+        /// Stops the legacy containers the person chose, after every image is built and before the new release starts.
+        /// Only containers that are still legacy containers on this server are touched; a failure puts back any that
+        /// did stop and returns a message, so the deploy stops before anything else changes.
+        /// </summary>
+        private async Task<string?> StopLegacyAsync(CancellationToken ct)
+        {
+            if (_req.LegacyToStop.Count == 0) return null;
+
+            var legacy = await JitLegacy.ListAsync(_ssh, _t, _req.Project, ct);
+            var byName = legacy.ToDictionary(container => container.Name, StringComparer.Ordinal);
+            var names = _req.LegacyToStop.Where(byName.ContainsKey).Distinct(StringComparer.Ordinal).ToList();
+            if (names.Count == 0) return null;
+
+            await Say($"Stopping {names.Count} legacy container{(names.Count == 1 ? "" : "s")} so this release can take the ports: {string.Join(", ", names)}…");
+            var stopped = names.Select(name => new LegacyStoppedRecord(name, byName[name].Image, _clock.UtcNow)).ToList();
+            // Record first, then stop: a crash between the two still leaves a list the one-click action can restore.
+            await Save(_state with
+            {
+                LegacyStopped = _state.LegacyStopped.Where(item => !names.Contains(item.Name)).Concat(stopped).ToList(),
+            }, ct);
+            var (ok, error) = await JitLegacy.StopAsync(_ssh, _t, names, ct);
+            if (!ok)
+            {
+                await JitLegacy.StartAsync(_ssh, _t, names, ct);
+                await Save(_state with { LegacyStopped = _state.LegacyStopped.Where(item => !names.Contains(item.Name)).ToList() }, ct);
+                await Say($"[WARN] Could not stop the legacy containers: {error}");
+                return $"The legacy containers could not be stopped, so nothing was changed: {error}";
+            }
+            return null;
+        }
+
+        /// <summary>Starts the legacy containers this deploy stopped, after a failure. Safe to call when none were stopped.</summary>
+        public async Task RestoreLegacyAsync(CancellationToken ct)
+        {
+            var stopped = _state.LegacyStopped;
+            if (stopped.Count == 0) return;
+
+            var names = stopped.Select(item => item.Name).Distinct(StringComparer.Ordinal).ToList();
+            await Say($"Starting the legacy container{(names.Count == 1 ? "" : "s")} again: {string.Join(", ", names)}…");
+            var (ok, error) = await JitLegacy.StartAsync(_ssh, _t, names, ct);
+            if (!ok)
+            {
+                await Say($"[WARN] Could not start the legacy containers again: {error}. Start them by hand from the project page.");
+                return;
+            }
+            await Save(_state with { LegacyStopped = [] }, ct);
         }
 
         /// <summary>Stops the affected services (dependents first) and starts them from the given tag (dependencies first), checking each. Null on success, else the rolled-back result.</summary>

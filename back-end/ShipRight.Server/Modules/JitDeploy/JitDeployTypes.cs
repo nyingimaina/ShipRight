@@ -50,6 +50,11 @@ public sealed record JitDeployRequest
     public bool AllowWithoutRollback { get; init; }
     /// <summary>Build every image even when its inputs are provably unchanged. Honoured once ShipRight starts reusing unchanged images.</summary>
     public bool RebuildAll { get; init; }
+    /// <summary>
+    /// Running containers this project's releases do not own, to stop after every image is built and just before the
+    /// new release starts. Empty means leave them alone. Only names that are still legacy containers are acted on.
+    /// </summary>
+    public IReadOnlyList<string> LegacyToStop { get; init; } = [];
 }
 
 public enum JitOutcome

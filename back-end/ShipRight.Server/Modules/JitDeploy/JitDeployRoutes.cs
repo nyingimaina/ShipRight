@@ -38,6 +38,8 @@ public static class JitDeployRoutes
             HandleRollbackAsync(id, req, Who(user), svc));
         app.MapGet("/api/jit/{id}/releases", (string id, JitDeployService svc) => HandleReleasesAsync(id, svc));
         app.MapGet("/api/jit/{id}/dependents", (string id, JitDeployService svc) => HandleDependentsAsync(id, svc));
+        app.MapGet("/api/jit/{id}/legacy", (string id, JitDeployService svc) => HandleLegacyAsync(id, svc));
+        app.MapPost("/api/jit/{id}/legacy/start", (string id, JitDeployService svc) => HandleStartLegacyAsync(id, svc));
     }
 
     private static object Err(string message, string? field = null) => ProjectRouter.Error(message, field);
@@ -115,6 +117,20 @@ public static class JitDeployRoutes
         if (text is null)
             return Results.NotFound(Err("That diagnostics file is no longer available. ShipRight keeps the newest 100 attempts for each project."));
         return Results.Text(text, "text/plain; charset=utf-8");
+    }
+
+    /// <summary>Legacy containers on the server, and those a deploy stopped, for the project page.</summary>
+    internal static async Task<IResult> HandleLegacyAsync(string id, JitDeployService svc)
+    {
+        var view = await svc.GetLegacyAsync(id);
+        return view.Error is null ? Results.Ok(view) : Results.BadRequest(Err(view.Error));
+    }
+
+    /// <summary>One click: starts every legacy container a deploy stopped.</summary>
+    internal static async Task<IResult> HandleStartLegacyAsync(string id, JitDeployService svc)
+    {
+        var (ok, message) = await svc.StartLegacyAsync(id);
+        return ok ? Results.Ok(new { message }) : Results.BadRequest(Err(message));
     }
 
     /// <summary>The same checks a deploy runs, on demand, without starting a build or changing the server.</summary>

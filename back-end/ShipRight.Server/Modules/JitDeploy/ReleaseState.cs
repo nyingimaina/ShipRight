@@ -50,6 +50,9 @@ public static class ReleaseStateMachine
 /// <summary>One finished release on the server: its tag, the commit it was built from and the images built for it.</summary>
 public sealed record ReleaseRecord(string Tag, string Sha, IReadOnlyList<string> Images, DateTime CreatedUtc, string? Message = null);
 
+/// <summary>A container that was running before ShipRight's release and was stopped so the new release could take its ports.</summary>
+public sealed record LegacyStoppedRecord(string Name, string Image, DateTime StoppedUtc);
+
 public sealed record ReleaseState
 {
     public const int CurrentVersion = 1;
@@ -64,6 +67,8 @@ public sealed record ReleaseState
     /// <summary>True while an on-purpose rollback to an existing release is in progress: that release's images and record must survive a failure.</summary>
     public bool InProgressReusesRelease { get; init; }
     public IReadOnlyList<ReleaseRecord> Releases { get; init; } = [];
+    /// <summary>Legacy containers ShipRight stopped for the current release, kept so they can be started again with one action.</summary>
+    public IReadOnlyList<LegacyStoppedRecord> LegacyStopped { get; init; } = [];
     public DateTime UpdatedUtc { get; init; }
 
     public static ReleaseState Empty => new();
