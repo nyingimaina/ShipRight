@@ -249,6 +249,21 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         private static string Tail(IEnumerable<string> lines, int n = 3) =>
             string.Join(" | ", lines.Select(l => l.Trim()).Where(l => l.Length > 0).TakeLast(n));
 
+        /// <summary>A start failure in words a person can act on; a port clash names the port, not the daemon.</summary>
+        private static string StartFailure(IEnumerable<string> lines)
+        {
+            var all = lines.Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
+            var clash = all.FirstOrDefault(line =>
+                line.Contains("port is already allocated", StringComparison.OrdinalIgnoreCase)
+                || line.Contains("Bind for", StringComparison.OrdinalIgnoreCase));
+            if (clash is null) return $"it failed to start ({Tail(all, 1)})";
+
+            var match = global::System.Text.RegularExpressions.Regex.Match(clash, @"(?:Bind for\s+)?[0-9.:]*:(?<port>\d+)");
+            var port = match.Success ? $"port {match.Groups["port"].Value}" : "a port";
+            return $"it failed to start: {port} on the server is already used by another container. " +
+                   $"Stop that container or publish a different port, then deploy again ({Tail(all, 1)}).";
+        }
+
         private static string PreflightMessage(IEnumerable<string> lines, string fallback)
         {
             var p = lines.Where(l => l.StartsWith("[preflight]", StringComparison.Ordinal)).Select(l => l["[preflight]".Length..].Trim()).ToList();
@@ -902,7 +917,7 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             foreach (var svc in startOrder.Reverse())
             {
                 await Say($"Stopping {svc}…");
-                var stop = await Exec(JitCommands.StopService(_ctx, svc, _s.StopGraceSeconds, _bindings, tag), true, ct);
+                var stop = await Exec(JitCommands.StopService(_ctx, svc, _s.StopGraceSeconds, _bindings, tag), true, ct, mergeStderr: true);
                 if (stop.Exit != 0) return await RollbackAsync(svc, $"it could not be stopped ({Tail(stop.Lines, 1)})");
             }
 
@@ -911,8 +926,8 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             {
                 var svcClock = global::System.Diagnostics.Stopwatch.StartNew();
                 await Say($"Starting {svc}…");
-                var start = await Exec(JitCommands.StartService(_ctx, svc, _bindings, tag), true, ct);
-                if (start.Exit != 0) return await RollbackAsync(svc, $"it failed to start ({Tail(start.Lines, 1)})");
+                var start = await Exec(JitCommands.StartService(_ctx, svc, _bindings, tag), true, ct, mergeStderr: true);
+                if (start.Exit != 0) return await RollbackAsync(svc, StartFailure(start.Lines));
 
                 var gate = await GateAsync(svc, tag, ct);
                 if (gate.Verdict != GateVerdict.Pass) return await RollbackAsync(svc, gate.Reason);

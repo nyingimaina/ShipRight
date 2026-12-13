@@ -2,6 +2,19 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.25.1 - a deploy's status and log survive a refresh
+
+**A running deploy is visible again after a reload.** Opening the project, or reloading the page mid-deploy, now finds
+the deploy that is already running, shows its status and log, and keeps the Deploy button disabled instead of offering
+a second attempt that the server refuses as busy.
+
+**The log is written while the deploy runs**, not only when it ends: at most every two seconds or every twenty lines,
+and a step change is saved at once. A hard refresh, a second tab or a dropped live connection can no longer leave the
+log empty.
+
+**A port clash says what to do.** When a service cannot start because a port is taken, the message names the port and
+the next step ("stop that container or publish a different port") instead of an empty parenthesis.
+
 ## 4.25.0 - no user-written scripts, safer server commands, and a simpler app
 
 **ShipRight no longer runs scripts a person wrote.** Script resources can no longer be created, pipeline script steps

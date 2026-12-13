@@ -59,6 +59,7 @@ export default function JitDeployCard({ projectId }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [advanced, setAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [activeBuildId, setActiveBuildId] = useState<string | null>(null);
   const [envFinding, setEnvFinding] = useState(false);
   const [envFindNote, setEnvFindNote] = useState<string | null>(null);
   // The settings are a place you visit, not the page you land on: folded once the project is set up, open until then.
@@ -236,6 +237,8 @@ export default function JitDeployCard({ projectId }: Props) {
   // ── running an operation and watching it live ──────────────────────────────
 
   const stream = (buildId: string) => {
+    esRef.current?.close();
+    setActiveBuildId(buildId);
     const es = new EventSource(sseUrl(`/api/builds/${buildId}/stream`));
     esRef.current = es;
     es.onmessage = (event) => {
@@ -250,6 +253,7 @@ export default function JitDeployCard({ projectId }: Props) {
           }
         } else if (type === 'DeployCompleted') {
           es.close();
+          setActiveBuildId(null);
           const ok = data.status === 'Deployed';
           api.get<{ errorSummary?: string | null }>(`/api/builds/${buildId}`)
             .then(b => b?.errorSummary ?? null).catch(() => null)
@@ -267,6 +271,60 @@ export default function JitDeployCard({ projectId }: Props) {
         setOp(o => ({ ...o, status: 'error', message: 'Lost the live connection to the server. It may still be working: check the releases below in a moment.' }));
     };
   };
+
+  /** The persisted log is the source of truth: a reload, a second tab or a flaky stream all end up here. */
+  const applyLog = (text: string) => {
+    const lines = text.split('\n').filter(line => line.trim().length > 0);
+    setOp(o => ({ ...o, logs: lines }));
+    const done = lines.map(stepText).filter((step): step is string => !!step);
+    setSteps(done.filter((step, index) => done.indexOf(step) === index));
+  };
+
+  /** Reattach to a deploy that is already running, instead of showing an idle card that refuses the next click. */
+  const resume = async (buildId: string) => {
+    kindRef.current = 'deploy';
+    setOp({ status: 'running', logs: [], message: '' });
+    setSteps([]);
+    try {
+      const text = await api.getRaw(`/api/builds/${buildId}/log`);
+      if (text.trim()) applyLog(text);
+      const record = await api.get<{ status: string; errorSummary?: string | null }>(`/api/builds/${buildId}`);
+      if (record.status !== 'Deploying') {
+        const ok = record.status === 'Deployed';
+        setOp(o => ({
+          ...o, status: ok ? 'success' : 'error',
+          message: ok ? 'Deployed successfully.' : (record.errorSummary ?? 'It did not finish. See the log above.'),
+        }));
+        setActiveBuildId(null);
+        loadServer();
+        return;
+      }
+    } catch { /* older server, or the log is not written yet: the stream still carries what happens next */ }
+    stream(buildId);
+  };
+
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!loaded || unavailable || !saved.enabled || resumed.current) return;
+    resumed.current = true;
+    let cancelled = false;
+    api.get<{ items: { id: string }[] }>(`/api/builds?projectId=${projectId}&status=Deploying&pageSize=1`)
+      .then(r => { const active = r?.items?.[0]; if (active && !cancelled) void resume(active.id); })
+      .catch(() => { /* no build list on an older server: nothing to reattach to */ });
+    return () => { cancelled = true; };
+  }, [loaded, unavailable, saved.enabled, projectId]);
+
+  // Every few seconds, replace the live lines with the persisted ones: a dropped stream or a reload cannot lose the log.
+  useEffect(() => {
+    if (op.status !== 'running' || !activeBuildId) return;
+    let cancelled = false;
+    const timer = setInterval(() => {
+      api.getRaw(`/api/builds/${activeBuildId}/log`)
+        .then(text => { if (!cancelled && text.trim()) applyLog(text); })
+        .catch(() => { /* the stream is still the primary path */ });
+    }, 3000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [op.status, activeBuildId]);
 
   const start = async (path: string, body: unknown) => {
     esRef.current?.close();

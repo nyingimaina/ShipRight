@@ -5,7 +5,7 @@ import { DEFAULT_JIT_CONFIG, JitConfig } from '../jitDeploy';
 import { JitHintsResponse, JitStacksResponse } from '../jitHints';
 
 jest.mock('@/shared/ApiService', () => ({
-  api: { get: jest.fn(), post: jest.fn(), put: jest.fn() },
+  api: { get: jest.fn(), post: jest.fn(), put: jest.fn(), getRaw: jest.fn() },
   sseUrl: (p: string) => p,
 }));
 jest.mock('react-hot-toast', () => ({ __esModule: true, default: { error: jest.fn(), success: jest.fn() } }));
@@ -17,6 +17,16 @@ jest.mock('@/modules/FilePicker/FilePicker', () => ({
 }));
 
 const mockApi = api as jest.Mocked<typeof api>;
+
+class FakeEventSource {
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  readyState = 1;
+  constructor(public url: string) { FakeEventSource.last = this; }
+  static last: FakeEventSource | null = null;
+  close() { this.readyState = 2; }
+}
+(global as unknown as { EventSource: typeof FakeEventSource }).EventSource = FakeEventSource;
 
 const SSH = 'git@github.com:o/shop.git';
 const HTTPS = 'https://github.com/o/shop.git';
@@ -34,6 +44,7 @@ let hints: JitHintsResponse | Error = hintsResp();
 let stacks: JitStacksResponse | Error = stacksResp();
 let credentialList: unknown[] = [];
 let serviceHelpResp: unknown = null;
+let activeBuildId: string | null = null;
 const composeFound = {
   relativePath: 'deploy/docker-compose.yml', repoRoot: 'D:\\work\\shop',
   services: [{ name: 'api', imageRef: 'shop/api', tagVariable: 'API_TAG', built: true, suggested: true, note: null, dockerfile: 'api/Dockerfile', context: 'api', target: null, args: {}, argsNeedingAValue: [], otherStages: [] }], leftAlone: ['db'], notes: [],
@@ -42,6 +53,9 @@ let branches: unknown = { branches: ['main', 'dev'], defaultBranch: 'main', erro
 
 function setup(config: Partial<JitConfig> = {}) {
   mockApi.get.mockImplementation(async (path: string) => {
+    if (path.startsWith('/api/builds?'))
+      return { items: activeBuildId ? [{ id: activeBuildId }] : [] } as never;
+    if (path.startsWith('/api/builds/')) return { status: 'Deploying', errorSummary: null } as never;
     if (path.endsWith('/config')) return { config: { ...DEFAULT_JIT_CONFIG, ...config }, services: [], problems: [], serviceHelp: serviceHelpResp } as never;
     if (path.endsWith('/releases')) return { phase: 'Idle', currentTag: null, previousTag: null, needsAttention: false, attention: null, error: null, releases: [] } as never;
     if (path.endsWith('/dependents')) return { pairs: [], note: null } as never;
@@ -54,12 +68,14 @@ function setup(config: Partial<JitConfig> = {}) {
     if (path.endsWith('/branches')) return branches as never;
     return {} as never;
   });
+  mockApi.getRaw.mockResolvedValue('Connecting to ubuntu@host…\n[step] ✓ Server ready (1.0 s)');
   return render(<JitDeployCard projectId="p1" />);
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
   hints = hintsResp(); stacks = stacksResp(); credentialList = []; serviceHelpResp = null;
+  activeBuildId = null;
   branches = { branches: ['main', 'dev'], defaultBranch: 'main', error: null };
 });
 
@@ -471,3 +487,22 @@ describe('giving the server access to the code', () => {
     expect(screen.getByText(/you have unsaved changes/i)).toBeInTheDocument();
   });
 });
+
+describe('after a hard refresh', () => {
+  it('reattaches to the deploy that is already running and shows its log', async () => {
+    activeBuildId = 'build-1';
+    setup({ ...ON });
+
+    expect(await screen.findByText(/Connecting to ubuntu@host/)).toBeInTheDocument();
+    expect(mockApi.get).toHaveBeenCalledWith('/api/builds?projectId=p1&status=Deploying&pageSize=1');
+    expect(mockApi.getRaw).toHaveBeenCalledWith('/api/builds/build-1/log');
+  });
+
+  it('does not ask for a build when nothing is running', async () => {
+    setup({ ...ON });
+    await screen.findByLabelText(/^Git address/);
+    await waitFor(() => expect(mockApi.get).toHaveBeenCalledWith('/api/builds?projectId=p1&status=Deploying&pageSize=1'));
+    expect(mockApi.getRaw).not.toHaveBeenCalled();
+  });
+});
+

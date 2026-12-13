@@ -64,6 +64,50 @@ public class PipelineContextTests
     }
 
     [TestMethod]
+    public async Task EmitLogAsync_WithAStore_SavesTheRunningBuildBeforeItFinishes()
+    {
+        var record = new BuildRecord();
+        var bus = new BuildEventBus();
+        bus.Register(record.Id);
+        var store = new RecordingStore();
+        var ctx = new PipelineContext(record, bus, store);
+
+        for (var i = 0; i < 20; i++) await ctx.EmitLogAsync($"line {i}");
+
+        Assert.IsTrue(store.Saves > 0, "the running build is saved while it runs, not only at the end");
+        StringAssert.Contains(store.Last!.GetLogOutput(), "line 19");
+    }
+
+    [TestMethod]
+    public async Task StepStarted_WithAStore_IsSavedImmediately()
+    {
+        var record = new BuildRecord();
+        var bus = new BuildEventBus();
+        bus.Register(record.Id);
+        var store = new RecordingStore();
+        var ctx = new PipelineContext(record, bus, store);
+
+        await ctx.StepStartedAsync(1, "Building");
+
+        Assert.IsTrue(store.Saves > 0);
+        Assert.AreEqual("Building", store.Last!.CurrentStepName);
+    }
+
+    private sealed class RecordingStore : IBuildStore
+    {
+        public int Saves { get; private set; }
+        public BuildRecord? Last { get; private set; }
+        public int Count => 0;
+        public Task SaveAsync(BuildRecord record) { Saves++; Last = record; return Task.CompletedTask; }
+        public Task<BuildRecord?> GetByIdAsync(string id) => Task.FromResult<BuildRecord?>(Last);
+        public Task<List<BuildRecord>> QueryAsync(string? projectId, string? status, DateTime? from, DateTime? to, string? gitTag, int page, int pageSize) =>
+            Task.FromResult(new List<BuildRecord>());
+        public Task<int> CountQueryAsync(string? projectId, string? status, DateTime? from, DateTime? to, string? gitTag) =>
+            Task.FromResult(0);
+        public Task MarkInterruptedAsync() => Task.CompletedTask;
+    }
+
+    [TestMethod]
     public void BuildRecord_LogOutput_RoundTripPreservesContent()
     {
         var record = new BuildRecord();

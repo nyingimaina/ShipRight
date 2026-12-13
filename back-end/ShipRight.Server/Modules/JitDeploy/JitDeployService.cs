@@ -166,7 +166,7 @@ public sealed class JitDeployService(
         JitAttemptBuilder? attempt = null, NetworkTrace? trace = null)
     {
         if (trace is not null) NetworkTraceContext.Current = trace;
-        var ctx = new PipelineContext(record, bus);
+        var ctx = new PipelineContext(record, bus, builds);
         var started = DateTime.UtcNow;
         try
         {
