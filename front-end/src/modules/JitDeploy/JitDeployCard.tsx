@@ -615,8 +615,9 @@ export default function JitDeployCard({ projectId }: Props) {
               ? 'Save your changes before deploying.'
               : 'Ready. Press Deploy to ship the latest commit.';
 
-  return (
-    <div className={styles.card}>
+  // The setup form comes last: what a person needs at the top is where they are and what to do next. It is still
+  // opened for them when the project is not set up yet, so the first screen is the form they have to fill in.
+  const settingsPanel = (
       <details
         className={styles.settings}
         open={settingsOpen}
@@ -897,7 +898,10 @@ export default function JitDeployCard({ projectId }: Props) {
           </div>
         </div>
       </details>
+  );
 
+  return (
+    <div className={styles.card}>
       <div className={styles.guide} aria-label="Deploy setup">
         {['Repository', 'Compose file', 'Deploy'].map((label, index) => (
           <span key={label}
@@ -1259,6 +1263,8 @@ export default function JitDeployCard({ projectId }: Props) {
           )}
         </div>
       )}
+
+      {settingsPanel}
     </div>
   );
 }

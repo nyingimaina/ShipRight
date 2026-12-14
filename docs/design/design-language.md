@@ -281,6 +281,20 @@ When a release needs ports held by containers ShipRight did not create:
 - When an operation’s task cannot be reached, offer **Force recover** behind a confirmation: it drops the abandoned task, then recovers. Say what it can interrupt.
 - **Show server activity** lists the build processes that belong to this project, marks ones no deploy owns as orphans, and allows a two-click **Stop** on a PID from a fresh listing only.
 
+### 5.11 Guided setup on a working card
+
+The deploy card is a place people come back to, not a form they fill once. It follows one shape:
+
+- **State first.** Three named steps (Repository → Compose file → Deploy) with the current one marked and finished
+  ones ticked. No numbered page, no separate wizard for a card that is already on screen.
+- **One sentence for the next action.** “Start with the repository address and branch.” Names the thing to change,
+  never the mechanism.
+- **One primary action.** Until the project is set up there is exactly one: **Open setup**. Deploy is not shown as a
+  greyed button with no explanation.
+- **The form comes last.** The settings panel sits below the state and the Deploy action, and opens by itself while the
+  project is not set up. A returning person sees the same card with the panel closed.
+- **Blockers are listed where the action is**, in plain words, each with what to do next.
+
 ---
 
 ## 6. Technical View

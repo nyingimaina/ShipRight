@@ -569,6 +569,13 @@ describe('the setup guide', () => {
     setup({ ...ON, composeFile: 'docker-compose.yml' });
     expect(await screen.findByText(/Ready\. Press Deploy to ship the latest commit\./)).toBeInTheDocument();
   });
+
+  it('shows where the project is before the settings form', async () => {
+    setup();
+    const guide = await screen.findByLabelText('Deploy setup');
+    const settings = screen.getByText('Deploy settings');
+    expect(guide.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe('the build cache', () => {

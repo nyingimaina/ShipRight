@@ -2,6 +2,20 @@
 
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
+## 4.31.0 - the deploy card says where you are and what to do next
+
+**Three steps, one highlighted.** A project being set up showed its settings, its problems and its buttons at once, so
+the first thing to do was not visible. The card now names the steps - Repository, Compose file, Deploy - ticks the ones
+that are done, and marks the one that is not.
+
+**One sentence, then one button.** Under the steps is the next action in plain words ("Start with the repository address
+and branch"), and until the project is set up the only primary action is **Open setup**. Deploy is not offered greyed
+out with no reason.
+
+**The form moved below the outcome.** Settings were the first thing on the card and the deploy action was under them;
+now the state and the Deploy button come first and the settings panel sits last. It still opens by itself while the
+project is not set up, and stays closed once it is.
+
 ## 4.30.0 - one build at a time, even when a connection dies
 
 **A server-side lock, not just an in-memory one.** The build runs under `flock` in the project's state folder. A second
