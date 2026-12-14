@@ -598,6 +598,22 @@ export default function JitDeployCard({ projectId }: Props) {
 
   const ownServices = services.length > 0 && cfg.composeServices.length === 0;
   const stackWarnings = stacks?.warnings ?? [];
+  const repoReady = !!saved.repoUrl.trim() && !!saved.branch.trim();
+  const composeReady = !!saved.composeFile.trim();
+  const guideStep = !repoReady ? 1 : !composeReady ? 2 : saved.enabled ? 3 : 2;
+  const guideHint = !repoReady
+    ? 'Start with the repository address and branch under Deploy settings.'
+    : !composeReady
+      ? 'Choose the compose file under Deploy settings, or let ShipRight use the one it found.'
+      : !saved.enabled
+        ? 'Turn on “Build on the server” under Deploy settings to finish setup.'
+        : needsAttention
+          ? 'A previous deploy needs attention: use Recover.'
+          : serverBusy
+            ? 'A build is still running on the server.'
+            : dirty
+              ? 'Save your changes before deploying.'
+              : 'Ready. Press Deploy to ship the latest commit.';
 
   return (
     <div className={styles.card}>
@@ -881,6 +897,22 @@ export default function JitDeployCard({ projectId }: Props) {
           </div>
         </div>
       </details>
+
+      <div className={styles.guide} aria-label="Deploy setup">
+        {['Repository', 'Compose file', 'Deploy'].map((label, index) => (
+          <span key={label}
+            className={`${styles.guideStep} ${index + 1 < guideStep ? styles.guideDone : ''} ${index + 1 === guideStep ? styles.guideNow : ''}`}>
+            {index + 1 < guideStep ? '✓ ' : ''}{label}
+          </span>
+        ))}
+      </div>
+      <p className={styles.guideHint}>{guideHint}</p>
+      {!saved.enabled && (
+        <div className={styles.mt10}>
+          <ZestButton onClick={() => setSettingsOpen(true)}
+            zest={{ ...NOBUSY, buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>Open setup</ZestButton>
+        </div>
+      )}
 
       {problems.length > 0 && (
         <ul className={styles.warnings}>

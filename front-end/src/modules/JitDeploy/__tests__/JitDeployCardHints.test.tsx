@@ -553,6 +553,24 @@ describe('containers that ran before ShipRight', () => {
   });
 });
 
+describe('the setup guide', () => {
+  it('starts with the repository when the project is not set up', async () => {
+    setup();
+    expect(await screen.findByText(/Start with the repository address/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /open setup/i })).toBeInTheDocument();
+  });
+
+  it('asks for the compose file next', async () => {
+    setup({ ...ON });
+    expect(await screen.findByText(/Choose the compose file under Deploy settings/)).toBeInTheDocument();
+  });
+
+  it('says it is ready once the repository, compose file and setting are in place', async () => {
+    setup({ ...ON, composeFile: 'docker-compose.yml' });
+    expect(await screen.findByText(/Ready\. Press Deploy to ship the latest commit\./)).toBeInTheDocument();
+  });
+});
+
 describe('the build cache', () => {
   it('is cleaned from the advanced settings, quietly', async () => {
     setup({ ...ON });
