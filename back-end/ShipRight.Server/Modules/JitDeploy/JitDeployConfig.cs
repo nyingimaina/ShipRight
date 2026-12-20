@@ -3,6 +3,9 @@ using Newtonsoft.Json;
 namespace ShipRight.Modules.JitDeploy;
 
 /// <summary>"When <see cref="Service"/> is replaced, also restart <see cref="Dependent"/>?" The user's answer for one pair.</summary>
+public enum JitImageSource { BuildOnServer, Registry }
+
+/// <summary>"When <see cref="Service"/> is replaced, also restart <see cref="Dependent"/>?" The user's answer for one pair.</summary>
 public sealed record JitDependentChoice(string Service, string Dependent, bool Restart);
 
 /// <summary>
@@ -12,6 +15,10 @@ public sealed record JitDependentChoice(string Service, string Dependent, bool R
 public sealed record JitDeployConfig
 {
     public bool Enabled { get; init; }
+    /// <summary>Build the images on the server, or pull images a pipeline already pushed to a registry.</summary>
+    public JitImageSource ImageSource { get; init; } = JitImageSource.BuildOnServer;
+    /// <summary>The tag to pull in Registry mode. Defaults to latest; the pulled image is pinned by digest.</summary>
+    public string RegistryTag { get; init; } = "latest";
     /// <summary>The git address the server fetches the code from.</summary>
     public string RepoUrl { get; init; } = string.Empty;
     public string Branch { get; init; } = "master";
@@ -157,9 +164,15 @@ public static class JitDeployConfigValidator
             Safe("composeServices", "service name", JitNames.Service, s.Name ?? string.Empty);
             Safe("composeServices", "image name", JitNames.ImageRef, s.ImageRef ?? string.Empty);
             Safe("composeServices", "tag variable", JitNames.TagVariable, s.TagVariable ?? string.Empty);
+            if (c.ImageSource == JitImageSource.Registry) continue;
             if (string.IsNullOrWhiteSpace(s.Dockerfile)) p.Add(new($"Pick the Dockerfile for '{s.Name}'.", "composeServices"));
             else if (ComposeOverride.Problem("service", new JitBuildRecipe(string.IsNullOrWhiteSpace(s.Context) ? "." : s.Context!.Trim(), s.Dockerfile!.Trim(), s.Target, s.Args)) is { } recipeProblem)
                 p.Add(new($"The build instructions for '{s.Name}' are not valid. {recipeProblem}", "composeServices"));
+        }
+        if (c.ImageSource == JitImageSource.Registry)
+        {
+            if (string.IsNullOrWhiteSpace(c.RegistryTag)) p.Add(new("Enter the image tag the server should pull (or leave it as latest).", "registryTag"));
+            else Safe("registryTag", "registry tag", JitNames.ImageTag, c.RegistryTag);
         }
         if ((c.ComposeServices ?? []).GroupBy(s => s.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
             p.Add(new("Each service can only be listed once.", "composeServices"));

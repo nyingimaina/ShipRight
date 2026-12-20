@@ -7,7 +7,7 @@ namespace ShipRight.Modules.JitDeploy;
 /// Where a deploy is. <c>OldStopped</c> is entered BEFORE the first old container is stopped, so it means "the old
 /// release may be partly or fully stopped": from then on a failure must roll back.
 /// </summary>
-public enum DeployPhase { Idle, Syncing, Building, OldStopped, NewStarted, Verified, FailedBuild, RollingBack, RolledBack, RollbackFailed }
+public enum DeployPhase { Idle, Syncing, Building, Pulling, OldStopped, NewStarted, Verified, FailedBuild, RollingBack, RolledBack, RollbackFailed }
 
 /// <summary>What to do with a state found on disk when no deploy is running (the deployer crashed or was restarted).</summary>
 public enum RecoveryAction { None, Reset, Rollback, Commit, Manual }
@@ -23,8 +23,9 @@ public static class ReleaseStateMachine
     private static readonly Dictionary<DeployPhase, DeployPhase[]> Allowed = new()
     {
         [DeployPhase.Idle] = [DeployPhase.Syncing],
-        [DeployPhase.Syncing] = [DeployPhase.Building, DeployPhase.Idle],
+        [DeployPhase.Syncing] = [DeployPhase.Building, DeployPhase.Pulling, DeployPhase.Idle],
         [DeployPhase.Building] = [DeployPhase.OldStopped, DeployPhase.FailedBuild],
+        [DeployPhase.Pulling] = [DeployPhase.OldStopped, DeployPhase.FailedBuild],
         [DeployPhase.FailedBuild] = [DeployPhase.Idle],
         [DeployPhase.OldStopped] = [DeployPhase.NewStarted, DeployPhase.RollingBack],
         [DeployPhase.NewStarted] = [DeployPhase.Verified, DeployPhase.RollingBack],
@@ -39,7 +40,7 @@ public static class ReleaseStateMachine
     public static RecoveryAction Recovery(DeployPhase phase) => phase switch
     {
         DeployPhase.Idle => RecoveryAction.None,
-        DeployPhase.Syncing or DeployPhase.Building or DeployPhase.FailedBuild or DeployPhase.RolledBack => RecoveryAction.Reset,
+        DeployPhase.Syncing or DeployPhase.Building or DeployPhase.Pulling or DeployPhase.FailedBuild or DeployPhase.RolledBack => RecoveryAction.Reset,
         DeployPhase.OldStopped or DeployPhase.NewStarted or DeployPhase.RollingBack => RecoveryAction.Rollback,
         DeployPhase.Verified => RecoveryAction.Commit,
         DeployPhase.RollbackFailed => RecoveryAction.Manual,
@@ -47,8 +48,16 @@ public static class ReleaseStateMachine
     };
 }
 
+/// <summary>The digest-pinned image for one service in a registry-mode release.</summary>
+public sealed record ReleaseImageBinding(string Service, string TagVariable, string Ref, string Digest, string? Revision = null);
+
 /// <summary>One finished release on the server: its tag, the commit it was built from and the images built for it.</summary>
-public sealed record ReleaseRecord(string Tag, string Sha, IReadOnlyList<string> Images, DateTime CreatedUtc, string? Message = null);
+public sealed record ReleaseRecord(string Tag, string Sha, IReadOnlyList<string> Images, DateTime CreatedUtc, string? Message = null)
+{
+    /// <summary>Registry-mode releases only: the exact digest-pinned refs and OCI revisions, one per service. Null for build-on-server releases.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ReleaseImageBinding>? ImageBindings { get; init; }
+}
 
 /// <summary>A container that was running before ShipRight's release and was stopped so the new release could take its ports.</summary>
 public sealed record LegacyStoppedRecord(string Name, string Image, DateTime StoppedUtc);

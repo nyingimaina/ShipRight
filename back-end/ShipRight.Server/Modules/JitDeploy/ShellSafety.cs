@@ -24,6 +24,8 @@ public static class JitNames
     private static readonly Regex BranchRx = new(@"^[A-Za-z0-9][A-Za-z0-9/_.-]*$", RegexOptions.Compiled);
     private static readonly Regex ShaRx = new(@"^[0-9a-fA-F]{7,64}$", RegexOptions.Compiled);
     private static readonly Regex ImageRx = new(@"^[a-z0-9][a-z0-9._/:@-]*$", RegexOptions.Compiled);
+    private static readonly Regex ImageTagRx = new(@"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$", RegexOptions.Compiled);
+    private static readonly Regex RegistryHostRx = new(@"^[a-z0-9][a-z0-9.-]*$", RegexOptions.Compiled);
     private static readonly Regex TagVarRx = new(@"^[A-Z][A-Z0-9_]*$", RegexOptions.Compiled);
     private static readonly Regex ProjectRx = new(@"^[a-z0-9][a-z0-9_-]*$", RegexOptions.Compiled);
 
@@ -42,6 +44,12 @@ public static class JitNames
 
     public static string ImageRef(string v) =>
         Check(ImageRx.IsMatch(v ?? string.Empty), v, "image name", "lower-case letters, digits and '.', '_', '/', ':', '@', '-'");
+
+    public static string ImageTag(string v) =>
+        Check(ImageTagRx.IsMatch(v ?? string.Empty), v, "image tag", "letters, digits and '.', '_', '-', up to 128 characters");
+
+    public static string RegistryHost(string v) =>
+        Check(RegistryHostRx.IsMatch(v ?? string.Empty), v, "registry host", "lower-case letters, digits, '.' and '-'");
 
     public static string TagVariable(string v) =>
         Check(TagVarRx.IsMatch(v ?? string.Empty), v, "tag variable name", "UPPER_CASE letters, digits and '_'");

@@ -52,6 +52,8 @@ public static class JitDeployMapper
         var request = new JitDeployRequest
         {
             Target = new JitTarget(server.Host, server.Username, server.SshKeyPath, server.RemoteWorkingDir),
+            ImageSource = cfg.ImageSource,
+            RegistryTag = string.IsNullOrWhiteSpace(cfg.RegistryTag) ? "latest" : cfg.RegistryTag.Trim(),
             Project = ComposeProjectName(project, cfg),
             RepoUrl = cfg.RepoUrl,
             Branch = cfg.Branch,

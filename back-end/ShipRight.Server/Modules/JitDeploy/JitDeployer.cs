@@ -124,8 +124,9 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             if (r.ComposeFile is null) throw new ArgumentException("Pick the compose file so ShipRight can add the build instructions to it.");
             ComposeOverride.Render(r.ComposeFile, r.Services, r.Proxy);
         }
+        if (r.ImageSource == JitImageSource.Registry) JitNames.ImageTag(r.RegistryTag);
         var ctx = new ComposeContext(r.Target, r.Project, r.EnvFile, r.ComposeFile, OverrideFor(r));
-        var bindings = Bind(r.Services);
+        var bindings = Bind(r);
         const string dummy = "r1-0000000";
         JitCommands.CheckDisk(r.Target, s.MinFreeDiskMb);
         JitCommands.CheckGit(r.RepoUrl);
@@ -136,9 +137,22 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             if (r.DeployKeyName is not null) throw new ArgumentException("Choose either a deploy key or a saved credential, not both.");
             JitGitCredential.Wrap("true", credential);
         }
-        JitCommands.Build(ctx, r.Services.Select(x => x.Name).ToList(), bindings, dummy, s.BuildNice);
+        if (r.ImageSource == JitImageSource.Registry)
+        {
+            var names = r.Services.Select(x => x.Name).ToList();
+            JitCommands.PullServices(ctx, bindings, dummy, names);
+            JitCommands.PullExactImages(r.Services.Select(x => $"{x.ImageRef}@sha256:{new string('0', 64)}"));
+            JitCommands.ImageMetadata(r.Services.Select(x => $"{x.ImageRef}:{r.RegistryTag}"));
+            JitCommands.RemoveRegistryImages(r.Services.Select(x => $"{x.ImageRef}@sha256:{new string('0', 64)}"));
+            var host = RegistryHostOf(r.Services[0].ImageRef);
+            if (host is not null && EcrRegionOf(host) is { } region) JitCommands.EcrLogin(host, region);
+        }
+        else
+        {
+            JitCommands.Build(ctx, r.Services.Select(x => x.Name).ToList(), bindings, dummy, s.BuildNice);
+            JitCommands.RemoveImages(r.Services.Select(x => $"{x.ImageRef}:{dummy}"));
+        }
         JitCommands.StopService(ctx, r.Services[0].Name, s.StopGraceSeconds, bindings, dummy);
-        JitCommands.RemoveImages(r.Services.Select(x => $"{x.ImageRef}:{dummy}"));
     }
 
     /// <summary>Where the generated build instructions live, when any service has a recipe.</summary>
@@ -147,6 +161,31 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
 
     private static IReadOnlyList<TagBinding> Bind(IEnumerable<JitService> services) =>
         services.Select(s => new TagBinding(s.TagVariable, s.ImageRef)).ToList();
+
+    private static IReadOnlyList<TagBinding> Bind(JitDeployRequest r) =>
+        r.ImageSource == JitImageSource.Registry
+            ? r.Services.Select(s => new TagBinding(s.TagVariable, s.ImageRef, $"{s.ImageRef}:{r.RegistryTag}")).ToList()
+            : Bind(r.Services);
+
+    private static string? RegistryHostOf(string imageRef)
+    {
+        var slash = imageRef.IndexOf('/');
+        if (slash <= 0) return null;
+        var host = imageRef[..slash];
+        return host.Contains('.', StringComparison.Ordinal) ? host : null;
+    }
+
+    private static string? EcrRegionOf(string registryHost)
+    {
+        if (!registryHost.EndsWith(".amazonaws.com", StringComparison.OrdinalIgnoreCase)
+            && !registryHost.EndsWith(".amazonaws.com.cn", StringComparison.OrdinalIgnoreCase)) return null;
+        const string marker = ".dkr.ecr.";
+        var i = registryHost.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (i < 0) return null;
+        var rest = registryHost[(i + marker.Length)..];
+        var dot = rest.IndexOf('.');
+        return dot > 0 ? rest[..dot] : null;
+    }
 
     // ═════════════════════════════════════════════════════════════════════════
 
@@ -158,17 +197,18 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         private readonly Func<string, Task> _log;
         private readonly JitTarget _t;
         private readonly ComposeContext _ctx;
-        private readonly IReadOnlyList<TagBinding> _bindings;
+        private IReadOnlyList<TagBinding> _bindings;
         private readonly ReleaseStateStore _store;
         private readonly JitDeploySettings _s;
         private ReleaseState _state = ReleaseState.Empty;
+        private bool Registry => _req.ImageSource == JitImageSource.Registry;
 
         public Run(ISshRunner ssh, IJitClock clock, JitDeployRequest req, Func<string, Task> log)
         {
             _ssh = ssh; _clock = clock; _req = req; _log = log;
             _t = req.Target;
             _ctx = new ComposeContext(req.Target, req.Project, req.EnvFile, req.ComposeFile, OverrideFor(req));
-            _bindings = Bind(req.Services);
+            _bindings = Bind(req);
             _store = new ReleaseStateStore(ssh);
             _s = req.Settings;
         }
@@ -328,8 +368,49 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             return p.Count > 0 ? string.Join(" ", p) : fallback;
         }
 
-        private string ExpectedRef(JitService s, string tag) => $"{s.ImageRef}:{tag}";
+        private string ExpectedRef(JitService s, string tag)
+        {
+            var binding = _bindings.FirstOrDefault(b => b.TagVariable == s.TagVariable);
+            return binding?.Ref ?? $"{s.ImageRef}:{tag}";
+        }
         private IReadOnlyList<string> ExpectedRefs(string tag) => _req.Services.Select(s => ExpectedRef(s, tag)).ToList();
+
+        private IReadOnlyList<TagBinding> BindingsFor(ReleaseRecord? record, string tag)
+        {
+            var stored = record?.ImageBindings;
+            if (stored is null || stored.Count == 0) return Bind(_req.Services);
+            return _req.Services.Select(s =>
+            {
+                var b = stored.FirstOrDefault(x => x.Service == s.Name) ?? stored.FirstOrDefault(x => x.TagVariable == s.TagVariable);
+                return b is null ? new TagBinding(s.TagVariable, s.ImageRef, $"{s.ImageRef}:{tag}") : new TagBinding(b.TagVariable, s.ImageRef, b.Ref);
+            }).ToList();
+        }
+
+        private async Task<string?> RegistryLoginAsync(CancellationToken ct, bool forward = true)
+        {
+            foreach (var host in _req.Services.Select(s => RegistryHostOf(s.ImageRef)).Where(h => h is not null).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (host is null) continue;
+                var region = EcrRegionOf(host);
+                if (region is null) continue;
+                await Say($"Logging in to Amazon ECR at {host} using the server's instance role.");
+                var (exit, lines) = await Exec(JitCommands.EcrLogin(host, region), forward, ct, mergeStderr: true);
+                if (exit != 0) return PreflightMessage(lines, $"Could not log in to Amazon ECR at {host}.");
+            }
+            return null;
+        }
+
+        private async Task<string?> EnsureRegistryImagesAvailableAsync(IReadOnlyList<string> refs, bool forward, CancellationToken ct)
+        {
+            if (refs.Count == 0) return null;
+            var missing = await Exec(JitCommands.MissingImages(refs), false, ct);
+            var absent = JitCommands.ParseMissingImages(missing.Lines);
+            if (absent.Count == 0) return null;
+            await Say($"Pulling the missing release images: {string.Join(", ", absent)}.");
+            if (await RegistryLoginAsync(ct, forward) is { } loginProblem) return loginProblem;
+            var pull = await Exec(JitCommands.PullExactImages(absent), forward, ct, mergeStderr: true);
+            return pull.Exit == 0 ? null : $"Could not pull the missing images ({Tail(pull.Lines)}).";
+        }
 
         // ── entry points ─────────────────────────────────────────────────────
 
@@ -417,18 +498,35 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
                 await Say($"Checking that release {target} can still be started (docker, its images)...");
                 var docker = await Exec(JitCommands.CheckDocker(), true, ct);
                 if (docker.Exit != 0) return Failed(PreflightMessage(docker.Lines, "Docker is not available."));
-                var imgs = await Exec(JitCommands.EnsureImagesExist(rec.Images), true, ct);
-                if (imgs.Exit != 0) return Failed(PreflightMessage(imgs.Lines, $"The images of release {target} are no longer on this server."));
+                if (Registry)
+                {
+                    if (await EnsureRegistryImagesAvailableAsync(rec.Images, true, ct) is { } targetProblem)
+                        return Failed(targetProblem);
+                }
+                else
+                {
+                    var imgs = await Exec(JitCommands.EnsureImagesExist(rec.Images), true, ct);
+                    if (imgs.Exit != 0) return Failed(PreflightMessage(imgs.Lines, $"The images of release {target} are no longer on this server."));
+                }
                 var running = _state.Releases.FirstOrDefault(r => r.Tag == _state.CurrentTag);
                 if (running is not null)
                 {
-                    var cur = await Exec(JitCommands.EnsureImagesExist(running.Images), true, ct);
-                    if (cur.Exit != 0 && !_req.AllowWithoutRollback)
-                        return Failed("The images of the release that is running now are missing, so if this went wrong it could not be undone. " + PreflightMessage(cur.Lines, ""));
+                    if (Registry)
+                    {
+                        if (await EnsureRegistryImagesAvailableAsync(running.Images, true, ct) is { } runningProblem && !_req.AllowWithoutRollback)
+                            return Failed("The images of the release that is running now are missing, so if this went wrong it could not be undone. " + runningProblem);
+                    }
+                    else
+                    {
+                        var cur = await Exec(JitCommands.EnsureImagesExist(running.Images), true, ct);
+                        if (cur.Exit != 0 && !_req.AllowWithoutRollback)
+                            return Failed("The images of the release that is running now are missing, so if this went wrong it could not be undone. " + PreflightMessage(cur.Lines, ""));
+                    }
                 }
 
+                _bindings = BindingsFor(rec, target);
                 await Move(DeployPhase.Syncing, ct: ct);
-                await Move(DeployPhase.Building, s => s with { InProgressTag = target }, ct);
+                await Move(Registry ? DeployPhase.Pulling : DeployPhase.Building, s => s with { InProgressTag = target }, ct);
 
                 async Task<JitDeployResult> Abort(string message)
                 {
@@ -493,8 +591,17 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
                 await Say($"Restarting every service of release {current.Tag} (commit {current.Sha[..7]}).");
                 var docker = await Exec(JitCommands.CheckDocker(), true, ct);
                 if (docker.Exit != 0) return Failed(PreflightMessage(docker.Lines, "Docker is not available."));
-                var imgs = await Exec(JitCommands.EnsureImagesExist(current.Images), true, ct);
-                if (imgs.Exit != 0) return Failed(PreflightMessage(imgs.Lines, $"The images of release {current.Tag} are no longer on this server, so it could not be started again."));
+                if (Registry)
+                {
+                    if (await EnsureRegistryImagesAvailableAsync(current.Images, true, ct) is { } pullProblem)
+                        return Failed(pullProblem + " The release could not be started again.");
+                }
+                else
+                {
+                    var imgs = await Exec(JitCommands.EnsureImagesExist(current.Images), true, ct);
+                    if (imgs.Exit != 0) return Failed(PreflightMessage(imgs.Lines, $"The images of release {current.Tag} are no longer on this server, so it could not be started again."));
+                }
+                _bindings = BindingsFor(current, current.Tag);
 
                 await Say("Restoring the compose file and variables of the running release…");
                 var checkout = await Exec(JitCommands.CheckoutKeepingData(_t, current.Sha), true, ct);
@@ -717,7 +824,7 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         {
             await Say($"Cleaning up the leftover state of an earlier deploy that never changed anything ({_state.Phase}).");
             if (_state.Phase == DeployPhase.Syncing) await Move(DeployPhase.Idle, s => s with { InProgressTag = null });
-            else if (_state.Phase == DeployPhase.Building)
+            else if (_state.Phase is DeployPhase.Building or DeployPhase.Pulling)
             {
                 await Move(DeployPhase.FailedBuild);
                 await Move(DeployPhase.Idle, s => s with { InProgressTag = null });
@@ -736,6 +843,7 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
                         await Move(DeployPhase.Idle, s => s with { InProgressTag = null }, none);
                         break;
                     case DeployPhase.Building:
+                    case DeployPhase.Pulling:
                         await CleanupFailedBuildAsync(_state.InProgressTag);
                         break;
                     case DeployPhase.OldStopped or DeployPhase.NewStarted:
@@ -836,15 +944,32 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             if (_state.CurrentTag is { } currentTag)
             {
                 var rec = _state.Releases.FirstOrDefault(r => r.Tag == currentTag);
-                var (exit, lines) = rec is null ? (1, new List<string>()) : await Exec(JitCommands.EnsureImagesExist(rec.Images), true, ct);
-                if (exit != 0)
+                if (Registry)
                 {
-                    var why = PreflightMessage(lines, $"The images of the current release {currentTag} are not on this server, so a rollback would not be possible.");
-                    if (!_req.AllowWithoutRollback) return Failed(why + " Deploy anyway only if you accept that there will be no rollback.");
-                    await Say("Warning: " + why + " Continuing as requested.");
+                    var pullProblem = rec is null ? null : await EnsureRegistryImagesAvailableAsync(rec.Images, true, ct);
+                    if (rec is null || pullProblem is not null)
+                    {
+                        var why = rec is null
+                            ? $"The current release {currentTag} is not in the server's saved state, so a rollback would not be possible."
+                            : pullProblem!;
+                        if (!_req.AllowWithoutRollback) return Failed(why + " Deploy anyway only if you accept that there will be no rollback.");
+                        await Say("Warning: " + why + " Continuing as requested.");
+                    }
+                }
+                else
+                {
+                    var (exit, lines) = rec is null ? (1, new List<string>()) : await Exec(JitCommands.EnsureImagesExist(rec.Images), true, ct);
+                    if (exit != 0)
+                    {
+                        var why = PreflightMessage(lines, $"The images of the current release {currentTag} are not on this server, so a rollback would not be possible.");
+                        if (!_req.AllowWithoutRollback) return Failed(why + " Deploy anyway only if you accept that there will be no rollback.");
+                        await Say("Warning: " + why + " Continuing as requested.");
+                    }
                 }
             }
-            else await Say("No previous release was built on this server, so a rollback will not be available for this deploy.");
+            else await Say(Registry
+                ? "No previous release is available on this server yet, so a rollback will not be available for this deploy."
+                : "No previous release was built on this server, so a rollback will not be available for this deploy.");
 
             // 2. Sync to one exact commit.
             await Move(DeployPhase.Syncing, ct: ct);
@@ -897,9 +1022,11 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
                 services = ComposeConfig.Parse(string.Join("\n", config.Output));
                 var graph = ComposeConfig.Graph(services);
                 DependencyOrderer.StartOrder(graph);
-                var problems = ComposeConfig.CheckBuilds(services, _req.Services.Select(s => new BuildExpectation(s.Name, s.TagVariable, ExpectedRef(s, tag))));
+                var expectations = _req.Services.Select(s => new BuildExpectation(s.Name, s.TagVariable,
+                    Registry ? $"{s.ImageRef}:{JitNames.ImageTag(_req.RegistryTag)}" : ExpectedRef(s, tag)));
+                var problems = Registry ? ComposeConfig.CheckRegistry(services, expectations) : ComposeConfig.CheckBuilds(services, expectations);
                 if (problems.Count > 0)
-                    return await AbortSync(string.Join(" ", problems) + (problems.Any(p => p.Contains("has no build: section"))
+                    return await AbortSync(string.Join(" ", problems) + (!Registry && problems.Any(p => p.Contains("has no build: section"))
                         ? " Pick this service's Dockerfile with Browse for Dockerfile in the Build on the server card and ShipRight adds the build instructions for you, or add a build: section to your compose file."
                         : ""));
 
@@ -915,11 +1042,46 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             await Say("Services that will be restarted:");
             foreach (var a in affected) await Say($"  {a.Name}: {a.Reason}");
 
-            // 4. Build everything while the old release keeps serving.
-            await Move(DeployPhase.Building, s => s with { InProgressTag = tag }, ct);
+            // 4. Build (or pull) everything while the old release keeps serving.
             var buildNames = _req.Services.Select(s => s.Name).ToList();
-            await Say($"Building {string.Join(", ", buildNames)} (the running release keeps serving until every build has finished)…");
             var buildClock = global::System.Diagnostics.Stopwatch.StartNew();
+            IReadOnlyList<ReleaseImageBinding>? releaseImageBindings = null;
+            if (Registry)
+            {
+                await Move(DeployPhase.Pulling, s => s with { InProgressTag = tag }, ct);
+                await Say($"Pulling {string.Join(", ", buildNames)} (the running release keeps serving until every image has been downloaded).");
+                if (await RegistryLoginAsync(ct) is { } loginProblem) return await FailBuildAsync(tag, loginProblem);
+                var pullBindings = Bind(_req);
+                var pull = await Exec(JitCommands.PullServices(_ctx, pullBindings, tag, buildNames), true, ct, mergeStderr: true);
+                if (pull.Exit != 0) return await FailBuildAsync(tag, $"The image pull failed, so nothing was changed: {Tail(pull.Lines)}");
+
+                var pullRefs = _req.Services.Select(s => $"{s.ImageRef}:{JitNames.ImageTag(_req.RegistryTag)}").ToList();
+                var checkPull = await Exec(JitCommands.EnsureImagesExist(pullRefs), false, ct);
+                if (checkPull.Exit != 0) return await FailBuildAsync(tag, "The pull finished but its images are missing, so nothing was changed.");
+
+                var metadata = await Exec(JitCommands.ImageMetadata(pullRefs), false, ct);
+                if (metadata.Exit != 0) return await FailBuildAsync(tag, $"Could not read the pulled images' digests ({Tail(metadata.Lines)}).");
+                var resolved = JitCommands.ParseImageMetadata(metadata.Lines);
+                var activeBindings = new List<TagBinding>();
+                var releaseBindings = new List<ReleaseImageBinding>();
+                foreach (var svc in _req.Services)
+                {
+                    var pullRef = $"{svc.ImageRef}:{JitNames.ImageTag(_req.RegistryTag)}";
+                    var meta = resolved.FirstOrDefault(m => m.PullRef == pullRef);
+                    if (meta is null) return await FailBuildAsync(tag, $"Could not resolve the pulled image for '{svc.Name}', so nothing was changed.");
+                    activeBindings.Add(new TagBinding(svc.TagVariable, svc.ImageRef, meta.Ref));
+                    releaseBindings.Add(new ReleaseImageBinding(svc.Name, svc.TagVariable, meta.Ref, meta.Digest, string.IsNullOrWhiteSpace(meta.Revision) ? null : meta.Revision));
+                }
+                _bindings = activeBindings;
+                releaseImageBindings = releaseBindings;
+                buildClock.Stop();
+                await Say($"All images for {tag} are pulled and pinned by digest.");
+                await Step($"Pulled {string.Join(", ", buildNames)}", buildClock);
+            }
+            else
+            {
+            await Move(DeployPhase.Building, s => s with { InProgressTag = tag }, ct);
+            await Say($"Building {string.Join(", ", buildNames)} (the running release keeps serving until every build has finished)…");
             (int Exit, List<string> Lines) build;
             try
             {
@@ -947,6 +1109,7 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             if (check.Exit != 0) return await FailBuildAsync(tag, "The build finished but its images are missing, so nothing was changed.");
             await Say($"All images for {tag} are built.");
             await Step($"Built {string.Join(", ", buildNames)}", buildClock);
+            }
 
             // A first deploy on a fresh server also gets the images and the supporting services (database, proxy, ...) the app needs.
             IReadOnlyList<string> lateSupporting = [];
@@ -964,13 +1127,13 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
                     await Step($"Supporting services started: {string.Join(", ", early)}", stepClock);
                 }
             }
-            await ShadowFingerprintAsync(config.Output, sha, tag, buildClock.Elapsed, ct);
+            if (!Registry) await ShadowFingerprintAsync(config.Output, sha, tag, buildClock.Elapsed, ct);
 
             // 4b. Stop the legacy containers the person chose, only now: seconds of downtime, not the build's minutes.
             if (await StopLegacyAsync(ct) is { } legacyProblem) return Failed(legacyProblem);
 
             // 5. The point of no return. The state is saved first, so a crash from here on can be undone.
-            var record = new ReleaseRecord(tag, sha, ExpectedRefs(tag), _clock.UtcNow);
+            var record = new ReleaseRecord(tag, sha, ExpectedRefs(tag), _clock.UtcNow) { ImageBindings = releaseImageBindings };
             await Move(DeployPhase.OldStopped, s => s with { InProgressTag = tag, InProgressAffected = startOrder, Releases = [.. s.Releases, record] }, ct);
 
             var swap = await SwapAsync(tag, startOrder, ct);
@@ -1042,8 +1205,7 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         }
 
         /// <summary>Stops the affected services (dependents first) and starts them from the given tag (dependencies first), checking each. Null on success, else the rolled-back result.</summary>
-        private async Task<JitDeployResult?> SwapAsync(string tag, IReadOnlyList<string> startOrder, CancellationToken ct)
-        {
+        private async Task<JitDeployResult?> SwapAsync(string tag, IReadOnlyList<string> startOrder, CancellationToken ct)        {
             foreach (var svc in startOrder.Reverse())
             {
                 await Say($"Stopping {svc}…");
@@ -1079,12 +1241,12 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         private async Task CleanupFailedBuildAsync(string? tag)
         {
             var none = CancellationToken.None;
-            if (tag is not null)
+            if (tag is not null && _req.ImageSource == JitImageSource.BuildOnServer)
             {
                 await Say($"Removing the partly built images of {tag}.");
                 await Exec(JitCommands.RemoveImages(ExpectedRefs(tag)), true, none);
             }
-            if (_state.Phase == DeployPhase.Building) await Move(DeployPhase.FailedBuild, ct: none);
+            if (_state.Phase is DeployPhase.Building or DeployPhase.Pulling) await Move(DeployPhase.FailedBuild, ct: none);
             await Move(DeployPhase.Idle, s => s with { InProgressTag = null }, none);
         }
 
@@ -1160,7 +1322,7 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
                 if (prune.Count == 0) return;
 
                 await Say($"Removing old releases beyond the {Math.Max(_s.ReleasesToKeep, ReleaseRetention.MinimumToKeep)} kept: {string.Join(", ", prune)}.");
-                await Exec(JitCommands.RemoveImages(prune.SelectMany(t => known.First(k => k.Tag == t).Images)), true, none);
+                await RemoveReleaseImagesAsync(prune.SelectMany(t => known.First(k => k.Tag == t).Images), true, none);
                 await Save(_state with { Releases = _state.Releases.Where(r => !prune.Contains(r.Tag)).ToList() }, none);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1170,6 +1332,16 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         }
 
         // ── rollback ─────────────────────────────────────────────────────────
+
+        private async Task RemoveReleaseImagesAsync(IEnumerable<string> refs, bool forward, CancellationToken ct)
+        {
+            var list = refs.Distinct(StringComparer.Ordinal).ToList();
+            if (list.Count == 0) return;
+            if (list.All(r => r.Contains("@sha256:", StringComparison.Ordinal)))
+                await Exec(JitCommands.RemoveRegistryImages(list), forward, ct);
+            else
+                await Exec(JitCommands.RemoveImages(list), forward, ct);
+        }
 
         private async Task<JitDeployResult> RollbackAsync(string? failedService, string reason)
         {
@@ -1205,7 +1377,7 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
             async Task ForgetFailedRelease()
             {
                 if (reused) await Say($"Release {failedTag} is kept: it was an older release you chose to go back to.");
-                else
+                else if (!Registry)
                 {
                     await Say($"Removing the images of the failed release {failedTag}.");
                     await Exec(JitCommands.RemoveImages(ExpectedRefs(failedTag)), true, none);
@@ -1258,6 +1430,8 @@ public sealed class JitDeployer(ISshRunner ssh, IJitClock clock, JitDeployLock? 
         private async Task<bool> RestoreAsync(ReleaseRecord prev, IReadOnlyList<string> startOrder)
         {
             var none = CancellationToken.None;
+            _bindings = BindingsFor(prev, prev.Tag);
+            if (Registry && await EnsureRegistryImagesAvailableAsync(prev.Images, true, none) is not null) return false;
             var checkout = await Exec(JitCommands.CheckoutKeepingData(_t, prev.Sha), true, none);
             if (checkout.Exit != 0) return false;
 

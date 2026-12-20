@@ -46,6 +46,12 @@ describe('validateJitConfig', () => {
     expect(validateJitConfig(valid({ composeServices: [svc({ context: 'a b' })] })).composeServices).toMatch(/Dockerfile for 'backend'/);
   });
 
+  it('registry mode needs no Dockerfile, but still checks the image tag to pull', () => {
+    const svc = { name: 'backend', imageRef: 'reg/b', tagVariable: 'BACKEND_TAG', dockerfile: null, context: '.', target: null, args: {} };
+    expect(validateJitConfig(valid({ imageSource: 'Registry', registryTag: 'latest', composeServices: [svc] })).composeServices).toBeUndefined();
+    expect(validateJitConfig(valid({ imageSource: 'Registry', registryTag: 'bad tag' })).registryTag).toBeTruthy();
+  });
+
   it('only lets a saved credential go with an https address, and not together with a deploy key', () => {
     expect(validateJitConfig(valid({ repoUrl: 'git@github.com:o/r.git', credentialResourceId: 'c1' })).credentialResourceId).toMatch(/https/i);
     expect(validateJitConfig(valid({ repoUrl: 'https://github.com/o/r.git', credentialResourceId: 'c1' })).credentialResourceId).toBeUndefined();
@@ -167,6 +173,7 @@ describe('phaseSummary', () => {
   });
   it('is calm about a deploy that was cut off before it changed anything', () => {
     expect(phaseSummary('Building').tone).toBe('warn');
+    expect(phaseSummary('Pulling').tone).toBe('warn');
   });
   it('copes with a phase it has never heard of', () => {
     expect(phaseSummary('Whatever')).toEqual({ label: 'Unknown', tone: 'warn' });

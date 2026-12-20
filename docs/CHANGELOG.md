@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.32.0 - Direct Deploy with images built elsewhere
+
+- **Registry mode for Direct Deploy.** A project can now pull images a pipeline already pushed instead of building on
+  the server. ShipRight logs in to Amazon ECR using the target's instance role, pulls the configured tag, verifies the
+  images, records each service's digest and OCI revision label, and pins the running release by digest.
+- **Rollback re-pulls missing digests.** A registry-mode rollback checks out the previous commit, pulls any missing
+  digest-pinned images, and restores the exact release; cleanup keeps registry images safe.
+- **Dry run and UI.** The deploy card asks who builds the images, dry runs show pulls with no build, release history
+  shows per-service digests/revisions, and existing build-on-server projects keep their current settings unchanged.
+
 ShipRight releases, newest first. The production runbook lives in `docs/runbooks/production.md`.
 
 ## 4.31.0 - the deploy card says where you are and what to do next

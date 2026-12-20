@@ -21,6 +21,9 @@ public sealed record JitDeploySettings
 
 public sealed record JitDeployRequest
 {
+    /// <summary>Build the images on the server, or pull images a pipeline already pushed to a registry.</summary>
+    public JitImageSource ImageSource { get; init; } = JitImageSource.BuildOnServer;
+    public string RegistryTag { get; init; } = "latest";
     public required JitTarget Target { get; init; }
     public required string Project { get; init; }
     public required string RepoUrl { get; init; }

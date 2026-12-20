@@ -195,7 +195,9 @@ public sealed class JitDryRunService(
         {
             var ctx = new ComposeContext(request.Target, request.Project, request.EnvFile, request.ComposeFile,
                 request.Services.Any(s => s.Recipe is not null) || request.Proxy is not null ? ComposeOverride.Path(request.Target) : null);
-            var bindings = request.Services.Select(s => new TagBinding(s.TagVariable, s.ImageRef)).ToList();
+            var bindings = request.ImageSource == JitImageSource.Registry
+                ? request.Services.Select(s => new TagBinding(s.TagVariable, s.ImageRef, $"{s.ImageRef}:{JitNames.ImageTag(request.RegistryTag)}")).ToList()
+                : request.Services.Select(s => new TagBinding(s.TagVariable, s.ImageRef)).ToList();
             var placeholder = commit ?? "0000000";
             var imageList = await ExecAsync(request, JitCommands.ListImages(), ct);
             var onDisk = ImageListParser.ReleasesFrom(ImageListParser.Parse(imageList.Lines),
@@ -219,7 +221,17 @@ public sealed class JitDryRunService(
             if (request.EnvContent is not null)
                 commands.Add(new("Write the variables", $"write {request.EnvFile} ({request.EnvNote ?? "merged variables"}; values never shown)"));
             commands.Add(new("Read the compose file", JitCommands.ComposeConfig(ctx, bindings, tag)));
-            commands.Add(new("Build the images", JitCommands.Build(ctx, services, bindings, tag, request.Settings.BuildNice)));
+            if (request.ImageSource == JitImageSource.Registry)
+            {
+                var ecrHost = request.Services.Select(s => RegistryHost(s.ImageRef)).FirstOrDefault(h => h is not null && EcrRegion(h) is not null);
+                if (ecrHost is not null) commands.Add(new("Log in to Amazon ECR", JitCommands.EcrLogin(ecrHost, EcrRegion(ecrHost)!)));
+                commands.Add(new("Pull the images", JitCommands.PullServices(ctx, bindings, tag, services)));
+                commands.Add(new("Pin the pulled images by digest", "docker image inspect '<pulled image>' (digest and revision label recorded after the pull)"));
+            }
+            else
+            {
+                commands.Add(new("Build the images", JitCommands.Build(ctx, services, bindings, tag, request.Settings.BuildNice)));
+            }
 
             foreach (var s in Enumerable.Reverse(services))
                 commands.Add(new("Stop the old services (dependents first)", JitCommands.StopService(ctx, s, request.Settings.StopGraceSeconds, bindings, tag)));
@@ -274,6 +286,26 @@ public sealed class JitDryRunService(
             GuardSummary = Safe(guardSummary),
             TargetChecked = targetChecked,
         };
+    }
+
+    private static string? RegistryHost(string imageRef)
+    {
+        var slash = imageRef.IndexOf('/');
+        if (slash <= 0) return null;
+        var host = imageRef[..slash];
+        return host.Contains('.', StringComparison.Ordinal) ? host : null;
+    }
+
+    private static string? EcrRegion(string registryHost)
+    {
+        if (!registryHost.EndsWith(".amazonaws.com", StringComparison.OrdinalIgnoreCase)
+            && !registryHost.EndsWith(".amazonaws.com.cn", StringComparison.OrdinalIgnoreCase)) return null;
+        const string marker = ".dkr.ecr.";
+        var i = registryHost.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (i < 0) return null;
+        var rest = registryHost[(i + marker.Length)..];
+        var dot = rest.IndexOf('.');
+        return dot > 0 ? rest[..dot] : null;
     }
 
     private static string? GuardSummary(JitGuardReport? guard)

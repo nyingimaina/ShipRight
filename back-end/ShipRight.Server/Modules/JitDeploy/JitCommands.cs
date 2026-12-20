@@ -4,7 +4,7 @@ namespace ShipRight.Modules.JitDeploy;
 public sealed record ComposeContext(JitTarget Target, string Project, string? EnvFile = null, string? ComposeFile = null, string? OverrideFile = null);
 
 /// <summary>Compose variable that carries a service's image, e.g. <c>API_TAG</c> with image <c>shop/api</c>; exported as <c>API_TAG=shop/api:&lt;release&gt;</c>.</summary>
-public sealed record TagBinding(string TagVariable, string ImageRef);
+public sealed record TagBinding(string TagVariable, string ImageRef, string? Ref = null);
 
 public sealed record ProbeResult(ContainerState State, HealthStatus Health, int RestartCount);
 
@@ -208,6 +208,62 @@ public static class JitCommands
         lines.Select(l => l.Trim()).Where(l => l.StartsWith("missing:", StringComparison.Ordinal)).Select(l => l["missing:".Length..]).ToList();
 
     /// <summary>Downloads the images of exactly these services (ones with no build section). Never removes anything.</summary>
+    /// <summary>Pulls the exact digest-pinned images a registry-mode release recorded, when they are missing locally.</summary>
+    public static string PullExactImages(IEnumerable<string> imageRefs)
+    {
+        var refs = imageRefs.Distinct(StringComparer.Ordinal).ToList();
+        if (refs.Count == 0) return "true";
+        foreach (var r in refs) JitNames.ImageRef(r);
+        return string.Join(" && ", refs.Select(r => $"docker pull {Q(r)}"));
+    }
+
+    /// <summary>Reads the registry digest and OCI revision label of each pulled image reference.</summary>
+    public static string ImageMetadata(IEnumerable<string> imageRefs)
+    {
+        var refs = imageRefs.Distinct(StringComparer.Ordinal).ToList();
+        foreach (var r in refs) JitNames.ImageRef(r);
+        var list = string.Join(" ", refs.Select(Q));
+        return ": 'image-meta'; " +
+               $"for r in {list}; do " +
+               "id=$(docker image inspect \"$r\" --format '{{.Id}}' 2>/dev/null) || { echo \"image-meta-missing|$r\"; continue; }; " +
+               "d=$(docker image inspect \"$r\" --format '{{range .RepoDigests}}{{println .}}{{end}}' 2>/dev/null | head -n 1); " +
+               "rev=$(docker image inspect \"$r\" --format '{{index .Config.Labels \"org.opencontainers.image.revision\"}}' 2>/dev/null); " +
+               "echo \"image-meta|$r|${d:-$id}|$rev\"; done; true";
+    }
+
+    public sealed record ParsedImageMetadata(string PullRef, string Ref, string Digest, string Revision);
+
+    public static IReadOnlyList<ParsedImageMetadata> ParseImageMetadata(IEnumerable<string> lines) =>
+        lines.Select(l => l.Trim())
+            .Where(l => l.StartsWith("image-meta|", StringComparison.Ordinal))
+            .Select(l => l.Split('|', 4))
+            .Where(p => p.Length == 4)
+            .Select(p => new ParsedImageMetadata(p[1], p[2], p[2].Contains("@sha256:") ? "sha256:" + p[2].Split("@sha256:", 2)[1] : p[2], p[3]))
+            .ToList();
+
+    /// <summary>Logs in to Amazon ECR on the server using its instance role. The token is piped and never printed.</summary>
+    public static string EcrLogin(string registryHost, string region)
+    {
+        var host = JitNames.RegistryHost(registryHost);
+        var reg = JitNames.RegistryHost(region);
+        return "timeout 90 sh -c " + Q($"aws ecr get-login-password --region {reg} | docker login --username AWS --password-stdin {host}") +
+               " || { echo '[preflight] Could not log in to Amazon ECR. Check the server instance role and region.'; exit 1; }";
+    }
+
+    /// <summary>Removes exact digest-pinned images recorded by registry-mode releases. Never accepts a mutable tag.</summary>
+    public static string RemoveRegistryImages(IEnumerable<string> imageRefs)
+    {
+        var cmds = new List<string>();
+        foreach (var r in imageRefs.Distinct(StringComparer.Ordinal))
+        {
+            JitNames.ImageRef(r);
+            if (!r.Contains("@sha256:", StringComparison.Ordinal))
+                throw new ArgumentException($"'{r}' is not a digest-pinned image, so it will not be removed.");
+            cmds.Add($"docker image rm {Q(r)} >/dev/null 2>&1 || true");
+        }
+        return cmds.Count == 0 ? "true" : string.Join("; ", cmds) + "; true";
+    }
+
     public static string PullServices(ComposeContext ctx, IReadOnlyList<TagBinding> bindings, string tag, IEnumerable<string> services)
     {
         var names = string.Join(" ", services.Select(s => Q(JitNames.Service(s))));
@@ -264,7 +320,7 @@ public static class JitCommands
     {
         if (!ReleaseTag.TryParse(tag, out _, out _)) throw new ArgumentException($"'{tag}' is not a release tag.", nameof(tag));
         var exports = bindings.Select(b =>
-            $"{JitNames.TagVariable(b.TagVariable)}={Q($"{JitNames.ImageRef(b.ImageRef)}:{tag}")}").ToList();
+            $"{JitNames.TagVariable(b.TagVariable)}={Q(b.Ref is { } explicitRef ? JitNames.ImageRef(explicitRef) : $"{JitNames.ImageRef(b.ImageRef)}:{tag}")}").ToList();
         var export = exports.Count == 0 ? string.Empty : "export " + string.Join(" ", exports) + " && ";
         return $"cd {Q(Repo(ctx.Target))} && {export}";
     }

@@ -38,7 +38,9 @@ public sealed record JitProcessView(
 
 public record JitProcessStopRequest(int Pid);
 
-public sealed record JitReleaseView(string Tag, string Sha, DateTime CreatedUtc, string? Message, bool IsCurrent, bool IsPrevious);
+public sealed record JitReleaseImage(string Service, string Ref, string Digest, string? Revision);
+
+public sealed record JitReleaseView(string Tag, string Sha, DateTime CreatedUtc, string? Message, bool IsCurrent, bool IsPrevious, IReadOnlyList<JitReleaseImage>? Images = null);
 
 public sealed record JitReleasesView(
     string Phase, string? CurrentTag, string? PreviousTag, bool NeedsAttention, string? Attention,
@@ -380,7 +382,8 @@ public sealed class JitDeployService(
         var releases = state.Releases
             .Select(r => { ReleaseTag.TryParse(r.Tag, out var n, out _); return (r, n); })
             .OrderByDescending(x => x.n)
-            .Select(x => new JitReleaseView(x.r.Tag, x.r.Sha, x.r.CreatedUtc, x.r.Message, x.r.Tag == state.CurrentTag, x.r.Tag == state.PreviousTag))
+            .Select(x => new JitReleaseView(x.r.Tag, x.r.Sha, x.r.CreatedUtc, x.r.Message, x.r.Tag == state.CurrentTag, x.r.Tag == state.PreviousTag,
+                x.r.ImageBindings?.Select(b => new JitReleaseImage(b.Service, b.Ref, b.Digest, b.Revision)).ToList()))
             .ToList();
 
         return new(state.Phase.ToString(), state.CurrentTag, state.PreviousTag, recovery != RecoveryAction.None, attention, releases, null);

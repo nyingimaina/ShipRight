@@ -649,6 +649,21 @@ export default function JitDeployCard({ projectId }: Props) {
       {cfg.enabled && (
         <>
           <EnvDivergenceWarning base={base} />
+          <Field id="jit-image-source" label="Who builds the images?"
+            tip={'ShipRight on the server builds each service from your Dockerfiles. My pipeline pulls images a CI pipeline already pushed to a registry; the pulled image is pinned by digest for rollback.'}>
+            <>
+              <select id="jit-image-source" className={styles.input} value={cfg.imageSource}
+                onChange={e => setCfg(c => ({ ...c, imageSource: e.target.value as JitConfig['imageSource'] }))}>
+                <option value="BuildOnServer">ShipRight, on the server</option>
+                <option value="Registry">My pipeline (pull from a registry)</option>
+              </select>
+              {cfg.imageSource === 'Registry' && (
+                <input aria-label="Image tag to pull" className={styles.input} value={cfg.registryTag}
+                  placeholder="latest" onChange={e => set('registryTag', e.target.value)} />
+              )}
+              {errors.registryTag && <span className={styles.err}>{errors.registryTag}</span>}
+            </>
+          </Field>
           <Field id="jit-repo" label="Git address" error={errors.repoUrl}
             tip={'The address the server uses to download your code.\nOn GitHub: open your repository, click the green Code button, choose SSH and copy the address.\nThe server needs permission to read it (a deploy key).'}>
             <>
@@ -699,10 +714,17 @@ export default function JitDeployCard({ projectId }: Props) {
           {ownServices && (
             <div className={styles.mt14}>
               <strong>What your compose file needs</strong>
-              <p className={styles.muted}>
-                For every service ShipRight builds, your docker-compose.yml needs a build: section and exactly this image: line,
-                so each release gets its own tag and can be rolled back.
-              </p>
+              {cfg.imageSource === 'Registry' ? (
+                <p className={styles.muted}>
+                  For every service ShipRight deploys, your docker-compose.yml must read its image from the tag variable
+                  so ShipRight can pull the image and pin it by digest. A build: section is ignored in this mode.
+                </p>
+              ) : (
+                <p className={styles.muted}>
+                  For every service ShipRight builds, your docker-compose.yml needs a build: section and exactly this image: line,
+                  so each release gets its own tag and can be rolled back.
+                </p>
+              )}
               <ul className={styles.list}>
                 {services.map(s => (
                   <li key={s.name} className={styles.item}>
@@ -1196,6 +1218,11 @@ export default function JitDeployCard({ projectId }: Props) {
                       <b>{r.tag}</b>
                       <span className={styles.dim}>commit {shortSha(r.sha)}</span>
                       <span className={styles.dim}>{describeAge(r.createdUtc)}</span>
+                      {r.images?.map(i => (
+                        <span key={i.service} className={styles.dim}>
+                          {i.service}: {i.revision ? shortSha(i.revision) : (i.digest || i.ref).slice(0, 19)}
+                        </span>
+                      ))}
                       {r.isCurrent && <span className={styles.ok}>running now</span>}
                       {r.isPrevious && <span className={styles.warn}>previous</span>}
                       {!r.isCurrent && (

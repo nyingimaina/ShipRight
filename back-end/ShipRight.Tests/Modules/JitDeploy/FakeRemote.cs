@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using ShipRight.Modules.JitDeploy;
@@ -198,17 +199,47 @@ public sealed class FakeRemote : ISshRunner
         if (prep is not null) return prep.Value;
         var stack = HandleStack(cmd);
         if (stack is not null) return stack.Value;
+        if (cmd.StartsWith(": 'image-meta'; "))
+        {
+            Events.Add("image-meta");
+            var refs = Regex.Match(cmd, @"for r in ([^;]+);").Groups[1].Value
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim('\'')).ToList();
+            var lines = new List<string>();
+            foreach (var r in refs)
+            {
+                if (!Images.Contains(r)) { lines.Add("image-meta-missing|" + r); continue; }
+                var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(r))).ToLowerInvariant();
+                var digestRef = r.Contains('@') ? r : r[..r.LastIndexOf(':')] + "@sha256:" + hash;
+                Images.Add(digestRef);
+                lines.Add($"image-meta|{r}|{digestRef}|rev-{hash[..7]}");
+            }
+            return Ok(lines.ToArray());
+        }
+        if (cmd.StartsWith("docker pull '"))
+        {
+            var refs = Regex.Matches(cmd, @"docker pull '([^']+)'").Select(m => m.Groups[1].Value).ToList();
+            Events.Add("pull-exact:" + string.Join(",", refs));
+            if (PullFails) return Fail("Error response from daemon: pull access denied");
+            foreach (var r in refs) Images.Add(r);
+            return Ok(refs.Select(r => "Pulled " + r).ToArray());
+        }
+        if (cmd.Contains("aws ecr get-login-password"))
+        {
+            Events.Add("ecr-login");
+            return Ok("Login Succeeded");
+        }
         if (cmd.StartsWith(": 'images:missing'; "))
         {
             Events.Add("images-missing-check");
             var refs = Regex.Match(cmd, @"for r in ([^;]+);").Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim('\''));
-            return Ok(refs.Where(ThirdPartyMissing.Contains).Select(r => "missing:" + r).ToArray());
+            return Ok(refs.Where(r => ThirdPartyMissing.Contains(r) || (r.Contains("@sha256:") && !Images.Contains(r))).Select(r => "missing:" + r).ToArray());
         }
         if (cmd.Contains(" pull '"))
         {
             var names = Regex.Matches(cmd[(cmd.IndexOf(" pull ", StringComparison.Ordinal) + 6)..], @"'([^']+)'").Select(x => x.Groups[1].Value).ToList();
             Events.Add("pull:" + string.Join(",", names));
             if (PullFails) return Fail("Error response from daemon: toomanyrequests: You have reached your pull rate limit.");
+            foreach (var t in Tags(cmd).Values) Images.Add(t);
             foreach (var n in names) { var s = Stack.FirstOrDefault(x => x.Name == n); if (s is not null) ThirdPartyMissing.Remove(DefaultImage(s)); }
             return Ok(names.Select(n => $" Image {n} Pulled").ToArray());
         }

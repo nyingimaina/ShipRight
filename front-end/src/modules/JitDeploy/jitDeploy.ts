@@ -18,8 +18,14 @@ export interface JitConfiguredService {
   args?: Record<string, string> | null;
 }
 
+export type JitImageSource = 'BuildOnServer' | 'Registry';
+
 export interface JitConfig {
   enabled: boolean;
+  /** Who builds the images: ShipRight on the server, or a pipeline that pushed them to a registry. */
+  imageSource: JitImageSource;
+  /** The tag pulled in Registry mode (usually latest). The pulled image is pinned by digest. */
+  registryTag: string;
   repoUrl: string;
   branch: string;
   composeProject: string;
@@ -44,6 +50,8 @@ export interface JitConfig {
 
 export const DEFAULT_JIT_CONFIG: JitConfig = {
   enabled: false,
+  imageSource: 'BuildOnServer',
+  registryTag: 'latest',
   repoUrl: '',
   branch: 'master',
   composeProject: '',
@@ -75,6 +83,13 @@ export interface JitConfigResponse {
   problems: string[];
 }
 
+export interface JitReleaseImage {
+  service: string;
+  ref: string;
+  digest: string;
+  revision?: string | null;
+}
+
 export interface JitRelease {
   tag: string;
   sha: string;
@@ -82,6 +97,7 @@ export interface JitRelease {
   message?: string | null;
   isCurrent: boolean;
   isPrevious: boolean;
+  images?: JitReleaseImage[] | null;
 }
 
 export interface JitReleases {
@@ -164,14 +180,20 @@ export function validateJitConfig(c: JitConfig): Record<string, string> {
     e.composeFile = 'Give a path inside your repository ending in .yml or .yaml, for example deploy/docker-compose.yml (or leave it empty).';
 
   const safePath = (p: string) => /^[A-Za-z0-9._][A-Za-z0-9._/-]*$/.test(p) && !p.split('/').some(s => s === '' || s === '..');
-  for (const s of c.composeServices) {
-    const df = (s.dockerfile ?? '').trim();
-    const ctx = (s.context ?? '').trim() || '.';
-    if (!df || !safePath(df) || (ctx !== '.' && !safePath(ctx))) {
-      e.composeServices = df
-        ? `Pick the Dockerfile for '${s.name}' again: its path is not usable. Use a file inside your repository, without spaces.`
-        : `Pick the Dockerfile for '${s.name}'.`;
-      break;
+  if (c.imageSource === 'Registry') {
+    const tag = (c.registryTag ?? '').trim();
+    if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/.test(tag))
+      e.registryTag = 'Enter a valid image tag such as latest or a short commit id.';
+  } else {
+    for (const s of c.composeServices) {
+      const df = (s.dockerfile ?? '').trim();
+      const ctx = (s.context ?? '').trim() || '.';
+      if (!df || !safePath(df) || (ctx !== '.' && !safePath(ctx))) {
+        e.composeServices = df
+          ? `Pick the Dockerfile for '${s.name}' again: its path is not usable. Use a file inside your repository, without spaces.`
+          : `Pick the Dockerfile for '${s.name}'.`;
+        break;
+      }
     }
   }
 
@@ -256,6 +278,7 @@ export function phaseSummary(phase: string): { label: string; tone: Tone } {
     case 'Idle': return { label: 'Ready', tone: 'ok' };
     case 'Syncing':
     case 'Building':
+    case 'Pulling':
     case 'FailedBuild': return { label: 'A deploy was cut off before it changed anything', tone: 'warn' };
     case 'Verified':
     case 'RolledBack': return { label: 'Finishing up an earlier deploy', tone: 'warn' };

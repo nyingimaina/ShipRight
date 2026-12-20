@@ -1,6 +1,7 @@
 # Deploying images that CI built
 
-Status: decision recorded, not implemented. Written 14 December 2026.
+Status: implemented in 4.32.0 (digest pinning, Direct Deploy registry mode and private ECR pulls using the target's
+instance role). Written 14 December 2026.
 
 ## The problem
 
@@ -78,6 +79,6 @@ restarts the previous record's refs. A pruned image is pulled again, which is th
 
 ## Not in this change
 
-- Private registries (needs a credential, a `docker login` before the pull, and a way to keep the token out of the log).
+- Other private registries beyond Amazon ECR instance-role login.
 - Signing or SBOM attestation of the pulled images. The security monitor is SBOM-first; image digests are the first step.
 - A deploy webhook: a human still presses Deploy.

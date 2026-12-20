@@ -49,7 +49,10 @@ public static class JitStack
         }
         sb.Append("# The release that is running\n");
         foreach (var b in bindings)
-            sb.Append($"{JitNames.TagVariable(b.TagVariable)}={JitNames.ImageRef(b.ImageRef)}:{tag}\n");
+        {
+            var pinned = b.Ref ?? $"{JitNames.ImageRef(b.ImageRef)}:{tag}";
+            sb.Append($"{JitNames.TagVariable(b.TagVariable)}={JitNames.ImageRef(pinned)}\n");
+        }
         return sb.ToString();
     }
 

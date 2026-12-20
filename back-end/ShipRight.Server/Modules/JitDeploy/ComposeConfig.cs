@@ -78,6 +78,36 @@ public static class ComposeConfig
         return problems;
     }
 
+    /// <summary>
+    /// Plain-language problems for a registry-mode deploy: the service must exist and its rendered image must come from the
+    /// tag variable ShipRight exports, so the pulled digest can be pinned. A build: section is ignored in this mode.
+    /// </summary>
+    public static IReadOnlyList<string> CheckRegistry(IEnumerable<ComposeService> services, IEnumerable<BuildExpectation> expectations)
+    {
+        var byName = services.ToDictionary(s => s.Name, StringComparer.Ordinal);
+        var problems = new List<string>();
+        foreach (var e in expectations)
+        {
+            if (!byName.TryGetValue(e.Service, out var svc))
+            {
+                problems.Add($"Service '{e.Service}' is not in the compose file, so there is nothing to pull for it.");
+                continue;
+            }
+            if (!string.Equals(svc.Image, e.ExpectedImage, StringComparison.Ordinal))
+            {
+                problems.Add($"Service '{e.Service}' uses image '{svc.Image ?? "(not set)"}' but must read its image from the tag variable. " +
+                             $"Write it as image: ${{{e.TagVariable}:-{WithoutTag(e.ExpectedImage)}:{TagOf(e.ExpectedImage)}}} so ShipRight can pull and pin the image.");
+            }
+        }
+        return problems;
+    }
+
+    private static string TagOf(string image)
+    {
+        var colon = image.LastIndexOf(':');
+        return colon > image.LastIndexOf('/') ? image[(colon + 1)..] : "latest";
+    }
+
     private static string WithoutTag(string image)
     {
         var colon = image.LastIndexOf(':');
