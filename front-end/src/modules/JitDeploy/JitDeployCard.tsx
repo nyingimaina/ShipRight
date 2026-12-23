@@ -415,7 +415,7 @@ export default function JitDeployCard({ projectId }: Props) {
     };
     es.onerror = () => {
       if (es.readyState === EventSource.CLOSED) {
-        setOp(o => ({ ...o, status: 'error', message: 'Lost the live connection to the server. It may still be working: the server keeps the build locked, and Show server activity can stop it.' }));
+        setOp(o => ({ ...o, status: 'error', message: 'Lost the live connection to the server. It may still be working: the server keeps the build locked, and this card lists the build and can stop it once it reports it.' }));
         void checkServerIdle();
       }
     };
@@ -614,6 +614,54 @@ export default function JitDeployCard({ projectId }: Props) {
             : dirty
               ? 'Save your changes before deploying.'
               : 'Ready. Press Deploy to ship the latest commit.';
+
+  // The running builds, as a list: shown in the blocker above Deploy (the reason it is off) and, when the server is
+  // idle, under "Show server activity" in advanced settings. One renderer, so the Stop button and its two clicks are
+  // the same in both places.
+  const processList = processes && !processes.error && (
+    <div className={styles.mt10}>
+      {processes.processes.length === 0 ? (
+        <p className={styles.muted}>No build processes for this project are running on the server.</p>
+      ) : (
+        <>
+          {!serverBusy && (
+            <p className={styles.muted}>
+              A build that no deploy owns is an orphan: stopping it ends that build only. Running services are not touched.
+            </p>
+          )}
+          <ul className={styles.list}>
+            {processes.processes.map(process => (
+              <li key={process.pid} className={styles.legacyRow}>
+                <span>
+                  PID {process.pid} · {Math.max(1, Math.round(process.ageSeconds / 60))} min
+                  {process.orphan && <span className={styles.legacyPorts}> · orphan</span>}
+                  {' · '}
+                  <span className={styles.legacyPorts} title={process.command}>
+                    {process.command.length > 110 ? `${process.command.slice(0, 110)}…` : process.command}
+                  </span>
+                </span>
+                {confirmStop === process.pid ? (
+                  <span>
+                    <ZestButton onClick={() => stopProcess(process.pid)} disabled={processBusy}
+                      zest={{ ...NOBUSY, buttonStyle: 'outline', visualOptions: { size: 'sm', variant: 'danger' } }}>
+                      Stop it
+                    </ZestButton>{' '}
+                    <ZestButton onClick={() => setConfirmStop(null)}
+                      zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm' } }}>Keep it</ZestButton>
+                  </span>
+                ) : (
+                  <ZestButton onClick={() => setConfirmStop(process.pid)} disabled={processBusy}
+                    zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm', variant: 'danger' } }}>
+                    Stop
+                  </ZestButton>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
 
   // The setup form comes last: what a person needs at the top is where they are and what to do next. It is still
   // opened for them when the project is not set up yet, so the first screen is the form they have to fill in.
@@ -864,49 +912,7 @@ export default function JitDeployCard({ projectId }: Props) {
                   zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm' } }}>
                   {processBusy ? 'Reading…' : 'Show server activity'}
                 </ZestButton>
-                {processes && !processes.error && (
-                  <div className={styles.mt10}>
-                    {processes.processes.length === 0 ? (
-                      <p className={styles.muted}>No build processes for this project are running on the server.</p>
-                    ) : (
-                      <>
-                        <p className={styles.muted}>
-                          A build that no deploy owns is an orphan: stopping it ends that build only. Running services
-                          are not touched.
-                        </p>
-                        <ul className={styles.list}>
-                          {processes.processes.map(process => (
-                            <li key={process.pid} className={styles.legacyRow}>
-                              <span>
-                                PID {process.pid} · {Math.max(1, Math.round(process.ageSeconds / 60))} min
-                                {process.orphan && <span className={styles.legacyPorts}> · orphan</span>}
-                                {' · '}
-                                <span className={styles.legacyPorts} title={process.command}>
-                                  {process.command.length > 110 ? `${process.command.slice(0, 110)}…` : process.command}
-                                </span>
-                              </span>
-                              {confirmStop === process.pid ? (
-                                <span>
-                                  <ZestButton onClick={() => stopProcess(process.pid)} disabled={processBusy}
-                                    zest={{ ...NOBUSY, buttonStyle: 'outline', visualOptions: { size: 'sm', variant: 'danger' } }}>
-                                    Stop it
-                                  </ZestButton>{' '}
-                                  <ZestButton onClick={() => setConfirmStop(null)}
-                                    zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm' } }}>Keep it</ZestButton>
-                                </span>
-                              ) : (
-                                <ZestButton onClick={() => setConfirmStop(process.pid)} disabled={processBusy}
-                                  zest={{ ...NOBUSY, buttonStyle: 'text', visualOptions: { size: 'sm', variant: 'danger' } }}>
-                                  Stop
-                                </ZestButton>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    )}
-                  </div>
-                )}
+                {!serverBusy && processList}
                 {processes?.error && <p className={styles.bad}>{processes.error}</p>}
               </div>
             </div>
@@ -1056,15 +1062,33 @@ export default function JitDeployCard({ projectId }: Props) {
             </ZestButton>
             {dirty && <span className={styles.muted}>Save your settings before deploying.</span>}
             {checkingServer && <span className={styles.muted}>Checking the server for a build that is still running…</span>}
-            {!checkingServer && serverBusy && (
-              <span className={styles.muted}>
-                A build is still running on the server
-                {processes?.processes.length ? ` (PID ${processes.processes.map(process => process.pid).join(', ')})` : ''}.
-                {' '}Stop it under Show server activity, then deploy.
-              </span>
-            )}
             {dryRunning && <span className={styles.muted}>Checking what a deploy would do. Nothing on the server is being changed.</span>}
           </div>
+
+          {!checkingServer && serverBusy && (
+            <div className={styles.busy} role="status" aria-label="Build running on the server">
+              <p className={styles.busyTitle}>
+                A build is still running on the server
+                {processes?.processes.length ? ` (PID ${processes.processes.map(process => process.pid).join(', ')})` : ''}.
+              </p>
+              <p className={styles.muted}>
+                Deploying now would start a second build on the same server, so Deploy waits until it ends.
+                {processes && !processes.error
+                  ? ' Stop it below to deploy now. Running services are not touched.'
+                  : ' Show what is running below to see it and stop it.'}
+              </p>
+              {processList}
+              {(!processes || processes.error) && (
+                <div className={styles.mt10}>
+                  <ZestButton onClick={loadProcesses} disabled={processBusy}
+                    zest={{ ...NOBUSY, buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
+                    {processBusy ? 'Reading…' : 'Show what is running'}
+                  </ZestButton>
+                  {processes?.error && <p className={styles.bad}>{processes.error}</p>}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className={styles.mt10}>
             <ZestButton onClick={checkNetwork} disabled={netCheck?.loading}

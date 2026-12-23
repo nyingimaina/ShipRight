@@ -617,6 +617,27 @@ describe('server build processes', () => {
     expect(screen.getByRole('button', { name: /deploy now/i })).toBeDisabled();
   });
 
+  it('lists the build and offers to stop it right where Deploy is blocked, without opening settings', async () => {
+    processView = {
+      processes: [{ pid: 77, pgid: 77, command: 'docker compose -p p1 build', ageSeconds: 1200, orphan: true }],
+      deployRunning: false, error: null,
+    };
+    setup({ ...ON });
+    mockApi.post.mockImplementation(async (path: string) =>
+      (path.endsWith('/processes/stop') ? { message: 'Stopped the build process 77.' } as never : {} as never));
+
+    // The build is named, with its age, on the card itself: no menu to find first.
+    const blocker = await screen.findByRole('status', { name: /build running on the server/i });
+    expect(blocker).toHaveTextContent(/PID 77/);
+    expect(blocker).toHaveTextContent(/20 min/);
+    expect(blocker).not.toHaveTextContent(/under Show server activity/i);
+
+    fireEvent.click(within(blocker).getByRole('button', { name: /^stop$/i }));
+    fireEvent.click(within(blocker).getByRole('button', { name: /stop it/i }));
+
+    await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/api/jit/p1/processes/stop', { pid: 77 }));
+  });
+
   it('ignores a second click while the deploy is starting', async () => {
     setup({ ...ON });
     const deploy = await screen.findByRole('button', { name: /deploy now/i });
