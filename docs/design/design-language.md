@@ -130,6 +130,7 @@ Rules:
 
 - Buttons: one primary per screen. Secondary = outline or text. Destructive = danger, with confirmation.
 - Inputs: visible label, inline validation, error text below, no placeholder-only labels.
+- File uploads: always `ZestFileUpload` (`jattac.libs.web.zest-file-upload`) — labelled drop zone, click, drag-and-drop and keyboard. Never a raw `<input type="file">`, and never a plain button that clicks a hidden one.
 - Toggles: label + short description; state is visible and persisted.
 - Tables: no horizontal scroll on mobile; use cards or a responsive table.
 - Modals: use a sheet on mobile; never trap focus; Esc closes.

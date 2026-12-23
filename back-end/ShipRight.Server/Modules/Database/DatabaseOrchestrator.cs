@@ -158,12 +158,14 @@ public class DatabaseOrchestrator
             opId is null ? null : bytes => EmitProgressBytes(opId, bytes), ct);
 
         int exit;
+        var stderrLines = new List<string>();
         try
         {
             exit = await _rawSsh.RunAsync(server.Host, server.Username, server.SshKeyPath, command,
                 pipe.Writer.AsStream(),
                 onStderr: line =>
                 {
+                    stderrLines.Add(line);
                     Log.Warning("Backup stderr [{DB}]: {Line}", cfg.DatabaseName, line);
                     return opId is null ? Task.CompletedTask : EmitLog(opId, line);
                 },
@@ -181,10 +183,25 @@ public class DatabaseOrchestrator
         if (exit != 0)
         {
             BackupArchive.Delete(_storage, project.Id, meta.FileName);
-            throw new InvalidOperationException($"Backup command exited with code {exit}.");
+            throw new InvalidOperationException(BackupFailureMessage(exit, stderrLines));
         }
 
         return meta;
+    }
+
+    /// <summary>
+    /// What went wrong, in the database's own words when it gave any. "Exited with code 2" alone sent people looking
+    /// for a server fault when the usual cause is a saved root password that no longer matches the database.
+    /// </summary>
+    internal static string BackupFailureMessage(int exit, IEnumerable<string> output)
+    {
+        var detail = output.Select(l => l?.Trim()).LastOrDefault(l => !string.IsNullOrEmpty(l));
+        var message = detail is null
+            ? $"The backup command failed (exit code {exit}). Nothing was saved."
+            : $"The backup command failed (exit code {exit}): {detail}";
+        if (detail is not null && detail.Contains("Access denied", StringComparison.OrdinalIgnoreCase))
+            message += " Save the database's root password again in this project's Database settings, then back up again.";
+        return message;
     }
 
     /// <summary>For providers that write a file on the server (SQL Server): pull it over SFTP into the same archive.</summary>
@@ -198,10 +215,15 @@ public class DatabaseOrchestrator
         var command = provider.BackupCommand(cfg).Replace("{{opId}}", token);
         Log.Information("Backup command for {DB}", cfg.DatabaseName);
 
+        var output = new List<string>();
         var exit = await _ssh.RunAsync(server.Host, server.Username, server.SshKeyPath, command,
-            line => opId is null ? Task.CompletedTask : EmitLog(opId, line), ct: ct);
+            line =>
+            {
+                output.Add(line);
+                return opId is null ? Task.CompletedTask : EmitLog(opId, line);
+            }, ct: ct);
         if (exit != 0)
-            throw new InvalidOperationException($"Backup command exited with code {exit}.");
+            throw new InvalidOperationException(BackupFailureMessage(exit, output));
 
         try
         {

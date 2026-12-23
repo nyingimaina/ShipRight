@@ -92,6 +92,33 @@ public class DatabaseOrchestratorBackupEncodingTests : IDisposable
     }
 
     [TestMethod]
+    public async Task BackupAsync_WhenTheDatabaseRefusesTheDump_ReportsItsMessageAndTheNextStep()
+    {
+        var opId = "op-refused";
+        var bus = new BuildEventBus();
+        bus.Register(opId);
+        var reader = bus.Subscribe(opId);
+        var refused = new RefusingRawRunner(
+            "mysqldump: Got error: 1045: \"Access denied for user 'root'@'localhost' (using password: YES)\" when trying to connect",
+            2);
+        var orchestrator = new DatabaseOrchestrator(
+            new FakeResolver(), new CapturingSshRunner(), new KnownHostsStore(), bus,
+            networks: null, rawSsh: refused, storage: _storage, keyring: _keyring);
+
+        await orchestrator.BackupAsync(ProjectFor(_projectId), opId, default);
+
+        var messages = new List<string>();
+        while (reader.TryRead(out var message)) messages.Add(message);
+        var joined = string.Join("\n", messages);
+        StringAssert.Contains(joined, "Access denied for user 'root'",
+            "the person should see the database's own message, not only an exit code");
+        StringAssert.Contains(joined, "root password",
+            "an access denial should say what to check next");
+        Assert.AreEqual(0, BackupArchive.List(_storage, _projectId).Count,
+            "an empty dump must not be left behind as a backup");
+    }
+
+    [TestMethod]
     public async Task ScheduledBackupAsync_StreamStdoutProvider_WritesAnArtifact()
     {
         var result = await Orchestrator().ScheduledBackupAsync(ProjectFor(_projectId), default);
@@ -220,6 +247,16 @@ public class DatabaseOrchestratorBackupEncodingTests : IDisposable
             KeyPaths.Add(keyPath);
             await stdout.WriteAsync(Encoding.UTF8.GetBytes(Dump), ct);
             return 0;
+        }
+    }
+
+    private sealed class RefusingRawRunner(string stderr, int exit) : IRawSshRunner
+    {
+        public async Task<int> RunAsync(string host, string username, string keyPath, string command,
+            Stream stdout, Func<string, Task>? onStderr = null, CancellationToken ct = default)
+        {
+            if (onStderr is not null) await onStderr(stderr);
+            return exit;
         }
     }
 }

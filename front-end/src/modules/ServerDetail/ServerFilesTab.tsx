@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
-  RiFolderLine, RiFileLine, RiArrowUpLine, RiRefreshLine, RiUploadLine, RiDownloadLine,
+  RiFolderLine, RiFileLine, RiArrowUpLine, RiRefreshLine, RiDownloadLine,
   RiDeleteBinLine,
 } from 'react-icons/ri';
+import ZestFileUpload from 'jattac.libs.web.zest-file-upload';
 import { api, sseUrl } from '@/shared/ApiService';
 import { IServerConfig } from '@/shared/types/IProject';
 import Spinner from '@/shared/components/Busy/Spinner';
@@ -46,7 +47,6 @@ export default function ServerFilesTab({ server }: { server: IServerConfig }) {
   const [viewing, setViewing] = useState<{ name: string; text?: string; error?: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [preparing, setPreparing] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
   const cooldown = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => { if (cooldown.current) clearTimeout(cooldown.current); }, []);
@@ -76,8 +76,8 @@ export default function ServerFilesTab({ server }: { server: IServerConfig }) {
     }
   });
 
-  const upload = (file: File | undefined) => {
-    if (!file || !listing) return;
+  const upload = (file: File) => {
+    if (!listing) return;
     const dir = listing.path;
     return run(async () => {
       setActivity(`Uploading ${file.name}…`);
@@ -87,8 +87,6 @@ export default function ServerFilesTab({ server }: { server: IServerConfig }) {
         setListing(await api.get<RemoteListing>(listUrl(dir, showHidden)));
       } catch (err: unknown) {
         toast.error((err as { message?: string })?.message ?? 'Upload failed.');
-      } finally {
-        if (fileInput.current) fileInput.current.value = '';
       }
     });
   };
@@ -128,11 +126,15 @@ export default function ServerFilesTab({ server }: { server: IServerConfig }) {
           <input type="checkbox" aria-label="Show hidden files" checked={showHidden} disabled={busy}
             onChange={e => toggleHidden(e.target.checked)} /> Hidden
         </label>
-        <label className={`${styles.btn} ${styles.uploadBtn} ${busy || !listing ? styles.btnOff : ''}`}>
-          <RiUploadLine /> Upload
-          <input ref={fileInput} type="file" aria-label="Upload file" hidden disabled={busy || !listing}
-            onChange={e => upload(e.target.files?.[0])} />
-        </label>
+      </div>
+
+      <div className={styles.uploadArea}>
+        <ZestFileUpload
+          label="Upload file"
+          hideCompletionMessage
+          disabled={busy || !listing}
+          onFileSelect={async file => { if (file) await upload(file); }}
+        />
       </div>
 
       {listing && (

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   RiFolderLine, RiFileLine, RiArrowLeftLine,
   RiHomeLine, RiComputerLine, RiFileTextLine, RiDownloadLine,
-  RiHardDriveLine, RiTerminalLine, RiLoader2Line, RiFolderAddLine, RiUpload2Line,
+  RiHardDriveLine, RiTerminalLine, RiLoader2Line, RiFolderAddLine,
 } from 'react-icons/ri';
 import ZestButton from 'jattac.libs.web.zest-button';
+import ZestFileUpload from 'jattac.libs.web.zest-file-upload';
 import { api } from '@/shared/ApiService';
 import { IFsListing, IFsShortcuts, ISshConfig } from '@/shared/types/IFs';
 import styles from './Styles/FilePicker.module.css';
@@ -107,8 +108,7 @@ export default function FilePicker({ initialPath, onSelect, dirsOnly = false, la
   const [createError, setCreateError] = useState<string | null>(null);
 
   // Upload (the app's own filesystem only): the cloud app cannot see the person's computer, so a file has to be sent
-  // to it before anything can open it. The uploaded file is selected straight away — that is why they came here.
-  const uploadInput = useRef<HTMLInputElement | null>(null);
+  // to it before anything can open it. The uploaded file is selected straight away - that is why they came here.
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -239,17 +239,12 @@ export default function FilePicker({ initialPath, onSelect, dirsOnly = false, la
 
             {!sshConfig && !dirsOnly && (
               <div className={styles.newFolderBar}>
-                <button type="button" className={styles.newFolderBtn} disabled={uploading || loading || !listing?.path}
-                  title="Upload a file into the folder you are viewing"
-                  onClick={() => uploadInput.current?.click()}>
-                  <RiUpload2Line /> {uploading ? 'Uploading…' : 'Upload'}
-                </button>
-                <input ref={uploadInput} type="file" aria-label="Upload a file" className={moved.s2}
-                  onChange={e => {
-                    const file = e.target.files?.[0];
-                    e.currentTarget.value = '';
-                    if (file) void uploadFile(file);
-                  }} />
+                <ZestFileUpload
+                  label="Upload a file"
+                  hideCompletionMessage
+                  disabled={uploading || loading || !listing?.path}
+                  onFileSelect={async file => { if (file) await uploadFile(file); }}
+                />
                 {uploadError && <span className={styles.newFolderError}>{uploadError}</span>}
               </div>
             )}

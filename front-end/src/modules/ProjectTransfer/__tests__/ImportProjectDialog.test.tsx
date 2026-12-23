@@ -23,7 +23,10 @@ const inspection = (over: object = {}) => ({
 });
 
 const file = new File(['zip'], 'app.zip', { type: 'application/zip' });
-const choose = () => fireEvent.change(screen.getByLabelText('Export file'), { target: { files: [file] } });
+const choose = () => {
+  const input = screen.getByText('Export file').parentElement!.querySelector('input[type="file"]') as HTMLInputElement;
+  fireEvent.change(input, { target: { files: [file] } });
+};
 
 describe('ImportProjectDialog', () => {
   beforeEach(() => jest.clearAllMocks());

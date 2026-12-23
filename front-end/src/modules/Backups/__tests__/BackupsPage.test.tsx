@@ -142,8 +142,13 @@ describe('BackupsPage', () => {
     render(<BackupsPage />);
     await screen.findByText('Shop');
 
+    // Both pickers are the shared Zest upload control (label + drop zone), not raw browser file inputs.
+    expect(screen.getByText('Backup file')).toBeInTheDocument();
+    expect(screen.getByText('Recovery file (JSON)')).toBeInTheDocument();
+
     const file = new File(['encrypted'], 'shop.sql.zst.enc', { type: 'application/octet-stream' });
-    fireEvent.change(screen.getByLabelText('Backup file to decrypt'), { target: { files: [file] } });
+    const pick = screen.getByText('Backup file').parentElement!.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(pick, { target: { files: [file] } });
     fireEvent.click(screen.getByRole('button', { name: 'Decrypt and download' }));
 
     expect(uploadForm).toHaveBeenCalledWith('/api/backups/decrypt', expect.any(FormData));

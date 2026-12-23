@@ -10,6 +10,8 @@ jest.mock('@/shared/ApiService', () => ({
 jest.mock('react-hot-toast', () => ({ __esModule: true, default: { success: jest.fn(), error: jest.fn() } }));
 
 const mocked = api as jest.Mocked<typeof api>;
+const uploadInput = () =>
+  screen.getByText('Upload file').parentElement!.querySelector('input[type="file"]') as HTMLInputElement;
 const SERVER: any = { id: 's1', name: 'Prod', host: 'h', username: 'ec2-user', sshKeyPath: '/k', remoteWorkingDir: '/home/ec2-user/ship-right' };
 
 const listing = (path: string, entries: any[], parent: string | null = '/home/ec2-user') =>
@@ -85,7 +87,7 @@ describe('ServerFilesTab', () => {
     render(<ServerFilesTab server={SERVER} />);
     await screen.findByText('logs');
     const file = new File(['abc'], 'new.txt');
-    fireEvent.change(screen.getByLabelText('Upload file'), { target: { files: [file] } });
+    fireEvent.change(uploadInput(), { target: { files: [file] } });
     await waitFor(() => expect(mocked.upload).toHaveBeenCalledWith(
       '/api/servers/s1/files/upload?path=%2Fhome%2Fec2-user%2Fship-right&name=new.txt', file));
     await waitFor(() => expect(mocked.get.mock.calls.length).toBeGreaterThan(1));
@@ -161,7 +163,7 @@ describe('ServerFilesTab — busy states and rage-click protection', () => {
     ['Working dir', 'Server logs', 'Up', 'Refresh'].forEach(n =>
       expect(screen.getByRole('button', { name: n })).toBeDisabled());
     expect(screen.getByLabelText('Show hidden files')).toBeDisabled();
-    expect(screen.getByLabelText('Upload file')).toBeDisabled();
+    expect(screen.getByText('Upload file').parentElement!.className).toMatch(/disabled/i);
 
     await act(async () => { d.resolve(listing('/home/ec2-user/ship-right/logs', [], '/home/ec2-user/ship-right')); });
     expect(screen.queryByRole('status')).toBeNull();
@@ -208,7 +210,7 @@ describe('ServerFilesTab — busy states and rage-click protection', () => {
     mocked.upload.mockReturnValue(d.promise);
     render(<ServerFilesTab server={SERVER} />);
     await screen.findByText('logs');
-    const input = screen.getByLabelText('Upload file');
+    const input = uploadInput();
     const file = new File(['abc'], 'big.zip');
     act(() => {
       fireEvent.change(input, { target: { files: [file] } });

@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.33.0 - a failed backup says why, and every upload uses the same control
+
+**A refused backup shows the database's own message.** A failed dump ("Backup command exited with code 2.") has
+been wrapped with the `mysqldump`/`sqlcmd` error line and, when the error is an access denial, the next step: "Save
+the database's root password again in this project's Database settings, then back up again." An empty dump is still
+deleted, never kept as a backup.
+
+**Every file upload is the shared Zest upload control.** The decrypt tool, project import, server file upload and
+the file picker used raw `<input type="file">` elements or buttons that clicked hidden ones; in the Windows desktop
+window those clicks did nothing. They now use `ZestFileUpload`: a labelled drop zone that opens the picker on click,
+accepts drag-and-drop and works from the keyboard. The design language records it as the only upload control.
+
 ## 4.32.0 - Direct Deploy with images built elsewhere
 
 - **Registry mode for Direct Deploy.** A project can now pull images a pipeline already pushed instead of building on

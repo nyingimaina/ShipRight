@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ZestButton from 'jattac.libs.web.zest-button';
+import ZestFileUpload from 'jattac.libs.web.zest-file-upload';
 import { api, apiUrl } from '@/shared/ApiService';
 import styles from './DecryptBackupPanel.module.css';
 
@@ -55,28 +56,27 @@ export default function DecryptBackupPanel() {
       </p>
 
       <div className={styles.fields}>
-        <label className={styles.field}>
-          <span>Backup file</span>
-          <input
-            type="file"
-            aria-label="Backup file to decrypt"
-            onChange={e => { setArtifact(e.target.files?.[0] ?? null); setError(''); }}
+        <div className={styles.field}>
+          <ZestFileUpload
+            label="Backup file"
+            accept=".sql,.bak,.zst,.enc,application/octet-stream"
+            hideCompletionMessage
+            onFileSelect={async file => { setArtifact(file); setError(''); }}
           />
           <small>{artifact ? artifact.name : 'Choose the file copied from the backup folder'}</small>
-        </label>
+        </div>
 
-        <label className={styles.field}>
-          <span>Recovery file (JSON)</span>
-          <input
-            type="file"
+        <div className={styles.field}>
+          <ZestFileUpload
+            label="Recovery file (JSON)"
             accept="application/json,.json"
-            aria-label="Recovery JSON file"
-            onChange={e => { setRecovery(e.target.files?.[0] ?? null); setError(''); }}
+            hideCompletionMessage
+            onFileSelect={async file => { setRecovery(file); setError(''); }}
           />
           <small>
             {recovery ? recovery.name : 'Only needed for encrypted files; exported from the Recovery keys panel'}
           </small>
-        </label>
+        </div>
       </div>
 
       {error && <p role="alert" className={styles.error}>{error}</p>}

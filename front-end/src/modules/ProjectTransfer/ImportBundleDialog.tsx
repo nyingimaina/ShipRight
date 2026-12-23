@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import ZestButton from 'jattac.libs.web.zest-button';
+import ZestFileUpload from 'jattac.libs.web.zest-file-upload';
 import { api } from '@/shared/ApiService';
 import { errorMessage, runZestAction } from '@/shared/components/ZestAsync/zestAction';
 import type { IBundleInspection, IBundleWarning, IImportOutcome } from '@/shared/types/IBundle';
@@ -30,7 +31,6 @@ const field: React.CSSProperties = {
   border: '1px solid rgba(255,255,255,0.2)', background: '#0D1627', color: '#F0F2F5',
 };
 const label: React.CSSProperties = { ...muted, display: 'block', marginTop: 12 };
-const fileRow: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 };
 
 function Warnings({ warnings }: { warnings: IBundleWarning[] }) {
   if (warnings.length === 0) return <p className={moved.s1}>Nothing to double-check.</p>;
@@ -137,11 +137,14 @@ export default function ImportBundleDialog({ onClose, onImported }: Props) {
               Choose a ShipRight export (.zip) or protected export (.shrsec). Nothing is changed until you confirm.
             </p>
             <div className={moved.s7}>
-              <label htmlFor="import-bundle-file" className={styles.fileButton}>Choose file</label>
-              <input id="import-bundle-file" type="file" aria-label="Export file"
+              <ZestFileUpload
+                label="Export file"
                 accept=".zip,.shrsec,application/zip,application/octet-stream"
-                className={styles.hiddenFile} onChange={e => choose(e.target.files?.[0])} disabled={busy} />
-              <span className={[styles.fileName, moved.s1].filter(Boolean).join(' ')}>{file?.name ?? 'No file chosen'}</span>
+                hideCompletionMessage
+                disabled={busy}
+                onFileSelect={async chosen => { if (chosen) choose(chosen); }}
+              />
+              {file && <span className={[styles.fileName, moved.s1].filter(Boolean).join(' ')}>Selected: {file.name}</span>}
             </div>
 
             <label style={label}>

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import ZestButton from 'jattac.libs.web.zest-button';
+import ZestFileUpload from 'jattac.libs.web.zest-file-upload';
 import { api } from '@/shared/ApiService';
 import { errorMessage, runZestAction } from '@/shared/components/ZestAsync/zestAction';
 import type { IBundleInspection, IBundleWarning, IImportOutcome } from '@/shared/types/IBundle';
@@ -115,13 +116,18 @@ export default function ImportProjectDialog({ onClose, onImported }: Props) {
           </>
         ) : (
           <>
-            <label className={moved.s7}>
+            <div className={moved.s7}>
               <span style={{ ...muted, display: 'block', marginBottom: 4 }}>
                 Choose a ShipRight export (.zip) or protected export (.shrsec). Nothing is changed until you confirm.
               </span>
-              <input type="file" accept=".zip,.shrsec,application/zip,application/octet-stream" aria-label="Export file"
-                onChange={e => choose(e.target.files?.[0])} disabled={busy} />
-            </label>
+              <ZestFileUpload
+                label="Export file"
+                accept=".zip,.shrsec,application/zip,application/octet-stream"
+                hideCompletionMessage
+                disabled={busy}
+                onFileSelect={async chosen => { if (chosen) choose(chosen); }}
+              />
+            </div>
             <label style={label}>
               Bundle passphrase (for protected exports)
               <input aria-label="Bundle passphrase" type="password" className={moved.s8} value={passphrase}

@@ -1,6 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ImportBundleDialog from '../ImportBundleDialog';
-import styles from '../ImportBundleDialog.module.css';
 import { api } from '@/shared/ApiService';
 
 jest.mock('@/shared/ApiService', () => ({ api: { upload: jest.fn() } }));
@@ -20,18 +19,20 @@ const inspection = (over: object = {}) => ({
 });
 
 const file = new File(['zip'], 'app.shrsec', { type: 'application/octet-stream' });
-const choose = () => fireEvent.change(screen.getByLabelText('Export file'), { target: { files: [file] } });
+const exportInput = () =>
+  screen.getByText('Export file').parentElement!.querySelector('input[type="file"]') as HTMLInputElement;
+const choose = () => fireEvent.change(exportInput(), { target: { files: [file] } });
 const passphrase = () => screen.getByLabelText('Bundle passphrase');
 const read = () => fireEvent.click(screen.getByRole('button', { name: 'Read bundle' }));
 
 describe('ImportBundleDialog', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('uses a styled Choose file control instead of the raw browser file button', () => {
+  it('uses the shared Zest upload control instead of a raw browser file input', () => {
     render(<ImportBundleDialog onClose={jest.fn()} onImported={jest.fn()} />);
 
-    expect(screen.getByText('Choose file')).toBeInTheDocument();
-    expect(screen.getByLabelText('Export file')).toHaveClass(styles.hiddenFile);
+    expect(screen.getByText('Export file')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /drag file here to upload/i })).toBeInTheDocument();
   });
 
   it('accepts a passphrase after a protected file was chosen and then reads and imports it', async () => {
