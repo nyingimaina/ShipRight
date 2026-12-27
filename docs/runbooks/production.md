@@ -3,6 +3,37 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.34.0 - SQL scripts upload in cloud; database work resolves the Server record
+
+Result - deployed 2026-12-27 07:39 UTC as `r68-c5d9653` (commit `c5d9653`). Includes the 4.31.0-4.33.0 changes that
+had not been shipped separately: the guided deploy card and stuck-build blocker, the Direct Deploy registry mode,
+the shared `ZestFileUpload` control everywhere (and the backup error message with the database's own words).
+
+| Item | Value |
+|---|---|
+| Public health | `4.34.0` / `4.34.0`, `Cloud`, healthy (`startedAt` 07:39:55Z) |
+| `version.json` | `4.34.0` |
+| Container | `shipright/app:r68-c5d9653`; previous `r66-2e725f6` |
+| Migrations / data | unchanged |
+| Release state | current `r68-c5d9653`, previous `r66-2e725f6`, no attention |
+| Rollback | `r66-2e725f6` |
+
+What changed:
+
+- **SQL Script Runner "From file" works in cloud.** It uses `ZestFileUpload`, uploads to new company-scoped,
+  Operator-only `…/db/scripts` routes (project and server), previews from the upload (over 512 KB asks before running
+  blind), and runs by upload token. Uploads are capped at 1 GB, expire after two hours and are deleted after the run.
+  Cloud refuses a raw server-side `localSqlPath`; `/api/fs/*` stays unmounted.
+- **Database work resolves the linked Server record** (query, query-raw, restore, discovery, infer), fixing
+  `No SSH key is configured for this server` when a project snapshot carried no key while the Server had one.
+- **The Windows installer's AppVersion** was 4.30.0 in `shipright.iss`; now pinned by a release test to `version.txt`.
+
+Deploy notes: the first attempt (from the local 4.25.0 control plane) built
+`shipright/app:r67-c5d9653` and then hung waiting on the build SSH channel (the half-open client fix arrived in 4.28).
+It was recovered; the retry from the 4.34.0 server built `r68-c5d9653` and passed its health gate (verified and
+idle). Verified live: `/api/health` and `/version.json` report 4.34.0; `POST /api/projects/x/db/scripts` answers 401
+JSON while `/api/fs/list` still answers the SPA HTML.
+
 ## 4.30.0 - one build at a time, and a Deploy button that cannot double-fire
 
 Result - deployed 2026-12-13 16:28 UTC as `r65-c97d180` (commit `c97d180`). Includes the 4.29.0 changes, which were
