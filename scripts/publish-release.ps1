@@ -47,4 +47,4 @@ if ($LASTEXITCODE -ne 0) { throw "Tag v$ver does not exist. Create and push it f
 
 gh release create "v$ver" $exe $shaFile $latest $latestSig --title "ShipRight $ver" --notes-file $notesFile --verify-tag
 if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
-Write-Host "Published v$ver: $exe (sha256 $sha)."
+Write-Host "Published v${ver}: $exe (sha256 $sha)."
