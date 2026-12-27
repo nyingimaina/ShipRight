@@ -3,6 +3,41 @@
 Target: `https://shipright.jaribio.biz` (`3.19.189.245`)
 Prepared: 2026-12-02
 
+## 4.35.0 - signed desktop self-update; ZestFileUpload contrast
+
+Result - deployed 2026-12-27 10:12 UTC as `r69-f31f298` (commit `f31f298`). Includes `publish-release.ps1`'s final
+message fix (`f31f298`); the feature commit is `6866eef`.
+
+| Item | Value |
+|---|---|
+| Public health | `4.35.0` / `4.35.0`, `Cloud`, healthy (`startedAt` 10:10:34Z) |
+| `version.json` | `4.35.0` |
+| Container | `shipright/app:r69-f31f298`; previous `r68-c5d9653` |
+| Migrations / data | unchanged |
+| Release state | current `r69-f31f298`, previous `r68-c5d9653`, no attention |
+| Rollback | `r68-c5d9653` |
+
+What changed:
+
+- **Desktop self-update** from signed GitHub releases (`latest.json` + `latest.json.sig`, ECDSA P-256). The server
+  verifies the embedded public key, HTTPS official-release URL allow-list, size and SHA-256; refuses install while a
+  build/deploy or database operation is running; runs the installer silently per-user and relaunches. Update routes
+  (`/api/update/*`) are desktop-only and not mounted in cloud.
+- **UI**: update banner (Update now / Later / Skip this version; notes, size, blockers, progress, Update and restart)
+  and Utilities -> ShipRight updates (installed version, auto-check, Check now, skipped version).
+- **Release tooling**: `scripts/sign-release.mjs` signs the manifest; `publish-release.ps1` signs and uploads
+  `latest.json` + `latest.json.sig` with the installer and `.sha256`. Installer uses `PrivilegesRequired=lowest`.
+- **ZestFileUpload contrast**: dark-theme token overrides in `globals.css` for the upload control's label, drop zone,
+  hover/drag, progress, error and queue rows; design language updated.
+- Published installer `ShipRight-Setup-4.35.0-win-x64.exe`
+  (sha256 `7d07037b0efb3039c22d057a180f0f259045feeb1382af749829afba533f3118`), 4 release assets on `v4.35.0`.
+
+Deploy notes: triggered from the local 4.35.0 desktop control plane (`http://127.0.0.1:5200`). Slow WSL
+`git status` (~8.5 minutes on `/mnt/d`) made the HTTP client time out at 90 seconds, but the server kept running the
+deploy; the build took 533.8 seconds and the swap passed app and caddy health checks. Verified live: `/api/health`
+and `/version.json` report 4.35.0; `/api/update/status` returns the SPA HTML in cloud, confirming the updater routes
+are desktop-only. No production data changed.
+
 ## 4.34.0 - SQL scripts upload in cloud; database work resolves the Server record
 
 Result - deployed 2026-12-27 07:39 UTC as `r68-c5d9653` (commit `c5d9653`). Includes the 4.31.0-4.33.0 changes that
