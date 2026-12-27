@@ -22,6 +22,7 @@ using ShipRight.Modules.Ssh;
 using ShipRight.Modules.System;
 using ShipRight.Modules.Tailscale;
 using ShipRight.Modules.Transfer;
+using ShipRight.Modules.Updates;
 using ShipRight.Modules.WatchBranch;
 using ShipRight.RuntimeConfig;
 
@@ -61,6 +62,7 @@ public static class ApplicationRoutes
             // on it, or stop it. In cloud that machine belongs to every company at once, so no caller is safe for
             // them. They are not mounted at all, and HostScopedRouteTests proves they stay absent.
             HostScopedRoutes.Map(app);
+            app.MapUpdateRoutes();
         }
 
         // Build-on-server deploys run in both modes: the local user in desktop, a signed-in Operator in cloud. The

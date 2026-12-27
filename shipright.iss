@@ -3,7 +3,7 @@
 ; Builds frontend + server + desktop from source, then packages into setup.exe
 
 #define AppName "ShipRight"
-#define AppVersion "4.34.0"
+#define AppVersion "4.35.0"
 #define AppPublisher "ShipRight"
 #define OutputDir "installer"
 #define S SourcePath
@@ -56,6 +56,7 @@ UninstallDisplayIcon={app}\ShipRight.Desktop.exe
 Compression=lzma2
 SolidCompression=yes
 DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
 
 [Components]
 Name: "server";  Description: "ShipRight Server";  Types: full compact

@@ -29,6 +29,13 @@ $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
 $shaFile = "installer\ShipRight-Setup-$ver-win-x64.exe.sha256"
 "$sha  ShipRight-Setup-$ver-win-x64.exe" | Set-Content $shaFile -Encoding ASCII
 
+# Signed update manifest for installed copies (latest.json + latest.json.sig).
+node scripts/sign-release.mjs
+if ($LASTEXITCODE -ne 0) { throw "Signing the update manifest failed" }
+$latest = "installer\latest.json"
+$latestSig = "installer\latest.json.sig"
+foreach ($f in @($latest, $latestSig)) { if (-not (Test-Path $f)) { throw "Missing $f after signing" } }
+
 # Release notes = this version's section of docs/CHANGELOG.md.
 $log = Get-Content docs\CHANGELOG.md -Raw
 if ($log -match "(?ms)^## $([regex]::Escape($ver))[^\r\n]*\r?\n(.*?)(?=^## |\z)") { $notes = $Matches[1].Trim() } else { $notes = "ShipRight $ver" }
@@ -38,6 +45,6 @@ Set-Content $notesFile ($notes + "`n`n**Installer:** ShipRight-Setup-$ver-win-x6
 git rev-parse "v$ver" 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Tag v$ver does not exist. Create and push it first: git tag -a v$ver -m 'ShipRight $ver'; git push origin v$ver" }
 
-gh release create "v$ver" $exe $shaFile --title "ShipRight $ver" --notes-file $notesFile --verify-tag
+gh release create "v$ver" $exe $shaFile $latest $latestSig --title "ShipRight $ver" --notes-file $notesFile --verify-tag
 if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
 Write-Host "Published v$ver: $exe (sha256 $sha)."

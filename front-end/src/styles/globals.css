@@ -283,3 +283,101 @@ html body [class*="SidekickMenu-module_container"] { font-family: inherit; }
   --group-5: #4FB3B3;
   --group-6: #C97B84;
 }
+
+/* ZestFileUpload ships a light-only palette with fixed class names (white drop zone, #333 label, #444/#1f2937 text):
+   in the dark theme that is light text on a white box, and the box disappears into the card. Re-point every surface
+   at the theme tokens so the drop zone, its label and its states read the same in both themes. */
+html body [class*="FileUpload-module_fileUploadContainer"] {
+  margin: 8px 0 4px;
+  font-family: var(--font-sans);
+}
+html body [class*="FileUpload-module_label"] {
+  color: var(--text-secondary) !important;
+  font-size: 12px !important;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-bottom: 6px !important;
+}
+html body [class*="FileUpload-module_fileInputContainer"] {
+  background-color: var(--bg-input) !important;
+  border: 2px dashed var(--border-strong) !important;
+  color: var(--text-secondary) !important;
+  box-shadow: none !important;
+  border-radius: 10px !important;
+  padding: 18px 20px !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+html body [class*="FileUpload-module_fileInputContainer"]:hover {
+  background-color: var(--bg-elevated) !important;
+  border-color: var(--accent) !important;
+  color: var(--text-primary) !important;
+  box-shadow: none !important;
+}
+html body [class*="FileUpload-module_fileInputContainer"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+html body [class*="FileUpload-module_fileInputContainer"][class*="FileUpload-module_dragOver"] {
+  background-color: var(--accent-dim) !important;
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  box-shadow: none !important;
+}
+html body [class*="FileUpload-module_visibleElements"] {
+  color: inherit !important;
+  font-size: 13px !important;
+  font-weight: 500;
+}
+html body [class*="FileUpload-module_visibleElements"]:hover {
+  color: var(--accent) !important;
+  font-weight: 500 !important;
+}
+html body [class*="FileUpload-module_mobileButton"] {
+  background: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-medium) !important;
+  font-size: 13px !important;
+}
+html body [class*="FileUpload-module_mobileButton"]:hover:not(:disabled) {
+  background: var(--accent-dim) !important;
+  color: var(--accent) !important;
+  border-color: var(--accent-border) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+html body [class*="FileUpload-module_progressDialog"] {
+  background-color: var(--bg-elevated) !important;
+  color: var(--text-secondary) !important;
+}
+html body [class*="FileUpload-module_progressBar"] { background-color: var(--border-subtle) !important; }
+html body [class*="FileUpload-module_progressFill"] { background-color: var(--accent) !important; }
+html body [class*="FileUpload-module_statusMessage"] {
+  color: var(--text-secondary) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+html body [class*="FileUpload-module_errorAnimation"] { color: var(--error) !important; }
+html body [class*="FileUpload-module_errorMessage"] {
+  background: var(--error-dim) !important;
+  border-color: var(--error-border) !important;
+  color: var(--error) !important;
+  font-size: 12px !important;
+}
+html body [class*="FileUpload-module_retryBtn"] { background: var(--error) !important; }
+html body [class*="FileUpload-module_retryBtn"]:hover { background: var(--error-border) !important; }
+html body [class*="FileUpload-module_fileRow__"] {
+  background: var(--bg-card) !important;
+  border-color: var(--border-subtle) !important;
+  border-left-color: var(--accent) !important;
+}
+html body [class*="FileUpload-module_fileRowFilename"] { color: var(--text-primary) !important; }
+html body [class*="FileUpload-module_fileRowSize"] { color: var(--text-secondary) !important; }
+html body [class*="FileUpload-module_fileRowProgress__"] { background: var(--border-subtle) !important; }
+html body [class*="FileUpload-module_fileRowProgressFill"],
+html body [class*="FileUpload-module_fileRowProgressIndeterminate"] { background: var(--accent) !important; }
+html body [class*="FileUpload-module_clearAllBtn"] {
+  color: var(--text-secondary) !important;
+  border-color: var(--border-medium) !important;
+}
+html body [class*="FileUpload-module_removeFileBtn"],
+html body [class*="FileUpload-module_retryFileBtn"] { color: var(--text-secondary) !important; }

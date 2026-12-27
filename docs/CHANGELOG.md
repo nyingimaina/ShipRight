@@ -1,5 +1,31 @@
 # Changelog
 
+## 4.35.0 - ShipRight Desktop updates itself from signed GitHub releases
+
+**Update check, download, verify and restart, built on the lite-commander model.** ShipRight Desktop asks the signed
+manifest published with each GitHub release (`latest.json` + `latest.json.sig`) once an hour and on demand from
+**Utilities → ShipRight updates**; it shows the installed version, a "Check for updates automatically" switch and
+**Check now**. When a newer version exists, a calm banner offers **Update now**, **Later** (this session) and **Skip
+this version** (remembered). Update now opens the notes, download size and the SHA-256 promise before anything runs.
+
+**Nothing installs or restarts on its own.** The dialog lists work that must finish first (a running build or deploy,
+a database operation) and disables **Update and restart** until it clears; the server checks again before starting.
+Downloading shows progress; the installer is accepted only if the manifest signature verifies against the public key
+built into the app, the URL points into this project's GitHub releases over HTTPS, and the size and SHA-256 match.
+The helper script then closes the desktop window, installs silently and opens the new version. The updater is
+desktop-only and not mounted in cloud, where a release is a deploys-the-new-image decision.
+
+**Release tooling.** `scripts/sign-release.mjs` signs the update manifest with the private key kept outside the repo
+(`~/.shipright-update/update-signing.key`, created by `scripts/new-update-key.mjs`); `scripts/publish-release.ps1`
+builds the installer, signs the manifest and publishes installer + `.sha256` + `latest.json` + `latest.json.sig`.
+The installer now uses `PrivilegesRequired=lowest` (per-user install under `%LOCALAPPDATA%`, so a silent update
+needs no elevation).
+
+**ZestFileUpload contrast fixed.** The upload drop zone shipped a white background with light theme text and a #333
+label, which vanished into the card in the dark theme and made foreground and background indistinguishable. Its
+label, drop zone, drag/hover, progress, error and queue rows are re-pointed at ShipRight's theme tokens in
+`globals.css`, following the design language's rule for third-party widgets.
+
 ## 4.34.0 - a SQL script runs in cloud from the upload control, and database work finds the server's key
 
 **The SQL Script Runner uploads the script from the person's computer.** Cloud does not mount the host file browser

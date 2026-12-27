@@ -430,3 +430,5 @@ Before opening a PR that touches UI:
 Page layout uses `AppPageHeader`, `AppCard` and `AppField`. Dropdowns use the shared `selectStyles` so they follow the theme.
 
 `*.moved.module.css` files hold styles lifted from inline attributes. They are a stopgap: when a screen is next redesigned, replace them with the shared pieces and delete the file. Do not add to them.
+
+Third-party widgets with their own light-only palette (currently `ZestFileUpload`) are re-pointed at the theme tokens in `globals.css` (label, drop zone, drag/hover, progress, error, queue rows). Never leave hard-coded whites or dark text on ShipRight surfaces: the dark theme's light text on a white box is unreadable, and a white box on a dark card makes the drop zone disappear. Test both themes.

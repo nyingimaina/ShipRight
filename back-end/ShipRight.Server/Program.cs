@@ -44,6 +44,7 @@ using ShipRight.Modules.WatchBranch;
 using ShipRight.Modules.Services;
 using ShipRight.Modules.Servers;
 using ShipRight.Modules.Transfer;
+using ShipRight.Modules.Updates;
 using ShipRight.Modules.Ssh;
 using ShipRight.Modules.System;
 using ShipRight.Modules.System.DockerCleanup;
@@ -282,6 +283,7 @@ finally
 
 static void RegisterDesktopServices(IServiceCollection services, string dataDir)
 {
+    services.AddSingleton(_ => new ShipRightUpdater(dataDir));
     services.AddSingleton<SqliteProjectStore>(_ => new SqliteProjectStore(dataDir));
     services.AddSingleton<IProjectStore>(sp =>
         new GroupPreservingProjectStore(

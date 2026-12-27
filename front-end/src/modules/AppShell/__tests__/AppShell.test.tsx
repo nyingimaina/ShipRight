@@ -27,6 +27,8 @@ jest.mock('jattac.libs.web.zest-sidekick-menu', () => ({
   ),
 }));
 jest.mock('@/shared/theme/ThemeToggle', () => ({ __esModule: true, default: () => <span>theme</span> }));
+// AppShell tests are about the shell; the update banner calls its own desktop-only endpoint.
+jest.mock('@/modules/Updates/UpdateBanner', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/shared/auth', () => ({
   authApi: { logout: jest.fn() },
   useAuthStore: (sel: (s: unknown) => unknown) => sel({ clearAuth: jest.fn(), user: { role: 'Admin' } }),

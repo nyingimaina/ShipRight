@@ -9,6 +9,7 @@ import { useServerVersion, useServerMode } from "@/shared/serverInfo";
 import { useInRootShell } from "@/shared/layout/ShellContext";
 import CompanySwitcher from "./CompanySwitcher";
 import InstallBanner from "@/shared/pwa/InstallBanner";
+import UpdateBanner from "@/modules/Updates/UpdateBanner";
 import { visibleMenu } from "./menu";
 import CommandPalette from "./CommandPalette";
 
@@ -88,6 +89,7 @@ export default function AppShell({ children }: Props) {
         <div className={styles.page}>{children}</div>
       </main>
       <InstallBanner />
+      <UpdateBanner enabled={mode === 'desktop'} />
     </>
   );
 }
