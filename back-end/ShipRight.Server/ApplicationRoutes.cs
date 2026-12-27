@@ -86,7 +86,8 @@ public static class ApplicationRoutes
         app.MapProjectBundleRoutes();
         app.MapProjectSummaryRoutes();
         app.MapBuildRoutes();
-        app.MapDatabaseRoutes();
+        app.MapDatabaseRoutes(cloudMode);
+        app.MapDbScriptRoutes();
         app.MapBackupToolRoutes();
         app.MapBackupCoverageRoutes();
         app.MapSshTerminalRoutes();
@@ -94,7 +95,7 @@ public static class ApplicationRoutes
         app.MapContainerLogRoutes();
         app.MapRepoMaintenanceRoutes();
         app.MapComposeRepoRoutes();
-        app.MapServerRoutes();
+        app.MapServerRoutes(cloudMode);
         app.MapServerBootstrapRoutes();
         app.MapServerLogRoutes();
         app.MapServerSwapRoutes();

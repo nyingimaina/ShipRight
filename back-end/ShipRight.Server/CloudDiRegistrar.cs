@@ -127,6 +127,7 @@ public static class CloudDiRegistrar
             sp.GetRequiredService<SqlServerProvider>())));
         services.AddSingleton<DatabaseOrchestrator>();
         services.AddSingleton<DatabaseBackupService>();
+        services.AddSingleton(_ => new DbScriptStore());
         services.AddTailscaleNetworking(DataDirectory.Resolve());
         services.AddBackupArchive(DataDirectory.Resolve());
 

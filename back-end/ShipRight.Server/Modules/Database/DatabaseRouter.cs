@@ -1,21 +1,24 @@
 using Serilog;
 using ShipRight.Modules.Projects;
+using ShipRight.Modules.Servers;
 using ShipRight.Shared.Events;
+using ShipRight.Shared.Tenancy;
 
 namespace ShipRight.Modules.Database;
 
 public static class DatabaseRouter
 {
-    public static void MapDatabaseRoutes(this WebApplication app)
+    public static void MapDatabaseRoutes(this WebApplication app, bool cloudMode = false)
     {
         // ── Discovery ─────────────────────────────────────────────────────────
 
         app.MapGet("/api/projects/{id}/db/containers", async (
-            string id, IProjectStore store, DatabaseOrchestrator orchestrator) =>
+            string id, IProjectStore store, IServerStore servers, DatabaseOrchestrator orchestrator) =>
         {
             var project = await store.GetByIdAsync(id);
             if (project is null)
                 return Results.NotFound(new { isError = true, message = $"Project '{id}' not found." });
+            project = await ProjectServerResolver.ResolveAsync(project, servers);
 
             try
             {
@@ -89,11 +92,12 @@ public static class DatabaseRouter
 
         app.MapPost("/api/projects/{id}/db/databases", async (
             string id, DatabasesProjectRequest request,
-            IProjectStore store, DatabaseOrchestrator orchestrator) =>
+            IProjectStore store, IServerStore servers, DatabaseOrchestrator orchestrator) =>
         {
             var project = await store.GetByIdAsync(id);
             if (project is null)
                 return Results.NotFound(new { isError = true, message = $"Project '{id}' not found." });
+            project = await ProjectServerResolver.ResolveAsync(project, servers);
 
             if (!Enum.TryParse<DbProviderType>(request.Provider, ignoreCase: true, out var providerType))
                 return Results.BadRequest(new { isError = true, message = $"Unknown provider '{request.Provider}'." });
@@ -114,11 +118,12 @@ public static class DatabaseRouter
         // ── Infer from docker-compose ─────────────────────────────────────────
 
         app.MapGet("/api/projects/{id}/db/infer", async (
-            string id, IProjectStore store, DatabaseOrchestrator orchestrator) =>
+            string id, IProjectStore store, IServerStore servers, DatabaseOrchestrator orchestrator) =>
         {
             var project = await store.GetByIdAsync(id);
             if (project is null)
                 return Results.NotFound(new { isError = true, message = $"Project '{id}' not found." });
+            project = await ProjectServerResolver.ResolveAsync(project, servers);
 
             try
             {
@@ -164,7 +169,7 @@ public static class DatabaseRouter
 
         app.MapPost("/api/projects/{id}/db/restore", async (
             string id, RestoreRequest request,
-            IProjectStore store, DatabaseOrchestrator orchestrator, BuildEventBus bus) =>
+            IProjectStore store, IServerStore servers, DatabaseOrchestrator orchestrator, BuildEventBus bus) =>
         {
             var project = await store.GetByIdAsync(id);
             if (project is null)
@@ -173,6 +178,7 @@ public static class DatabaseRouter
                 return Results.BadRequest(new { isError = true, message = "No database configuration for this project." });
             if (string.IsNullOrWhiteSpace(request.FileName))
                 return Results.BadRequest(new { isError = true, message = "fileName is required." });
+            project = await ProjectServerResolver.ResolveAsync(project, servers);
 
             var known = orchestrator.ListBackups(id).Any(a => a.FileName == request.FileName);
             if (!known)
@@ -189,21 +195,53 @@ public static class DatabaseRouter
 
         app.MapPost("/api/projects/{id}/db/query", async (
             string id, QueryRequest request,
-            IProjectStore store, DatabaseOrchestrator orchestrator, BuildEventBus bus) =>
+            IProjectStore store, IServerStore servers, DbScriptStore scripts, ICompanyContext company,
+            DatabaseOrchestrator orchestrator, BuildEventBus bus) =>
         {
             var project = await store.GetByIdAsync(id);
             if (project is null)
                 return Results.NotFound(new { isError = true, message = $"Project '{id}' not found." });
             if (project.Database is null)
                 return Results.BadRequest(new { isError = true, message = "No database configuration for this project." });
-            if (string.IsNullOrWhiteSpace(request.LocalSqlPath))
-                return Results.BadRequest(new { isError = true, message = "localSqlPath is required." });
-            if (!File.Exists(request.LocalSqlPath))
-                return Results.BadRequest(new { isError = true, message = $"SQL file not found: {request.LocalSqlPath}" });
+            project = await ProjectServerResolver.ResolveAsync(project, servers);
+
+            var scope = DbScriptStore.Scope(company.CompanyId);
+            var scriptToken = string.IsNullOrWhiteSpace(request.ScriptToken) ? null : request.ScriptToken!.Trim();
+            string sqlPath;
+            if (scriptToken is not null)
+            {
+                var resolved = scripts.Resolve(scope, scriptToken);
+                if (resolved is null)
+                    return Results.BadRequest(new { isError = true, message = "That script has expired or was already run. Choose the file again." });
+                sqlPath = resolved;
+            }
+            else if (!string.IsNullOrWhiteSpace(request.LocalSqlPath))
+            {
+                if (cloudMode)
+                    return Results.BadRequest(new
+                    {
+                        isError = true,
+                        message = "In cloud mode upload the .sql file from your computer; a file path on the ShipRight host is not accepted.",
+                    });
+                if (!File.Exists(request.LocalSqlPath))
+                    return Results.BadRequest(new { isError = true, message = $"SQL file not found: {request.LocalSqlPath}" });
+                sqlPath = request.LocalSqlPath!;
+            }
+            else
+            {
+                return Results.BadRequest(new { isError = true, message = "Choose a .sql file to run." });
+            }
 
             var opId = Guid.NewGuid().ToString("N");
             bus.Register(opId);
-            _ = Task.Run(() => orchestrator.QueryAsync(project, opId, request.LocalSqlPath, CancellationToken.None));
+            _ = Task.Run(async () =>
+            {
+                try { await orchestrator.QueryAsync(project, opId, sqlPath, CancellationToken.None); }
+                finally
+                {
+                    if (scriptToken is not null) scripts.Delete(scope, scriptToken);
+                }
+            });
             return Results.Accepted($"/api/projects/{id}/db/ops/{opId}/stream",
                 new { opId, message = "Query started." });
         });
@@ -212,7 +250,8 @@ public static class DatabaseRouter
 
         app.MapPost("/api/projects/{id}/db/query-raw", async (
             string id, QueryRawRequest request,
-            IProjectStore store, DatabaseOrchestrator orchestrator, BuildEventBus bus) =>
+            IProjectStore store, IServerStore servers,
+            DatabaseOrchestrator orchestrator, BuildEventBus bus) =>
         {
             var project = await store.GetByIdAsync(id);
             if (project is null)
@@ -221,6 +260,7 @@ public static class DatabaseRouter
                 return Results.BadRequest(new { isError = true, message = "No database configuration for this project." });
             if (string.IsNullOrWhiteSpace(request.Sql))
                 return Results.BadRequest(new { isError = true, message = "sql is required." });
+            project = await ProjectServerResolver.ResolveAsync(project, servers);
 
             var opId = Guid.NewGuid().ToString("N");
             bus.Register(opId);
@@ -477,6 +517,6 @@ public static class DatabaseRouter
     private record RestoreRequest(string? FileName);
     private record RetireKeyRequest(string? KeyId);
     private record BackupPolicyRequest(int KeepCount, int KeepDays, int CompressionLevel, bool Encrypt = true);
-    private record QueryRequest(string LocalSqlPath);
+    private record QueryRequest(string? LocalSqlPath = null, string? ScriptToken = null);
     private record QueryRawRequest(string Sql);
 }

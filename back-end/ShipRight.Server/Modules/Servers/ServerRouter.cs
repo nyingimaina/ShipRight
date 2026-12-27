@@ -5,6 +5,7 @@ using ShipRight.Modules.Projects;
 using ShipRight.Modules.RemoteHost;
 using ShipRight.Shared.Events;
 using ShipRight.Shared.SshRunner;
+using ShipRight.Shared.Tenancy;
 
 namespace ShipRight.Modules.Servers;
 
@@ -33,7 +34,7 @@ public static class ServerRouter
         return Results.Ok(saved);
     }
 
-    public static void MapServerRoutes(this WebApplication app)
+    public static void MapServerRoutes(this WebApplication app, bool cloudMode = false)
     {
         // ── CRUD ──────────────────────────────────────────────────────────────
 
@@ -296,21 +297,51 @@ public static class ServerRouter
 
         app.MapPost("/api/servers/{serverId}/db/query", async (
             string serverId, StandaloneQueryRequest request,
-            IServerStore store, DatabaseOrchestrator orchestrator, BuildEventBus bus) =>
+            IServerStore store, DbScriptStore scripts, ICompanyContext company,
+            DatabaseOrchestrator orchestrator, BuildEventBus bus) =>
         {
             var server = await store.GetByIdAsync(serverId);
             if (server is null)
                 return Results.NotFound(new { isError = true, message = $"Server '{serverId}' not found." });
 
-            if (string.IsNullOrWhiteSpace(request.LocalSqlPath))
-                return Results.BadRequest(new { isError = true, message = "localSqlPath is required." });
-            if (!File.Exists(request.LocalSqlPath))
-                return Results.BadRequest(new { isError = true, message = $"SQL file not found: {request.LocalSqlPath}" });
+            var scope = DbScriptStore.Scope(company.CompanyId);
+            var scriptToken = string.IsNullOrWhiteSpace(request.ScriptToken) ? null : request.ScriptToken!.Trim();
+            string sqlPath;
+            if (scriptToken is not null)
+            {
+                var resolved = scripts.Resolve(scope, scriptToken);
+                if (resolved is null)
+                    return Results.BadRequest(new { isError = true, message = "That script has expired or was already run. Choose the file again." });
+                sqlPath = resolved;
+            }
+            else if (!string.IsNullOrWhiteSpace(request.LocalSqlPath))
+            {
+                if (cloudMode)
+                    return Results.BadRequest(new
+                    {
+                        isError = true,
+                        message = "In cloud mode upload the .sql file from your computer; a file path on the ShipRight host is not accepted.",
+                    });
+                if (!File.Exists(request.LocalSqlPath))
+                    return Results.BadRequest(new { isError = true, message = $"SQL file not found: {request.LocalSqlPath}" });
+                sqlPath = request.LocalSqlPath!;
+            }
+            else
+            {
+                return Results.BadRequest(new { isError = true, message = "Choose a .sql file to run." });
+            }
 
             var project = ProjectFromServer(server, request.DbConfig);
             var opId = Guid.NewGuid().ToString("N");
             bus.Register(opId);
-            _ = Task.Run(() => orchestrator.QueryAsync(project, opId, request.LocalSqlPath, CancellationToken.None));
+            _ = Task.Run(async () =>
+            {
+                try { await orchestrator.QueryAsync(project, opId, sqlPath, CancellationToken.None); }
+                finally
+                {
+                    if (scriptToken is not null) scripts.Delete(scope, scriptToken);
+                }
+            });
             return Results.Accepted($"/api/servers/{serverId}/db/ops/{opId}/stream",
                 new { opId, message = "Query started." });
         });
@@ -576,6 +607,6 @@ public static class ServerRouter
         $"standalone-{serverId}-{container ?? ""}-{database ?? ""}";
 
     private record StandaloneRestoreRequest(DatabaseConfig DbConfig, string? FileName);
-    private record StandaloneQueryRequest(DatabaseConfig DbConfig, string LocalSqlPath);
+    private record StandaloneQueryRequest(DatabaseConfig DbConfig, string? LocalSqlPath = null, string? ScriptToken = null);
     private record StandaloneQueryRawRequest(DatabaseConfig DbConfig, string Sql);
 }

@@ -3,20 +3,18 @@ import SqlQueryPanel from '../SqlQueryPanel';
 import { api } from '@/shared/ApiService';
 
 jest.mock('@/shared/ApiService', () => ({
-  api: { get: jest.fn(), post: jest.fn(), getRaw: jest.fn() },
+  api: { get: jest.fn(), post: jest.fn(), getRaw: jest.fn(), upload: jest.fn(), delete: jest.fn() },
   sseUrl: (p: string) => p,
 }));
 jest.mock('react-syntax-highlighter', () => ({ Prism: ({ children }: { children: string }) => <pre data-testid="preview">{children}</pre> }));
 jest.mock('react-syntax-highlighter/dist/esm/styles/prism', () => ({ vscDarkPlus: {} }));
 jest.mock('jattac.libs.web.responsive-table', () => ({ __esModule: true, default: () => <div /> }));
-jest.mock('@/modules/FilePicker/FilePicker', () => ({
-  __esModule: true,
-  default: ({ onSelect }: { onSelect: (p: string) => void }) => (
-    <button type="button" onClick={() => onSelect('C:\\dumps\\big-dump.sql')}>pick big-dump.sql</button>
-  ),
-}));
 
 const mockApi = api as jest.Mocked<typeof api>;
+const scriptFile = () => new File(['SELECT 1;'], 'big-dump.sql', { type: 'application/sql' });
+const scriptInput = () =>
+  screen.getByText('Select a .sql file to execute').parentElement!.querySelector('input[type="file"]') as HTMLInputElement;
+const uploaded = { token: 'tok1', fileName: 'big-dump.sql', sizeBytes: 13 * 1024 * 1024 };
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
@@ -34,15 +32,21 @@ beforeEach(() => {
   FakeEventSource.instances = [];
   (global as unknown as { EventSource: unknown }).EventSource = FakeEventSource;
   window.HTMLElement.prototype.scrollIntoView = jest.fn();
+  mockApi.upload.mockResolvedValue(uploaded as never);
+  mockApi.delete.mockResolvedValue(undefined as never);
 });
+
+async function chooseFile() {
+  fireEvent.click(screen.getByRole('button', { name: 'From file' }));
+  fireEvent.change(scriptInput(), { target: { files: [scriptFile()] } });
+  return screen.findByRole('button', { name: 'Execute' });
+}
 
 async function runFile() {
   mockApi.getRaw.mockResolvedValueOnce('SELECT 1;');
   mockApi.post.mockResolvedValueOnce({ opId: 'op1' } as never);
   render(<SqlQueryPanel apiBase="/api/projects/p1/db" />);
-  fireEvent.click(screen.getByRole('button', { name: 'From file' }));
-  fireEvent.click(screen.getByRole('button', { name: 'pick big-dump.sql' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Execute' }));
+  fireEvent.click(await chooseFile());
   await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
   return FakeEventSource.instances[0];
 }
@@ -52,12 +56,14 @@ describe('the file name stays in view', () => {
     mockApi.getRaw.mockResolvedValueOnce('SELECT 1;');
     mockApi.post.mockResolvedValueOnce({ opId: 'op1' } as never);
     render(<SqlQueryPanel apiBase="/api/projects/p1/db" />);
-    fireEvent.click(screen.getByRole('button', { name: 'From file' }));
-    fireEvent.click(screen.getByRole('button', { name: 'pick big-dump.sql' }));
+    const execute = await chooseFile();
+    expect(mockApi.upload).toHaveBeenCalledWith('/api/projects/p1/db/scripts?name=big-dump.sql', expect.any(File));
+    expect(mockApi.getRaw).toHaveBeenCalledWith('/api/projects/p1/db/scripts/tok1/preview');
     expect(await screen.findByText('big-dump.sql')).toBeInTheDocument();             // preview
 
-    fireEvent.click(screen.getByRole('button', { name: 'Execute' }));
+    fireEvent.click(execute);
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
+    expect(mockApi.post).toHaveBeenCalledWith('/api/projects/p1/db/query', { scriptToken: 'tok1' });
     expect(screen.getByText('big-dump.sql')).toBeInTheDocument();                     // running
 
     FakeEventSource.instances[0].emit('complete', { status: 'success' });

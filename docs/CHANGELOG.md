@@ -1,5 +1,23 @@
 # Changelog
 
+## 4.34.0 - a SQL script runs in cloud from the upload control, and database work finds the server's key
+
+**The SQL Script Runner uploads the script from the person's computer.** Cloud does not mount the host file browser
+(`/api/fs/*` is absent there, by design), so "From file" used to sit disabled in cloud. It is now the shared
+`ZestFileUpload` control: choose a `.sql` file, it uploads to the ShipRight server, previews from there, and runs by
+an upload token (never a file path). The upload lives in a company-scoped temporary folder, is at most 1 GB, expires
+after two hours, and is deleted after the run or when the person changes file. Operator role is needed to upload or
+read it back; in cloud mode `db/query` refuses a raw server-side `localSqlPath`.
+
+**Database work resolves the project's server from the server record.** A project keeps its own snapshot of its
+server, which can be empty or stale (database-only and imported projects often carry no SSH key there while the
+linked server record has it). Queries, raw SQL, restores, container/database discovery and inference now read the
+server record first, fixing `The script could not be uploaded to …: No SSH key is configured for this server.` when
+the key is configured on the Server.
+
+**The Windows installer's version can no longer drift.** `shipright.iss` still declared 4.30.0; it is now checked
+against `version.txt` by the release tests alongside the assembly, package and lockfile versions.
+
 ## 4.33.0 - a failed backup says why, and every upload uses the same control
 
 **A refused backup shows the database's own message.** A failed dump ("Backup command exited with code 2.") has

@@ -3,7 +3,7 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import ZestButton from 'jattac.libs.web.zest-button';
 import ResponsiveTable from 'jattac.libs.web.responsive-table';
-import FilePicker from '@/modules/FilePicker/FilePicker';
+import ZestFileUpload from 'jattac.libs.web.zest-file-upload';
 import { api, sseUrl } from '@/shared/ApiService';
 import { useElapsedTimer, fmtElapsed } from '@/shared/hooks/useElapsedTimer';
 import { useTheme } from '@/shared/theme/ThemeContext';
@@ -29,7 +29,8 @@ export default function SqlQueryPanel({ apiBase }: Props) {
   const { theme } = useTheme();
   const [inputMode, setInputMode] = useState<InputMode>('text');
   const [phase, setPhase] = useState<Phase>('pick');
-  const [sqlPath, setSqlPath] = useState('');
+  const [scriptName, setScriptName] = useState('');
+  const [scriptToken, setScriptToken] = useState<string | null>(null);
   const [sqlContent, setSqlContent] = useState('');
   const [rawSql, setRawSql] = useState('');
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -111,34 +112,55 @@ export default function SqlQueryPanel({ apiBase }: Props) {
     setPhase('running');
   };
 
-  const handleFilePick = async (path: string) => {
-    setSqlPath(path);
+  // The script comes from the person's own computer and is uploaded to the ShipRight server under a token; the
+  // server never names a path for the run. That is what makes the runner work in cloud too.
+  const handleScriptSelect = async (chosen: File | null) => {
+    if (!chosen) return;
     setPreviewError(null);
     setTooLarge(null);
     setLoadingPreview(true);
     setSqlContent('');
+    setScriptName('');
+    setScriptToken(null);
     try {
-      const content = await api.getRaw(`/api/fs/read?path=${encodeURIComponent(path)}`);
-      setSqlContent(content);
-      setPhase('preview');
-    } catch (e: unknown) {
-      const err = e as { message?: string; tooLarge?: boolean; sizeBytes?: number };
-      if (err?.tooLarge && typeof err.sizeBytes === 'number') {
-        setTooLarge({ sizeBytes: err.sizeBytes });   // not an error: ask whether to run it without a preview
+      const uploaded = await api.upload<{ token: string; fileName: string; sizeBytes: number }>(
+        `${apiBase}/scripts?name=${encodeURIComponent(chosen.name)}`, chosen);
+      setScriptToken(uploaded.token);
+      setScriptName(uploaded.fileName || chosen.name);
+      try {
+        const content = await api.getRaw(`${apiBase}/scripts/${uploaded.token}/preview`);
+        setSqlContent(content);
         setPhase('preview');
-      } else {
-        setPreviewError(err?.message ?? 'Failed to read file.');
+      } catch (previewFailure: unknown) {
+        const err = previewFailure as { message?: string; tooLarge?: boolean; sizeBytes?: number };
+        if (err?.tooLarge && typeof err.sizeBytes === 'number') {
+          setTooLarge({ sizeBytes: err.sizeBytes });   // not an error: ask whether to run it without a preview
+          setPhase('preview');
+        } else {
+          discardScript(uploaded.token);
+          setScriptToken(null);
+          setScriptName('');
+          setPreviewError(err?.message ?? 'Failed to read file.');
+        }
       }
+    } catch (uploadFailure: unknown) {
+      const err = uploadFailure as { message?: string };
+      setPreviewError(err?.message ?? 'Could not upload that file.');
     } finally {
       setLoadingPreview(false);
     }
   };
 
+  const discardScript = (token: string) => {
+    void api.delete(`${apiBase}/scripts/${token}`).catch(() => undefined);
+  };
+
   const handleExecuteFile = async () => {
+    if (!scriptToken) return;
     prepareRun();
     try {
       const res = await api.post<{ opId: string }>(`${apiBase}/query`, {
-        localSqlPath: sqlPath,
+        scriptToken,
       });
       setOpId(res.opId);
       subscribeToStream(res.opId);
@@ -167,7 +189,9 @@ export default function SqlQueryPanel({ apiBase }: Props) {
 
   const reset = () => {
     esRef.current?.close();
-    setSqlPath('');
+    if (scriptToken) discardScript(scriptToken);
+    setScriptToken(null);
+    setScriptName('');
     setSqlContent('');
     setTooLarge(null);
     setProgress(null);
@@ -177,6 +201,7 @@ export default function SqlQueryPanel({ apiBase }: Props) {
     collectedRef.current = [];
     setOpId(null);
     setResultStatus(null);
+    setPreviewError(null);
     setPhase('pick');
   };
 
@@ -231,8 +256,14 @@ export default function SqlQueryPanel({ apiBase }: Props) {
       {/* File input mode */}
       {phase === 'pick' && inputMode === 'file' && (
         <>
-          <FilePicker storageKey="sql-query" label="Select a .sql file to execute" onSelect={handleFilePick} />
-          {loadingPreview && <p className={styles.hint}>Loading preview…</p>}
+          <ZestFileUpload
+            label="Select a .sql file to execute"
+            accept=".sql"
+            hideCompletionMessage
+            disabled={loadingPreview}
+            onFileSelect={handleScriptSelect}
+          />
+          {loadingPreview && <p className={styles.hint}>Uploading the script…</p>}
           {previewError && <p className={styles.error}>{previewError}</p>}
         </>
       )}
@@ -241,7 +272,7 @@ export default function SqlQueryPanel({ apiBase }: Props) {
       {phase === 'preview' && (
         <>
           <div className={styles.fileHeader}>
-            <span className={styles.fileName}>{sqlPath.split(/[\\/]/).pop()}</span>
+            <span className={styles.fileName}>{scriptName}</span>
             <ZestButton onClick={reset} zest={{ buttonStyle: 'outline', visualOptions: { size: 'sm' } }}>
               Change file
             </ZestButton>
@@ -294,9 +325,9 @@ export default function SqlQueryPanel({ apiBase }: Props) {
       {isRunningOrDone && (
         <>
           {/* The file being run stays in view the whole time */}
-          {sqlPath && (
+          {scriptName && (
             <div className={styles.fileHeader}>
-              <span className={styles.fileName}>{sqlPath.split(/[\\/]/).pop()}</span>
+              <span className={styles.fileName}>{scriptName}</span>
             </div>
           )}
           {/* Elapsed timer — visible while running */}

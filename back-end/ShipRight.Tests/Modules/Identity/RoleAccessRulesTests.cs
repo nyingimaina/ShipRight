@@ -49,6 +49,12 @@ public class RoleAccessRulesTests
     [DataRow("POST", "/api/builds/abc/rollback", AppRoles.Operator)]
     [DataRow("POST", "/api/projects/abc/ssh/exec", AppRoles.Operator)]
     [DataRow("POST", "/api/projects/abc/db/backup", AppRoles.Operator)]
+    [DataRow("POST", "/api/projects/abc/db/scripts", AppRoles.Operator)]
+    [DataRow("GET", "/api/projects/abc/db/scripts/tok/preview", AppRoles.Operator)]
+    [DataRow("DELETE", "/api/projects/abc/db/scripts/tok", AppRoles.Operator)]
+    [DataRow("POST", "/api/servers/abc/db/scripts", AppRoles.Operator)]
+    [DataRow("GET", "/api/servers/abc/db/scripts/tok/preview", AppRoles.Operator)]
+    [DataRow("DELETE", "/api/servers/abc/db/scripts/tok", AppRoles.Operator)]
     [DataRow("GET", "/api/projects/abc/ssh/ops/o1/stream", AppRoles.Operator)]
     [DataRow("POST", "/api/servers/abc/ssh/exec", AppRoles.Operator)]
     // Admin: settings and servers
@@ -163,12 +169,13 @@ public class RoleAccessRulesTests
         app.MapProjectGroupRoutes();
         app.MapProjectSummaryRoutes();
         app.MapBuildRoutes();
-        app.MapDatabaseRoutes();
+        app.MapDatabaseRoutes(cloudMode: true);
+        app.MapDbScriptRoutes();
         app.MapSshTerminalRoutes();
         app.MapContainerLogRoutes();
         app.MapRepoMaintenanceRoutes();
         app.MapComposeRepoRoutes();
-        app.MapServerRoutes();
+        app.MapServerRoutes(cloudMode: true);
         app.MapServerBootstrapRoutes();
         app.MapSchedulerCoreRoutes();
         app.MapCloudSchedulerHistoryRoutes();

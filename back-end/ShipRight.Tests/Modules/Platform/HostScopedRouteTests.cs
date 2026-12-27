@@ -92,6 +92,18 @@ public class HostScopedRouteTests
     }
 
     [TestMethod]
+    public void TheCloudApp_MountsSqlScriptUploadButNotTheHostFileBrowser()
+    {
+        var routes = ApiRoutes(Build(cloudMode: true));
+
+        CollectionAssert.Contains(routes, "/api/projects/{id}/db/scripts");
+        CollectionAssert.Contains(routes, "/api/projects/{id}/db/scripts/{token}/preview");
+        CollectionAssert.Contains(routes, "/api/servers/{serverId}/db/scripts");
+        Assert.IsFalse(routes.Any(pattern => pattern.StartsWith("/api/fs", StringComparison.OrdinalIgnoreCase)),
+            "the script runner must not depend on browsing the shared host");
+    }
+
+    [TestMethod]
     public void Desktop_StillMountsTheHostRoutes()
     {
         // The same services a cloud host registers, so every handler's parameter resolves; only the route list is

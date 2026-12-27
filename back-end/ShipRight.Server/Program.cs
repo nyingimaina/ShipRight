@@ -342,6 +342,8 @@ static void RegisterDesktopServices(IServiceCollection services, string dataDir)
         sp.GetRequiredService<SqlServerProvider>())));
     services.AddSingleton<DatabaseOrchestrator>();
     services.AddSingleton<DatabaseBackupService>();
+    services.AddSingleton(_ => new DbScriptStore());
+    services.AddSingleton<ICompanyContext, CompanyContext>();
     services.AddSingleton<IServerStore>(_ => new SqliteServerStore(dataDir));
     services.AddTailscaleNetworking(dataDir);
     services.AddBackupArchive(dataDir);

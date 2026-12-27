@@ -34,6 +34,9 @@ public static class RoleAccessRules
         R("GET", @"/api/backups/decrypt/.+", AppRoles.Operator),
         R("GET", @"/api/backups(/.*)?", AppRoles.Viewer),
         R(null, @"/api/backups(/.*)?", AppRoles.Admin),
+        // SQL scripts carried up from the person's computer for the script runner: a script can hold credentials, so
+        // reading one back or uploading one is database work, not a read-only view.
+        R(null, @"/api/(projects|servers)/[^/]+/db/scripts(/.*)?", AppRoles.Operator),
 
         // Sign-in plumbing for an already signed-in person, including moving between their own companies.
         R(null, @"/api/auth/(me|logout|change-password|active-company|preferences)", AppRoles.Viewer),

@@ -4,21 +4,12 @@ import { formatBytes } from '../formatBytes';
 import { api } from '@/shared/ApiService';
 
 jest.mock('@/shared/ApiService', () => ({
-  api: { get: jest.fn(), post: jest.fn(), getRaw: jest.fn() },
+  api: { get: jest.fn(), post: jest.fn(), getRaw: jest.fn(), upload: jest.fn(), delete: jest.fn() },
   sseUrl: (p: string) => p,
 }));
 jest.mock('react-syntax-highlighter', () => ({ Prism: ({ children }: { children: string }) => <pre data-testid="preview">{children}</pre> }));
 jest.mock('react-syntax-highlighter/dist/esm/styles/prism', () => ({ vscDarkPlus: {} }));
 jest.mock('jattac.libs.web.responsive-table', () => ({ __esModule: true, default: () => <div /> }));
-jest.mock('@/modules/FilePicker/FilePicker', () => ({
-  __esModule: true,
-  default: ({ onSelect }: { onSelect: (p: string) => void }) => (
-    <div>
-      <div>file picker</div>
-      <button type="button" onClick={() => onSelect('/data/big-dump.sql')}>pick big-dump.sql</button>
-    </div>
-  ),
-}));
 
 const mockApi = api as jest.Mocked<typeof api>;
 
@@ -35,18 +26,25 @@ class FakeEventSource {
 
 const THIRTEEN_MB = 13 * 1024 * 1024;
 const TOO_LARGE = { isError: true, tooLarge: true, sizeBytes: THIRTEEN_MB, limitBytes: 512 * 1024, message: 'File too large to preview (13,631,488 bytes; limit is 512 KB).' };
+const scriptInput = () =>
+  screen.getByText('Select a .sql file to execute').parentElement!.querySelector('input[type="file"]') as HTMLInputElement;
+const bigDump = () => new File(['x'], 'big-dump.sql', { type: 'application/sql' });
 
 beforeEach(() => {
   jest.clearAllMocks();
   FakeEventSource.instances = [];
   (global as unknown as { EventSource: unknown }).EventSource = FakeEventSource;
   window.HTMLElement.prototype.scrollIntoView = jest.fn();   // jsdom does not implement it
+  mockApi.upload.mockResolvedValue({ token: 'tok1', fileName: 'big-dump.sql', sizeBytes: THIRTEEN_MB } as never);
+  mockApi.delete.mockResolvedValue(undefined as never);
 });
 
-async function pickFile() {
+async function pickFile(file: File = bigDump()) {
   render(<SqlQueryPanel apiBase="/api/projects/p1/db" />);
   fireEvent.click(screen.getByRole('button', { name: 'From file' }));
-  fireEvent.click(screen.getByRole('button', { name: 'pick big-dump.sql' }));
+  fireEvent.change(scriptInput(), { target: { files: [file] } });
+  await waitFor(() => expect(mockApi.upload).toHaveBeenCalledWith(
+    `/api/projects/p1/db/scripts?name=${encodeURIComponent(file.name)}`, file));
 }
 
 describe('formatBytes', () => {
@@ -64,10 +62,11 @@ describe('a script too big to preview', () => {
     await pickFile();
 
     expect(await screen.findByText('big-dump.sql')).toBeInTheDocument();
-    expect(screen.getByText(/13\.0 MB/)).toBeInTheDocument();
+    expect(await screen.findByText(/13\.0 MB/)).toBeInTheDocument();
     expect(screen.getByText(/too large to preview/i)).toBeInTheDocument();
     expect(screen.getByText(/run it without a preview\?/i)).toBeInTheDocument();
     expect(screen.queryByText(/limit is 512 KB/)).not.toBeInTheDocument();   // not left as a raw error
+    expect(mockApi.getRaw).toHaveBeenCalledWith('/api/projects/p1/db/scripts/tok1/preview');
     expect(mockApi.post).not.toHaveBeenCalled();                              // nothing runs until they say so
   });
 
@@ -77,7 +76,7 @@ describe('a script too big to preview', () => {
     await pickFile();
 
     fireEvent.click(await screen.findByRole('button', { name: /run without preview/i }));
-    await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/api/projects/p1/db/query', { localSqlPath: '/data/big-dump.sql' }));
+    await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/api/projects/p1/db/query', { scriptToken: 'tok1' }));
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
     expect(FakeEventSource.instances[0].url).toBe('/api/projects/p1/db/ops/op1/stream');
 
@@ -85,11 +84,12 @@ describe('a script too big to preview', () => {
     expect(await screen.findByText('Query executed successfully.')).toBeInTheDocument();
   });
 
-  it('lets them choose another file instead', async () => {
+  it('lets them choose another file instead, discarding the uploaded one', async () => {
     mockApi.getRaw.mockRejectedValueOnce(TOO_LARGE);
     await pickFile();
     fireEvent.click(await screen.findByRole('button', { name: /choose another file/i }));
-    expect(await screen.findByText('file picker')).toBeInTheDocument();
+    expect(await screen.findByText('Select a .sql file to execute')).toBeInTheDocument();
+    expect(mockApi.delete).toHaveBeenCalledWith('/api/projects/p1/db/scripts/tok1');
     expect(mockApi.post).not.toHaveBeenCalled();
   });
 
@@ -97,8 +97,9 @@ describe('a script too big to preview', () => {
     mockApi.getRaw.mockRejectedValueOnce(TOO_LARGE).mockResolvedValueOnce('SELECT 1;');
     await pickFile();
     fireEvent.click(await screen.findByRole('button', { name: /choose another file/i }));
-    fireEvent.click(await screen.findByRole('button', { name: 'From file' }));
-    fireEvent.click(screen.getByRole('button', { name: 'pick big-dump.sql' }));
+    await screen.findByText('Select a .sql file to execute');
+    fireEvent.click(screen.getByRole('button', { name: 'From file' }));
+    fireEvent.change(scriptInput(), { target: { files: [bigDump()] } });
     expect(await screen.findByTestId('preview')).toHaveTextContent('SELECT 1;');
     expect(screen.queryByText(/too large to preview/i)).not.toBeInTheDocument();
   });
@@ -110,5 +111,16 @@ describe('other problems reading the file', () => {
     await pickFile();
     expect(await screen.findByText('Access denied.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /run without preview/i })).not.toBeInTheDocument();
+    expect(await screen.findByText('Select a .sql file to execute')).toBeInTheDocument();
+    expect(mockApi.delete).toHaveBeenCalledWith('/api/projects/p1/db/scripts/tok1');
+  });
+
+  it('shows why an upload was refused and leaves the chooser ready', async () => {
+    mockApi.upload.mockRejectedValueOnce({ isError: true, message: 'That script is larger than the 1 GB limit for the SQL runner.' });
+    await pickFile();
+    expect(await screen.findByText(/larger than the 1 GB limit/)).toBeInTheDocument();
+    expect(screen.getByText('Select a .sql file to execute')).toBeInTheDocument();
+    expect(mockApi.getRaw).not.toHaveBeenCalled();
+    expect(mockApi.post).not.toHaveBeenCalled();
   });
 });

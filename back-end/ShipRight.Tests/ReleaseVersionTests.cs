@@ -31,4 +31,21 @@ public class ReleaseVersionTests
 
         Assert.AreEqual(stated, version?.Split('+')[0]);
     }
+
+    /// <summary>
+    /// The Windows installer's file name and Add/Remove entry carry AppVersion. It is a literal in shipright.iss (Inno
+    /// Setup preprocessor cannot read version.txt), so a forgotten edit there would publish call it the old version
+    /// even when the app and the release say the new one.
+    /// </summary>
+    [TestMethod]
+    public void WindowsInstaller_UsesCurrentReleaseVersion()
+    {
+        var stated = File.ReadAllText(Path.Combine(RepoRoot(), "version.txt")).Trim();
+        var iss = File.ReadAllText(Path.Combine(RepoRoot(), "shipright.iss"));
+        var match = System.Text.RegularExpressions.Regex.Match(iss, "^\\s*#define AppVersion \"([^\"]+)\"",
+            System.Text.RegularExpressions.RegexOptions.Multiline);
+
+        Assert.IsTrue(match.Success, "shipright.iss must define AppVersion");
+        Assert.AreEqual(stated, match.Groups[1].Value, "shipright.iss AppVersion is stale");
+    }
 }
